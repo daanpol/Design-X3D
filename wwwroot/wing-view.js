@@ -19,6 +19,7 @@ uniform mat3 R;
 uniform int paint;
 uniform vec4 plan;
 uniform float centre;
+uniform float loads[38];
 out vec4 color;
 float sq(float z){return z*z;}
 void main(){
@@ -42,6 +43,15 @@ void main(){
     if(x>=plan.w-1.&&y<119.)ink=carbon;
     if(x>plan.w+3.&&x<plan.w+18.&&y<15.)ink=accent;
     if(x>plan.w+24.&&y>88.&&y<119.)ink=accent;
+  }else if(paint==5){
+    float index=clamp(asin(min(1.,y/750.))*24.19155-.5,0.,37.);
+    int lo=int(floor(index));
+    float force=mix(loads[lo],loads[min(37,lo+1)],fract(index));
+    float t=clamp(force/8.,0.,1.);
+    ink=mix(vec3(.08,.22,.52),vec3(.04,.77,.79),smoothstep(.0,.50,t));
+    ink=mix(ink,vec3(1.,.86,.24),smoothstep(.50,.83,t));
+    ink=mix(ink,vec3(.95,.29,.08),smoothstep(.83,1.,t));
+    if((y<58.&&z>13.)||(x>=plan.w&&y<119.)||y>741.)ink=carbon;
   }else if(paint==4){
     ink=vec3(.69,.85,.86);
     if(y<55.&&z>13.||x>=plan.w&&y<119.)ink=carbon;

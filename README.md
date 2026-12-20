@@ -1,4 +1,6 @@
-# Design X3D · v0.11
+# Design X3D · v0.12
+
+**New in v0.12** — [Flight modes](docs/flight.md) compares adaptive and trim-only wings at fixed balance. Replay five steady poses, inspect span loads and change the actuator budget.
 
 **New in v0.11** — Explore [a flying wing and its mirrored subdivision cage](docs/wing.md), including pitch balance, measured propeller curves, range comparisons and editable rails. [Replay the hatchback with a moving road](docs/car.md#moving-road) and compare longer force histories. The studies are local and optional.
 

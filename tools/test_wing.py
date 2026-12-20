@@ -15,6 +15,39 @@ class WingTests(unittest.TestCase):
         cls.curves=data()
         cls.polars=polars()
 
+    def test_morphing_locks(self):
+        from wing_cage import cage
+        from wing_flight import reshape
+        from wing_aero import BASE
+        base=cage(dict(params=BASE),np.zeros((4,7)))
+        base["pins"].append(4)
+        moved=reshape(base,np.ones((2,7)),1.)
+        for i,p in enumerate(base["points"]):
+            if i%7 in (0,1,4):
+                self.assertEqual(p,moved["points"][i])
+            else:
+                self.assertNotEqual(p,moved["points"][i])
+
+    def test_fixed_balance(self):
+        from wing_mission import seed_study
+        from wing_prop import ROOT
+        from wing_flight import PHASES,evaluate,ZERO,G
+        from wing_aero import polars
+        if not (ROOT/".work/wing-cage.json").exists():
+            self.skipTest("Run wing_adapt first")
+        ref,base=seed_study()
+        table=polars(5,"xlarge")
+        for phase in PHASES:
+            r=evaluate(ref,base,phase,ZERO,table,self.curves,12,6)
+            self.assertIsNotNone(r)
+            self.assertEqual((r["cg"],r["pack"]),(base["cg"],base["pack"]))
+            weight=r["mass"]*G
+            gamma=np.radians(r["path"])
+            self.assertLess(abs(r["cm"]),.00002)
+            self.assertAlmostEqual(r["lift"]*np.cos(np.radians(r["bank"])),weight*np.cos(gamma),delta=.001)
+            self.assertAlmostEqual(r["thrust"],r["drag"]+weight*np.sin(gamma),places=6)
+            self.assertEqual(r["rpm"]==0,phase.power_off)
+
     def test_matched_thrust_and_energy(self):
         from wing_prop import drive, ENERGY, RHO, DIAM
         # A measured wind-tunnel point in the first RPM band.

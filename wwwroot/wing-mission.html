@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flight modes · Design X3D</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="lab.css">
+  <link rel="stylesheet" href="workspace.css">
+  <link rel="stylesheet" href="search.css">
+  <link rel="stylesheet" href="car.css">
+  <link rel="stylesheet" href="wing.css">
+  <link rel="stylesheet" href="mission.css">
+  <script type="module" src="mission.js"></script>
+</head>
+<body>
+  <header><div class="wrap line">
+    <a class="brand" href="./"><img src="mark.svg" width="31" height="31" alt="">Design X3D</a>
+    <nav><a href="./">Pipeline</a><a href="import.html">Recover CAD</a><a href="cage.html">Freeform</a><a href="aero.html">Aero</a><a href="tunnel.html" aria-current="page">Tunnel</a><a href="search.html">Search</a><a href="design.html">Topology</a><a href="lab.html">Study lab</a></nav>
+    <a class="docs" href="https://github.com/daanpol/Design-X3D">GitHub ↗</a>
+  </div></header>
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <div class="kicker">Flight lab &nbsp; / &nbsp; Fixed balance</div>
+        <h1>Morphing wing</h1>
+        <p id="subtitle">One installation across five steady flight conditions</p>
+      </div>
+      <div class="actions"><a href="wing-cage.html">Shape lab ↗</a><a id="report" hidden download="flight-modes.json">Report ↓</a></div>
+    </div>
+    <p id="loading" role="status">Reading the saved flight calculations…</p>
+    <div id="workspace" hidden>
+      <section id="timeline">
+        <div class="line"><h2>Flight modes</h2><div class="line tools">
+          <button id="prev" aria-label="Previous flight mode">←</button><button id="play">Play flight</button><button id="next" aria-label="Next flight mode">→</button>
+        </div></div>
+        <div id="steps"></div>
+      </section>
+      <section class="bench">
+        <article class="view">
+          <div class="toolbar line">
+            <div class="switch" aria-label="Display mode">
+              <button data-view="1">Finish</button><button data-view="5">Lift</button><button data-view="4">Cage</button>
+            </div>
+            <div class="line tools">
+              <button data-angle="front">Front</button><button data-angle="iso">3D</button><button data-angle="top">Top</button>
+            </div>
+          </div>
+          <div id="viewport">
+            <canvas id="surface" aria-label="Drag to rotate, scroll to zoom"></canvas>
+            <canvas id="rails" hidden></canvas>
+            <div class="badges line"><span id="candidate"></span><span id="grid">912 panels</span></div>
+            <div id="legendBar"><span>0</span><i></i><span>8 N/m</span></div>
+          </div>
+          <div id="hint" class="caption"></div>
+          <div id="numbers">
+            <div>Airspeed<strong id="speed"></strong></div>
+            <div>Tip height<strong id="tip"></strong></div>
+            <div>Root moment<strong id="moment"></strong></div>
+          </div>
+          <div id="exports" class="line"><a id="stl" download>Pose STL ↓</a><a id="inspect">Inspect &amp; voxelise ↗</a><button id="cage">Save cage ↓</button></div>
+        </article>
+        <article class="checks" id="results">
+          <h2 id="goal"></h2>
+          <p id="condition"></p>
+          <div class="switch" id="models" aria-label="Wing configuration">
+            <button data-model="active">Adaptive</button><button data-model="reference">Trim only</button><button data-model="light">Light</button>
+          </div>
+          <p id="effect" aria-live="polite"></p>
+          <div id="checks"></div>
+          <p class="note" id="explain"></p>
+        </article>
+      </section>
+      <section id="plots">
+        <article class="checks"><h2>Front profile</h2>
+          <svg id="profilePlot" role="img" aria-label="Quarter chord heights across the wing" viewBox="0 0 640 158"></svg>
+          <p class="note" id="arc"></p></article>
+        <article class="checks"><h2>Lift along the span</h2>
+          <svg id="spanPlot" viewBox="0 0 640 158" role="img" aria-label="Spanwise lift distribution"></svg>
+          <p class="note">Lift per metre of projected span. The moment uses this vertical load on one half of the wing.</p></article>
+      </section>
+      <div id="summary" class="line"><div><h2 id="headline"></h2><p id="interpret"></p></div></div>
+      <section id="energy" class="bench">
+        <article class="checks">
+          <h2>Estimated flight distance</h2>
+          <p class="note">Same 3S 2200 mAh battery · 19.54 Wh after a 20% reserve</p>
+          <div id="bars"></div>
+          <p id="threshold" class="note"></p>
+        </article>
+        <article class="checks"><div class="line"><h2>Flight assumptions</h2><button id="reset">Reset</button></div>
+          <label for="watts">Extra actuator draw <output id="wattsText"></output></label>
+          <input id="watts" type="range" min="0" max="2" step=".001" value=".25">
+          <label for="height">Climb height <output id="heightText"></output></label>
+          <input id="height" type="range" min="20" max="120" step="5" value="80">
+          <label for="turnMinutes">Time in level turns <output id="turnMinutesText"></output></label>
+          <input id="turnMinutes" type="range" min="0" max="15" step=".5" value="2">
+        </article>
+      </section>
+      <div class="heading"><h2>Adaptive flight schedule</h2></div>
+      <div class="tableWrap"><table>
+        <thead><tr><th>Mode</th><th>Time</th><th>Power W</th><th>Energy Wh</th><th>Path km</th><th>Lift N</th><th>Drag N</th><th>L/D</th><th>Trim °</th><th>Margin</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+      <section class="proof">
+        <div><h3>One airframe</h3><p id="fixed"></p></div>
+        <div><h3>Energy accounting</h3><p>Climb to the chosen height, spend 75% of it gliding and 25% on approach. The battery powers level turns and the remaining cruise. Distance follows the horizontal track, including turns. No wind, launch or transitions.</p></div>
+        <div><h3>Limits</h3><p>Steady aerodynamic estimates. The turn holds a bank angle and excludes roll entry. Twist represents pitch control. No dynamic stability, spar, actuator, flutter or flight validation. Small differences can fall within model error.</p></div>
+      </section>
+    </div>
+    <footer><span>Design X3D · Flight modes</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/flight.md">Method &amp; assumptions ↗</a></footer>
+  </main>
+</body>
+</html>

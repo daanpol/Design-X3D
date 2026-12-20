@@ -90,6 +90,15 @@ def model(r):
     return body
 
 
+def publish_solid(base,r):
+    solid=model(r)
+    report=post(base+"/geometry/inspect?format=stl&tolerance=.03",stl(solid))
+    src=report["source"]
+    if not src["closed"] or src["components"]!=1 or abs(src["volume_mm3"]/solid.volume()-1)>.0005:
+        raise ValueError("STL validation failed")
+    r["geometry"]=report["id"]
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port",type=int,default=5230)
@@ -105,13 +114,8 @@ def main():
         if not args.cage:
             angle,cp,sm,cdi=check(panel(r["params"],20),r["cl"])
             r["vlm"]=dict(alpha=angle,cg=cp*r["mac"],sm=sm,cdi=cdi)
-        solid=model(r)
-        report=post(base+"/geometry/inspect?format=stl&tolerance=.03",stl(solid))
-        src=report["source"]
-        if not src["closed"] or src["components"]!=1 or abs(src["volume_mm3"]/solid.volume()-1)>.0005:
-            raise ValueError("STL validation failed")
-        r["geometry"]=report["id"]
-        print(r["title"],report["id"],flush=True)
+        publish_solid(base,r)
+        print(r["title"],r["geometry"],flush=True)
     study["id"]=uuid.uuid4().hex
     target=ROOT/"out/geometry"/study["id"]
     target.mkdir()

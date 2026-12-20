@@ -1,0 +1,48 @@
+#steps canvas{height:80px;object-fit:contain}
+#steps button{padding:9px 13px 10px}
+#steps small{font-size:12px}
+#steps strong{font:650 15px "Segoe UI",sans-serif}
+#steps .line:last-child{font-size:12px;color:var(--muted)}
+#viewport{min-height:385px}
+#viewport #surface,#viewport #rails{height:calc(100% - 60px);top:30px}
+#legendBar{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);border:1px solid #fff;background:#ffffffe3;padding:6px 12px;border-radius:20px;align-items:center;font:12px var(--mono);pointer-events:none}
+#legendBar:not([hidden]){display:flex;gap:8px;white-space:nowrap}
+#legendBar i{width:125px;height:7px;border-radius:8px;background:linear-gradient(90deg,#143885,#0ac4c9 50%,#ffdb3d 83%,#f24a14)}
+#hint{font-size:13px}
+#numbers strong{font:600 clamp(17px,1.8vw,26px) "Segoe UI",sans-serif;letter-spacing:-.6px}
+#numbers div{padding:0 10%}
+#condition,#explain{color:var(--muted);font-size:13px;margin:6px 0 12px}
+#models{display:flex}
+#models button{flex:1}
+#effect{color:#006e68;font-size:15px;font-weight:600;min-height:45px;margin:14px 0 0}
+#checks .line:last-child b{color:var(--ink)}
+#plots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:18px 0}
+#plots svg{display:block;width:100%;margin-top:10px}
+#plots .note{margin-top:4px}
+#energy{margin-top:18px}
+#energy label{display:flex;justify-content:space-between;margin-top:12px}
+#energy input{margin:8px 0 0}
+#energy output{font:600 14px var(--mono)}
+#bars{margin:14px 0 16px}
+#bars .line{font-size:14px;margin:10px 0 5px}
+#bars b{font:600 14px var(--mono)}
+#bars i{display:block;height:10px;border-radius:6px;background:#a0b7bc;transition:width .12s}
+#bars .active{background:#007b73}
+#bars .light{background:#364d5c}
+#rows td:nth-child(2){font:13px var(--mono)}
+#rows tr[aria-selected=true]{outline:none}
+#workspace.moving #numbers strong{opacity:.35}
+@media(max-width:980px){
+  #steps{display:flex;overflow-x:auto;padding-bottom:5px}
+  #steps button{flex:0 0 170px}
+  #steps canvas{height:65px}
+  #plots{grid-template-columns:1fr}
+  #viewport{min-height:255px}
+}
+@media(max-width:580px){
+  .toolbar{padding:12px}
+  #numbers div{padding:0 8px;font-size:11px}
+  #numbers strong{font-size:16px}
+  #exports{flex-wrap:wrap;gap:12px}
+  #legendBar i{width:90px}
+}

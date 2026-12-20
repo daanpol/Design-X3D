@@ -40,12 +40,61 @@ def stations(ref,doc,y):
             np.where(tip,np.arctan2(vec[...,2],vec[...,0]),np.radians(w*y/HALF)))
 
 
-def solution(ref,doc,polar,curves,n=10,k=5):
+def lattice(ref,y,pos,z,c,angle,area,mac,k,cg=0.):
+    """Return one panel solver for repeated incidence checks on this geometry."""
+    n=len(y)-1
+    dy=np.diff(y)
+    ch=(c[1:]+c[:-1])/2
     import aerosandbox as asb
     x=.5-.5*np.cos(np.linspace(0,np.pi,101))
     foil=int(ref["params"][4])
     up,lo=section(foil,x)
     profile=asb.Airfoil(name="reflex",coordinates=np.column_stack([np.r_[x[:0:-1],x],np.r_[up[:0:-1],lo]]))
+    xs=[asb.WingXSec(xyz_le=[xi-.25*ci*np.cos(ai),yi,zi-.25*ci*np.sin(ai)],
+                     chord=ci,twist=-np.degrees(ai),airfoil=profile) for xi,yi,zi,ci,ai in zip(pos,y,z,c,angle)]
+    plane=asb.Airplane(wings=[asb.Wing(symmetric=True,xsecs=xs)],s_ref=area,c_ref=mac,b_ref=1.5,xyz_ref=[cg,0.,0.])
+    def solve(a):
+        op=asb.OperatingPoint(velocity=10,alpha=a)
+        vlm=asb.VortexLatticeMethod(airplane=plane,op_point=op,spanwise_resolution=1,
+                                   chordwise_resolution=k,align_trailing_vortices_with_wind=True)
+        d=vlm.run()
+        # A symmetric thin mesh orders each side from root to tip, then chord.
+        yc=abs(vlm.vortex_centers[:,1]).reshape(2,n,k).mean(axis=2)
+        if not np.all(np.diff(yc,axis=1)>0):
+            raise ValueError("Unexpected panel order.")
+        f=vlm.forces_geometry.reshape(2,n,k,3).sum(axis=(0,2)).T
+        ar=np.radians(a)
+        vertical=(f[2]*np.cos(ar)-f[0]*np.sin(ar))/op.dynamic_pressure()
+        local=vertical/(2*dy*ch)
+        if abs(2*(local*ch@dy)/area-d["CL"])>.001:
+            raise ValueError("Panel load integration error.")
+        return [d["CL"],a,d["CD"],d["Cm"],*local]
+    return solve
+
+
+def viscous(polar,foil,reynolds,loads):
+    re=(reynolds-40000)/20000
+    i=np.clip(re.astype(int),0,22)
+    a=np.asarray(loads).T
+    def coeff(table,t):
+        l=np.clip(t.astype(int),0,87)
+        def interp_re(j):
+            return table[i,j]+(re-i)*(table[i+1,j]-table[i,j])
+        return interp_re(l)+(t-l)*(interp_re(l+1)-interp_re(l))
+    lo=np.zeros_like(a)+6
+    hi=np.zeros_like(a)+68
+    for _ in range(13):
+        t=(lo+hi)/2
+        lower=coeff(polar[0,foil],t)<a
+        lo,hi=np.where(lower,t,lo),np.where(lower,hi,t)
+    cd=coeff(polar[1,foil],t)
+    conf=coeff(polar[3,foil],t).min(axis=1)
+    err=abs(coeff(polar[0,foil],t)-a).max(axis=1)
+    return cd,conf,err,re
+
+
+def solution(ref,doc,polar,curves,n=10,k=5):
+    foil=int(ref["params"][4])
     y=HALF*np.sin(np.linspace(0,np.pi/2,n+1))
     pos,z,c,angle=stations(ref,doc,y)
     dy=np.diff(y)
@@ -64,25 +113,7 @@ def solution(ref,doc,polar,curves,n=10,k=5):
     # Keep the original build mass budget. Charge for extra surface but give
     # no mass credit for removing it. Include a small bend allowance.
     mass=ref["mass"]+max(0.,skin-ref["area"])*.98+.15*(ds.sum()-HALF)
-    xs=[asb.WingXSec(xyz_le=[xi-.25*ci*np.cos(ai),yi,zi-.25*ci*np.sin(ai)],
-                     chord=ci,twist=-np.degrees(ai),airfoil=profile) for xi,yi,zi,ci,ai in zip(pos,y,z,c,angle)]
-    plane=asb.Airplane(wings=[asb.Wing(symmetric=True,xsecs=xs)],s_ref=area,c_ref=mac,b_ref=1.5)
-    def solve(a):
-        op=asb.OperatingPoint(velocity=10,alpha=a)
-        vlm=asb.VortexLatticeMethod(airplane=plane,op_point=op,spanwise_resolution=1,
-                                   chordwise_resolution=k,align_trailing_vortices_with_wind=True)
-        d=vlm.run()
-        # A symmetric thin mesh orders each side from root to tip, then chord.
-        yc=abs(vlm.vortex_centers[:,1]).reshape(2,n,k).mean(axis=2)
-        if not np.all(np.diff(yc,axis=1)>0):
-            raise ValueError("Unexpected panel order.")
-        f=vlm.forces_geometry.reshape(2,n,k,3).sum(axis=(0,2)).T
-        ar=np.radians(a)
-        vertical=(f[2]*np.cos(ar)-f[0]*np.sin(ar))/op.dynamic_pressure()
-        local=vertical/(2*dy*ch)
-        if abs(2*(local*ch@dy)/area-d["CL"])>.001:
-            raise ValueError("Panel load integration error.")
-        return [d["CL"],a,d["CD"],d["Cm"],*local]
+    solve=lattice(ref,y,pos,z,c,angle,area,mac,k)
     points=np.array([solve(a) for a in [4.,7.,10.]])
     if not np.all(np.diff(points[:,0])>0):
         return
@@ -109,23 +140,8 @@ def solution(ref,doc,polar,curves,n=10,k=5):
     fits=(.043/(width*f+1.e-10))**2+(.0295/(height*f+1.e-10))**2<=1
     # Invert the attached section polar at each strip CL and Reynolds number.
     reynolds=v[:,None]*ch/1.5e-5
-    re=(reynolds-40000)/20000
-    i=np.clip(re.astype(int),0,22)
+    cd,conf,err,re=viscous(polar,foil,reynolds,loads)
     a=np.asarray(loads).T
-    def coeff(table,t):
-        l=np.clip(t.astype(int),0,87)
-        def interp_re(j):
-            return table[i,j]+(re-i)*(table[i+1,j]-table[i,j])
-        return interp_re(l)+(t-l)*(interp_re(l+1)-interp_re(l))
-    lo=np.zeros_like(a)+6
-    hi=np.zeros_like(a)+68
-    for _ in range(13):
-        t=(lo+hi)/2
-        lower=coeff(polar[0,foil],t)<a
-        lo,hi=np.where(lower,t,lo),np.where(lower,hi,t)
-    cd=coeff(polar[1,foil],t)
-    conf=coeff(polar[3,foil],t).min(axis=1)
-    err=abs(coeff(polar[0,foil],t)-a).max(axis=1)
     induced=cdi*q*area
     profile_drag=2*q*(cd@(ds*ch))
     ratio=(v/ref["v"])**2

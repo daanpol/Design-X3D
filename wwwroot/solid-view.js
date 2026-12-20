@@ -36,6 +36,7 @@ export function solidView(canvas,vertex,fragment,wing=false){
       const [root,taper,sweep]=row.params;
       gl.uniform4f(uniform("plan"),root*1000,taper,Math.tan(sweep*Math.PI/180),row.mount*1000);
       gl.uniform1f(uniform("centre"),row.cg*1000);
+      if(styled===5&&row.load?.length===38)gl.uniform1fv(uniform("loads[0]"),row.load);
       if(overlay)overlay(([x,y,z])=>[
         (w/2+scale*(b*x-a*y-(left+right)*.5))/dpr,
         (h/2-scale*(s*(a*x+b*y)+c*z-(top+bottom)*.5))/dpr
@@ -46,7 +47,9 @@ export function solidView(canvas,vertex,fragment,wing=false){
     gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,0);
   }
   function display(bytes,model){
-    const m=readStl(bytes);
+    displayMesh(readStl(bytes),model);
+  }
+  function displayMesh(m,model){
     mesh=m.positions;row=model;
     for(const [loc,buf,data] of [[0,v,m.positions],[1,n,m.normals]]){
       gl.bindBuffer(gl.ARRAY_BUFFER,buf);
@@ -69,7 +72,7 @@ export function solidView(canvas,vertex,fragment,wing=false){
   canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.4,Math.min(4,zoom*Math.exp(-e.deltaY*.001)));draw();};
   canvas.ondblclick=()=>reset();
   new ResizeObserver(()=>draw()).observe(canvas);
-  return {display,reset,style(flag){styled=flag;draw();},
+  return {display,displayMesh,reset,style(flag){styled=flag;draw();},
     overlay(fn){overlay=fn;draw();},
     camera(y,t){yaw=y;tilt=t;zoom=1;draw();},
     thumbnail(bytes,target,model){
