@@ -16,7 +16,17 @@ const assert=require("node:assert/strict");
     console.log(await p.innerText("#decision"),await p.innerText("#cross"));
     await shot("main","whole");await shot("#steps","steps");await shot(".bench","bench");
     const count=await p.locator("#steps button").count();
-    assert.equal(count,5);
+    assert.ok(count===5||count===6);
+    await p.click("#expand");
+    await shot("#steps","compare");
+    await p.click("#expand");
+    if(count===6){
+      for(const i of [2,3,4,5]){
+        await p.locator("#steps button").nth(i).click();
+        await shot("#viewport","shape-"+i);
+        await shot("#shapeSection","profile-"+i);
+      }
+    }
     await p.click('[data-angle="front"]');
     await shot("#viewport","front");
     await p.click("#split");assert.equal(await p.innerText("#size"),"11 × 5");

@@ -14,7 +14,7 @@ const get=async url=>{
   if(!r.ok)throw Error("Saved geometry is unavailable on this installation.");
   return url.endsWith("json")?r.json():r.arrayBuffer();
 };
-let rows,index=0,viewer,rail=6,doc,split=false,mode="cage",timer,edits,energy;
+let rows,index=0,viewer,rail=6,doc,split=false,mode="cage",timer,edits,energy,birds=false,related;
 const gain=r=>100*(r.repeat/rows[0].repeat-1);
 const key="dx3d-rails-"+id;
 const angles={front:[Math.PI/2,0],iso:[1.36,.62],top:[Math.PI/2,Math.PI/2]};
@@ -61,9 +61,40 @@ function adapt(row,delta){
   return copy;
 }
 
+function drawProfile(dirty){
+  const svg=$("profilePlot");
+  svg.replaceChildren();
+  function line(points,stroke,width,dash=""){
+    const node=document.createElementNS(svg.namespaceURI,"polyline");
+    for(const [k,v] of Object.entries({points:points.join(" "),stroke,fill:"none","stroke-width":width,
+      "stroke-linejoin":"round","stroke-linecap":"round","stroke-dasharray":dash}))node.setAttribute(k,v);
+    svg.append(node);
+  }
+  const path=c=>{
+    const grid=evaluate(c,129,1,null,[.25]).points;
+    return [...grid.slice().reverse().map(([x,y,z])=>[-y,z]),[0,0],...grid.map(([x,y,z])=>[y,z])];
+  };
+  const current=path(doc),base=path(rows[birds?1:0].cage);
+  const levels=current.map(p=>p[1]),lowest=Math.min(-15,...levels,...base.map(p=>p[1]));
+  const highest=Math.max(15,...levels,...base.map(p=>p[1]));
+  const origin=26+highest*3;
+  svg.setAttribute("viewBox","0 0 1540 "+Math.max(150,52+3*(highest-lowest)));
+  const format=points=>points.map(([y,z])=>(y+770)+","+(origin-3*z));
+  line(["20,"+origin,"1520,"+origin],"#cedadb",2);
+  line(format(base),"#99a9b5",5,"10 10");
+  line(format(current),"#007b73",6);
+  for(const s of [-1,1])for(let i=0;i<7;i++){
+    const p=doc.points[i],z=.75*p[2]+.25*doc.points[21+i][2];
+    const dot=document.createElementNS(svg.namespaceURI,"circle");
+    for(const [k,v] of Object.entries({cx:770+s*p[1],cy:origin-3*z,r:7,fill:i<2?"#233849":"#fa600a"}))dot.setAttribute(k,v);
+    svg.append(dot);
+  }
+  $("profileCaption").textContent=(dirty?"Preview":"Selected")+" in teal · "+(birds?"previous best":"flat reference")+
+    " dashed · dots mark controls · heights "+sign(Math.min(...levels))+" to "+sign(Math.max(...levels))+" mm relative to the pod.";
+}
 function view(){
   const r=rows[index],delta=edits[index],dirty=delta.some(Boolean);
-  history.replaceState(null,"","?study="+id+"&step="+index);
+  history.replaceState(null,"","?study="+id+"&step="+index+(related?"&related="+related:""));
   $("rails").hidden=mode!=="cage";
   for(const b of document.querySelectorAll("[data-view]"))b.setAttribute("aria-pressed",b.dataset.view===mode);
   for(const [i,b] of [...$("steps").children].entries()){
@@ -83,6 +114,7 @@ function view(){
   $("split").textContent=split?"Base cage":"Show subdivision";
   $("reset").disabled=!dirty;
   const bytes=adapt(r,delta);
+  drawProfile(dirty);
   const q=i=>.75*doc.points[i][2]+.25*doc.points[i+21][2];
   const centre=r.centre-delta[6];
   $("bend").textContent=Math.abs(centre)<.05?"Level centre and tips":"Centre "+fmt(Math.abs(centre))+" mm "+(centre<0?"below":"above")+" tips";
@@ -107,6 +139,21 @@ async function start(){
   const report="/geometry/"+id+"/report.json",d=await get(report);
   if(d.status!=="wing-cage"||d.id!==id||d.rows.some(r=>!valid(r.geometry)||!r.repeat))throw Error("Choose a checked cage study.");
   rows=d.rows;energy=11.1*2.2*.8;
+  birds=!!d.birds;
+  if(birds){
+    document.title="Gliding shapes · Design X3D";
+    $("heading").textContent="Flying wing · gliding shapes";
+    $("method").textContent="Only vertical bends change. All shapes use the same sweep, chord distribution and twist. The best non-monotone shape has an elbow or shoulder extending at least 15 mm beyond both end heights. No flapping is modelled.";
+  }
+  const pair=query.get("related")||localStorage.getItem("dx3d-wing-pair-"+id);
+  if(valid(pair)&&pair!==id){
+    related=pair;
+    localStorage.setItem("dx3d-wing-pair-"+id,pair);
+    localStorage.setItem("dx3d-wing-pair-"+pair,id);
+    $("related").hidden=false;
+    $("related").href="wing-cage.html?study="+pair+"&related="+id;
+    $("related").textContent=birds?"First cage study ↗":"Gliding shapes ↗";
+  }
   await Promise.all(rows.map(async r=>{r.bytes=await get(path(r));}));
   localStorage.setItem("dx3d-wing-cage",id);
   const original=query.get("parent");
@@ -138,6 +185,10 @@ async function start(){
   $("decision").textContent="Adapted 3D vs. original flat wing · "+sign(gain(last),2)+"% modelled range";
   $("cross").textContent="Holding the adapted planform and twist fixed, the bend changes range by "+
     sign(100*(last.repeat/flat.repeat-1),2)+"%. This is a small numerical difference. Test both shapes before choosing the more complex build.";
+  if(birds){
+    $("decision").textContent="Tuned bend vs. previous best · "+sign(100*(last.repeat/rows[1].repeat-1),2)+"% modelled range";
+    $("cross").textContent="The reference here is the levelled version of the adapted wing. Every comparison holds sweep, chord and twist fixed. A small change in range can be outweighed by drag, weight or trim errors.";
+  }
   for(let i=2;i<7;i++){
     const label=el("label",["Inner","Midspan","Outer","Shoulder","Tip"][i-2]);
     const input=el("input","");input.type="range";input.min=-80;input.max=80;input.step=1;
@@ -157,6 +208,11 @@ async function start(){
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
   };
   $("prev").onclick=()=>{stop();select(index-1);};
+  $("expand").onclick=()=>{
+    const full=$("steps").classList.toggle("expanded");
+    $("expand").textContent=full?"Compact":"Compare";
+    $("expand").setAttribute("aria-pressed",full);
+  };
   $("next").onclick=()=>{stop();select(index+1);};
   $("play").onclick=()=>{
     if(timer){stop();return;}
@@ -164,6 +220,6 @@ async function start(){
     timer=setInterval(()=>{select(index+1);if(index===rows.length-1)stop();},2200);
   };
   select(query.has("step")&&rows[query.get("step")]?+query.get("step"):rows.length-1);
-  viewer.camera(...angles.iso);
+  viewer.camera(...(birds?[Math.PI/2,.27]:angles.iso));
 }
 start().catch(e=>{$("loading").hidden=false;$("loading").textContent=e.message;});

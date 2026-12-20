@@ -94,9 +94,13 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port",type=int,default=5230)
     parser.add_argument("--cage",action="store_true")
+    parser.add_argument("--birds",action="store_true")
     args=parser.parse_args()
+    if args.birds:
+        args.cage=True
     base="http://127.0.0.1:"+str(args.port)
-    study=json.loads((ROOT/(".work/wing-cage.json" if args.cage else ".work/wing-search.json")).read_text())
+    kind="birds" if args.birds else "cage" if args.cage else "search"
+    study=json.loads((ROOT/".work"/f"wing-{kind}.json").read_text())
     for r in study["rows"]:
         if not args.cage:
             angle,cp,sm,cdi=check(panel(r["params"],20),r["cl"])

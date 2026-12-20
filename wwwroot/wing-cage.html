@@ -21,16 +21,16 @@
   <main class="wrap">
     <div class="intro">
       <div><div class="kicker">Flight lab &nbsp; / &nbsp; Subdivision study</div>
-        <h1>Flying wing · shape lab</h1>
+        <h1 id="heading">Flying wing · shape lab</h1>
         <p id="subtitle">One electric pusher · 3S 2200 mAh · still air</p>
       </div>
-      <div class="actions"><a id="origin" href="wing.html">Range study ↗</a><a id="report" hidden download="wing-cage-study.json">Report ↓</a></div>
+      <div class="actions"><a id="related" hidden></a><a id="origin" href="wing.html">Range study ↗</a><a id="report" hidden download="wing-cage-study.json">Report ↓</a></div>
     </div>
     <p id="loading" role="status">Reading saved simulations…</p>
     <div id="workspace" hidden>
       <section id="timeline">
         <div class="line"><h2>Cage experiments</h2>
-          <div class="line tools"><button id="prev" aria-label="Previous shape">←</button><button id="play">Play steps</button><button id="next" aria-label="Next shape">→</button></div>
+          <div class="line tools"><button id="expand" aria-pressed="false">Compare</button><button id="prev" aria-label="Previous shape">←</button><button id="play">Play steps</button><button id="next" aria-label="Next shape">→</button></div>
         </div>
         <div id="steps"></div>
         <p id="change" aria-live="polite"></p>
@@ -70,6 +70,11 @@
           <p class="note" id="editNote"></p>
         </article>
       </section>
+      <section id="shapeSection" class="checks">
+        <div class="line"><h2>Front profile</h2><span class="note">Height ×3</span></div>
+        <svg id="profilePlot" viewBox="0 0 1540 370" role="img" aria-label="Front profile of the selected quarter-chord and reference"></svg>
+        <p id="profileCaption" class="note"></p>
+      </section>
       <div id="summary"><h2 id="decision"></h2><p id="cross"></p></div>
       <div class="heading"><h2>Range by panel count</h2></div>
       <div class="tableWrap"><table>
@@ -79,7 +84,7 @@
       <p class="note">Distances are estimated total paths in level, still air. Each mesh resolution uses its own best feasible cruise. Power, lift-to-drag ratio and airspeed above use 600 panels. The range comparison uses 912.</p>
       <section class="proof">
         <div><h3>Same installation</h3><p>1.5 m span, one Cobra 2213/26, APC 9×6E and 3S 2200 mAh. A 20% reserve leaves 19.54 Wh for cruise. No launch, climb or wind allowance.</p></div>
-        <div><h3>What changed</h3><p>The search moves mirrored cubic rails in height, sweep, chord and twist. The flat control uses the same adapted planform and twist with the quarter-chord line levelled.</p></div>
+        <div><h3>What changed</h3><p id="method">The search moves mirrored cubic rails in height, sweep, chord and twist. The flat control uses the same adapted planform and twist with the quarter-chord line levelled.</p></div>
         <div><h3>Screening only</h3><p>Vortex lattice loads with viscous section estimates. The pod, seams and fins use drag allowances. No propeller wake coupling, dynamics, structural proof or flight test. Small gains may disappear in flight.</p></div>
       </section>
     </div>
