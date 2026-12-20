@@ -168,7 +168,7 @@ def solidcraft(parent, out):
     return result
 
 
-def panel(path, out, parent=None, study_link=None):
+def panel(path, out, parent=None, study_link=None, evolution=None):
     """Make a new solid from a bounded numerical cage. Retain the source samples."""
     from panel_fit import step_volume, validate
     data = path if isinstance(path,dict) else load(path)
@@ -201,6 +201,8 @@ def panel(path, out, parent=None, study_link=None):
                              revision=revision, **check))
     if study_link:
         report["aero"] = study_link
+    if evolution:
+        report["evolution"] = evolution
     save(out/"report.json", report)
     return report
 
@@ -258,7 +260,10 @@ def main():
         edits = load(args.edits)
         if not isinstance(edits, dict):
             raise ValueError("Expected an object with a mode and dimension changes")
-        if edits.get("mode") in ("aero", "adopt"):
+        if edits.get("mode") == "evolve":
+            from evolution import evolve
+            result = evolve(args.input.resolve(), out, edits, panel)
+        elif edits.get("mode") in ("aero", "adopt"):
             result = flight(args.input.resolve(), out, edits)
         elif edits.get("mode") == "describe":
             result = describe(load(args.input.resolve()/"report.json"))

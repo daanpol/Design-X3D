@@ -1,4 +1,4 @@
-import {checkGrid, example, fit, flightWing, errors, refit, subdivide, evaluate, parseObj, toObj} from "./surface.mjs";
+import {checkGrid, example, fit, flightWing, searchExample, errors, refit, subdivide, evaluate, parseObj, toObj} from "./surface.mjs";
 import {viewport} from "./cage-view.js";
 
 const $=id=>document.getElementById(id);
@@ -62,6 +62,7 @@ function paint(home=false){
     $("stl").href=url(saved.id,"preview.stl");
     $("inspect").href="import.html?id="+saved.id;
     $("flight").href="aero.html?id="+saved.id;
+    $("optimise").href="search.html?id="+saved.id;
     message("Closed solid · "+(saved.panel.volume_mm3/1000).toFixed(3)+" cm³ · "+saved.panel.faces+" faces");
   }else if(!busy)message(saved?"Unsaved changes to R"+saved.panel.revision:"");
 }
@@ -200,6 +201,7 @@ job("Loading the surface…",async()=>{
   const id=new URLSearchParams(location.search).get("id");
   if(id===null){
     const kind=new URLSearchParams(location.search).get("example");
+    if(kind==="search")return replace(searchExample());
     return replace(kind==="foil"?flightWing():fit(example(["wing","saddle"].includes(kind)?kind:"fairing")));
   }
   if(!validId(id))throw Error("Invalid cage revision. Choose an example to start a new panel.");

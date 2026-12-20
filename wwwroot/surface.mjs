@@ -147,6 +147,10 @@ export function fit(source) {
     pins:[],direction,depth:3,fairness:3});
 }
 
+export function searchExample(){
+  return {...fit(example()),depth:12,pins:[17]};
+}
+
 export function flightWing(){
   const doc=fit(example("foil"));
   const wing=refit({...doc,fairness:0,cols:9,rows:7});

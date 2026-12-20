@@ -176,7 +176,7 @@ export function viewport(canvas,overlay,handlers) {
       ctx.lineWidth=2.6;ctx.strokeStyle="#102e3966";ctx.stroke();
       ctx.lineWidth=1.1;ctx.strokeStyle="#ffffffcd";ctx.stroke();
       const order=screen.map((_,i)=>i).sort((a,b)=>screen[a][2]-screen[b][2]);
-      for(const i of [...order.filter(i=>i!==selected),selected]){
+      for(const i of selected==null?order:[...order.filter(i=>i!==selected),selected]){
         const [x,y]=screen[i], chosen=i===selected, pinned=locks.has(i);
         const r=chosen?6:doc.cols>12?2.8:4;
         if(chosen){
@@ -205,7 +205,7 @@ export function viewport(canvas,overlay,handlers) {
     scene.upload(grid,doc,heat||metric?.grid?metric:null,src||heat||!!metric?.grid);request();
   }
   function hit(e){
-    if(view!=="cage")return -1;
+    if(view!=="cage"||handlers.readOnly)return -1;
     let key=-1, best=e.pointerType==="touch"?20:11;
     screen.forEach(([x,y],i)=>{
       const d=Math.hypot(e.offsetX-x,e.offsetY-y);

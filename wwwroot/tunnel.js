@@ -173,6 +173,7 @@ function select(index){
   $("cd").textContent=r.cd.toFixed(4);
   $("drift").textContent=r.drift.toFixed(2)+"%";
   $("model").href="import.html?id="+r.parent+"&view="+i.geometry;
+  $("studyNote").hidden=!i.study;
   $("mesh").href="/geometry/"+r.parent+"/"+r.mask.meshFile;
   $("json").href=link(r.id);
   $("bin").href=link(r.id,"planes.bin");

@@ -1,4 +1,6 @@
-# Design X3D · v0.6
+# Design X3D · v0.7
+
+**New in v0.7** — [Shape search](http://127.0.0.1:5230/search.html) generates Freeform cage revisions, verifies their STEP solids and uses measured GPU drag to choose the next pair of shapes. Pause after one case or round, or let the search run through a second grid. Pinned controls, perimeter, extrusion and material volume stay fixed. See the [walkthrough, constraints and limitations](docs/search.md).
 
 **New in v0.6** — [Wind tunnel](http://127.0.0.1:5230/tunnel.html) takes a closed source or verified CAD rebuild through a PicoGK solid mask into a persistent GPU worker. Compare three fairings at equal volume, repeat on a finer grid, inspect the wake and see when the drag ranking changes. This optional personal-use integration requires a separate local copy of [FluidX3D by Dr. Moritz Lehmann](https://github.com/ProjectPhysX/FluidX3D). Read the [setup, licence and limits](docs/tunnel.md).
 
@@ -34,6 +36,7 @@ dotnet run -c Release
 | [Freeform](http://127.0.0.1:5230/cage.html) | Fit and refine a quad panel locally in WebGL 2. Saving STEP revisions uses the same CAD dependencies as Recover CAD. |
 | [Aero](http://127.0.0.1:5230/aero.html) | Compare a thin wing with up to three camber variations. The browser uses the Freeform dependencies. CUDA-enabled PyTorch is optional. |
 | [Wind tunnel](http://127.0.0.1:5230/tunnel.html) | Screen closed bodies in air. The [optional worker](docs/tunnel.md) uses PicoGK and an OpenCL GPU. Saved runs can be inspected with the worker offline. |
+| [Shape search](http://127.0.0.1:5230/search.html?demo=1) | Search a Freeform solid for lower drag. Uses the Freeform dependencies and the optional wind tunnel. |
 | [Topology](http://127.0.0.1:5230/design.html) | Optimise a 2D structure, compare three material budgets and generate a solid or graded gyroid in PicoGK. |
 | [Study lab](http://127.0.0.1:5230/lab.html) | Inspect a separate 48-solve elasticity benchmark or open your own study and compare physical measurements. |
 

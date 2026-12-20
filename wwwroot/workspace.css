@@ -1,6 +1,6 @@
 body{background:#f6f7f4}
 header{background:#fff}
-nav{display:flex;gap:28px;align-self:stretch}
+nav{display:flex;gap:21px;align-self:stretch}
 nav a{display:flex;align-items:center;font-size:14px;color:var(--muted);border-bottom:3px solid transparent;padding-top:3px}
 nav a[aria-current]{color:var(--ink);border-color:var(--orange)}
 .brand{margin-right:24px}
