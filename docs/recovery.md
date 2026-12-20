@@ -14,8 +14,8 @@ dotnet run -c Release --no-build
 ```
 
 1. Open the example or drop one trusted file on the page. Mesh coordinates are millimetres. STEP units are handled by FreeCAD. The tolerance applies when importing.
-2. Switch between **Source** and **Rebuilt** with the same camera. The display is centred in a fitted local frame. STEP, STL and FreeCAD exports retain the original world placement.
-3. Choose **Profile**, select the central bore and enter 28 mm. **Apply & lock** creates a child revision. The **Fit** column always shows the original measurement.
+2. Switch between **Source** and **Rebuilt R0** with the same camera. The display is centred in a fitted local frame. STEP, STL and FreeCAD exports retain the original world placement.
+3. Choose **Profile**, select the central bore and enter 28 mm. **Apply & lock** creates a child revision. The **Fit** column always shows the original measurement. The change summary lists differences from R0. Compare **Source**, **Rebuilt R0** and the **Edited** revision. Downloads use the saved revision shown in the inspector. Use **Open unedited R0** to export the baseline.
 4. Type 25 mm in the same field and choose **Try proposal**. The app reports the collision with the 28 mm lock. The entire proposal is withheld. Restore 28 mm and propose a different thickness instead. Successful proposals create revisions without adding locks.
 5. Download the native FreeCAD document for editable blank, cylinders and cuts. The cutters follow changes to the blank height. The STEP export contains the final solid. Changing or reimporting a downloaded file creates a separate design without the original revision history.
 6. Select **Create field** below the viewer to voxelise the saved revision. Check the change in volume and the sampled surface error, then compare the **Voxels** view with **Rebuilt**. The VDB, extracted STL and field report are downloadable. Bookmark the full URL to reopen the comparison.

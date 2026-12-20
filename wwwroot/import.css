@@ -44,6 +44,12 @@
 #exportSc:hover:enabled{background:#e2f2ed;border-color:var(--teal)}
 .scLinks{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px;color:var(--teal)}
 #edit #scNote{margin:6px 0 0;line-height:1.35}
+#revisionNote{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 16px;padding:10px 20px;background:#fff3e7;color:#853a14;font-size:13px}
+#changes{flex:1 1 270px;overflow-wrap:anywhere;max-height:80px;overflow:auto}
+#openOriginal{font-weight:640;text-decoration:underline;text-underline-offset:3px}
+.toolbar,.toolbar .switch{flex-wrap:wrap}
+.toolbar .switch button{padding-inline:11px}
+@media(max-width:500px){.toolbar .switch button{padding-inline:6px}}
 .files a:hover,#parent:hover{color:var(--orange)}
 #parent{display:block;margin-top:12px}
 @media(max-width:1050px){.bench{grid-template-columns:1fr}.intro{flex-direction:column;align-items:start;gap:14px}}

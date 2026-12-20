@@ -131,6 +131,7 @@ async function show(next, reset=false) {
   if (!flat) {
     if (!buffers[next]) {
       const res = await fetch(next === "source" ? url(report.root,"preview.stl")
+        : next === "baseline" ? url(report.root,"recovered.stl")
         : next === "field" ? url(field.id,"field.stl") : url(report.id,"recovered.stl"));
       if (!res.ok) throw Error("The requested preview is unavailable.");
       buffers[next] = inFrame(await res.arrayBuffer(),report);
@@ -143,7 +144,9 @@ async function show(next, reset=false) {
   $("profile").toggleAttribute("hidden", !flat);
   $("model").hidden = flat;
   for (const tab of tabs) tab.setAttribute("aria-pressed",tab.dataset.view === next);
-  $("legend").textContent = flat ? "Saved profile · mm" : next === "cad" ? "Rebuilt STEP · R" + report.revision
+  $("legend").textContent = flat ? "Profile · R" + report.revision
+    : next === "baseline" ? "Rebuilt STEP · Unedited R0"
+    : next === "cad" ? (report.revision ? "Edited STEP · R" + report.revision : "Rebuilt STEP · Unedited R0")
     : next === "field" ? "PicoGK · " + field.pitch_mm + " mm" : "Original " + report.format.toUpperCase();
   $("hint").textContent = flat ? "Select a bore to edit its diameter" : "Drag to orbit · Scroll to zoom";
 }
@@ -192,6 +195,20 @@ async function openReport(data) {
   buffers = {};
   const m = data.model, source = data.source;
   const canImport = ["step","stp"].includes(data.format) && source.closed && source.components === 1;
+  const edited = !!m && data.revision > 0;
+  const revision = "R" + data.revision;
+  $("baseline").hidden = !edited;
+  $("cadTab").textContent = edited ? "Edited " + revision : "Rebuilt R0";
+  $("revisionNote").hidden = !edited;
+  $("volumeLabel").textContent = edited ? revision + " volume" : "CAD volume";
+  $("exportSc").textContent = "Export SolidCraft .sc" + (edited ? " · " + revision : "");
+  if (edited) {
+    const changes = Object.entries(m.dimensions)
+      .filter(([key,value]) => value !== data.measured[key])
+      .map(([key,value]) => label(key) + " " + fmt(data.measured[key],6) + " → " + fmt(value,6) + " mm");
+    $("changes").textContent = revision + " vs R0 · " + (changes.join(" · ") || "No dimension changes");
+    $("openOriginal").href = "?id="+data.root;
+  }
   $("scBox").hidden = !m && !canImport;
   $("exportSc").hidden = false;
   $("scLinks").hidden = true;
@@ -247,8 +264,8 @@ async function openReport(data) {
   for (const [file,text] of Object.entries(links)) {
     const link = document.createElement("a");
     link.href = url(data.id,file);
-    link.download = file;
-    link.textContent = text+" ↓";
+    link.download = file.replace("recovered.", "recovered-"+revision+".");
+    link.textContent = text + (edited && file === "recovered.step" ? " "+revision : "") + " ↓";
     $("files").append(link);
   }
   $("parent").hidden = !data.parent;

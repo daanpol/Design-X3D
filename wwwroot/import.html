@@ -38,11 +38,16 @@
         <div class="toolbar line">
           <div class="switch" aria-label="Representation">
             <button data-view="source" disabled>Source</button>
-            <button data-view="cad" disabled>Rebuilt</button>
+            <button data-view="baseline" id="baseline" hidden>Rebuilt R0</button>
+            <button data-view="cad" id="cadTab" disabled>Rebuilt</button>
             <button data-view="profile" disabled>Profile</button>
             <button data-view="field" id="fieldTab" hidden>Voxels</button>
           </div>
           <button id="home">Reset view</button>
+        </div>
+        <div id="revisionNote" hidden>
+          <div id="changes"></div>
+          <a id="openOriginal">Open unedited R0 ↗</a>
         </div>
         <div id="viewport">
           <canvas id="model" tabindex="0" aria-label="Drag to orbit, scroll to zoom, double click to reset"></canvas>
@@ -53,7 +58,7 @@
         <div id="numbers">
           <div>Source facets<strong id="count">—</strong></div>
           <div><span id="fitLabel">Initial fit error</span><strong id="fitError">—</strong></div>
-          <div id="volume"><span>CAD volume</span><strong id="delta">—</strong></div>
+          <div id="volume"><span id="volumeLabel">CAD volume</span><strong id="delta">—</strong></div>
         </div>
       </div>
       <form id="edit">
