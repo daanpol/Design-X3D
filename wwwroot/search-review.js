@@ -140,11 +140,12 @@ function scatter(rows,choose){
     add("title",{},title,g);
     add("circle",{cx:a,cy:b,r:10,class:"halo"},null,g);
     add("circle",{cx:a,cy:b,r:5,fill:front.includes(r)?"#007b73":"#75869e"},null,g);
+    const labelX=Math.max(86,Math.min(508,a));
     const off=[-12,22,-26,36].find(d=>b+d>14&&b+d<197&&
-      placed.every(([px,py])=>Math.abs(a-px)>36||Math.abs(b+d-py)>14));
+      placed.every(([px,py])=>Math.abs(labelX-px)>36||Math.abs(b+d-py)>14));
     if(off!=null){
-      add("text",{x:a,y:b+off,"text-anchor":"middle"},short(r),g);
-      placed.push([a,b+off]);
+      add("text",{x:labelX,y:b+off,"text-anchor":"middle"},short(r),g);
+      placed.push([labelX,b+off]);
     }
     g.onclick=()=>choose(r);
     g.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();choose(r);}};
