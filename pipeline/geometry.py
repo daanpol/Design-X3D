@@ -102,21 +102,29 @@ def revise(parent, out, changes, mode):
 
 
 def field(parent, out, pitch):
-    """Derive a field from the saved CAD mesh without changing its dimensions."""
+    """Voxelise the saved rebuild or a closed source that has no fitted profile."""
     data = load(parent / "report.json")
-    if data["status"] != "ready":
-        raise ValueError("Select an editable CAD revision first")
+    if data["status"] == "ready":
+        model = data["model"]
+        source = parent / "recovered.stl"
+        reference = data["verification"]["step_volume_mm3"]
+    elif (data["status"] == "inspect" and data["source"]["closed"]
+          and data["source"]["components"] == 1 and data["source"]["volume_mm3"] > 0):
+        model = None
+        source = parent / "preview.stl"
+        reference = data["source"]["volume_mm3"]
+    else:
+        raise ValueError("Voxelisation needs one closed solid with positive volume.")
     if type(pitch) not in (float, int) or not .01 <= pitch <= 10:
         raise ValueError("Pitch must be between 0.01 and 10 mm")
-    model = data["model"]
-    source = parent / "recovered.stl"
     mesh = read_mesh(source)
     low, high = mesh.min((0,1)).astype(float), mesh.max((0,1)).astype(float)
     if np.prod((high-low)/pitch+8) > 12_000_000:
         raise ValueError("Choose a coarser pitch for the 12 million cell preview budget")
     if max(abs(low).max(),abs(high).max())/pitch > 1e6:
         raise ValueError("Move the part closer to the origin before voxelising")
-    if min(model["dimensions"].values()) < 4*pitch:
+    smallest = min(model["dimensions"].values()) if model else min(high-low)
+    if smallest < 4*pitch:
         raise ValueError("Choose a finer pitch to resolve the smallest dimension with four cells")
     default = CAD.parents[1] / "bin/Release/net10.0/DesignX3D.dll"
     dll = os.environ.get("DX_GEOMETRY_DLL", str(default))
@@ -127,15 +135,18 @@ def field(parent, out, pitch):
     if run.returncode or not (out/"field.vdb").is_file():
         raise ValueError("PicoGK conversion failed. Check the Release build and pitch.")
     triangles = read_mesh(out / "field.stl")
-    signed_volume, peak = 0., 0.
+    origin = model["base_mm"] if model else data["center_mm"]
+    signed_volume, peak = 0., 0. if model else None
     for i in range(0,len(triangles),65536):
-        points = triangles[i:i+65536] - model["base_mm"]
+        points = triangles[i:i+65536] - origin
         signed_volume += np.einsum("ij,ij->",points[:,0],np.cross(points[:,1],points[:,2]))/6
-        peak = max(peak,residual(points@np.array(model["axes"]).T,model))
+        if model:
+            peak = max(peak,residual(points@np.array(model["axes"]).T,model))
     report = dict(id=out.name, parent=data["id"], status="field", source_sha256=data["source_sha256"],
-                  locked=data["locked"], dimensions=model["dimensions"], pitch_mm=pitch,
+                  locked=data["locked"], dimensions=model["dimensions"] if model else {}, pitch_mm=pitch,
+                  reference="rebuild" if model else "source", reference_volume_mm3=reference,
                   triangles=len(triangles), peak_error_mm=peak, volume_mm3=abs(signed_volume),
-                  volume_delta_pct=100*(abs(signed_volume)/data["verification"]["step_volume_mm3"]-1))
+                  volume_delta_pct=100*(abs(signed_volume)/reference-1))
     save(out / "report.json", report)
     return report
 

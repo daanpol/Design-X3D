@@ -16,6 +16,7 @@ static class GeometryApi
     {
         app.MapPost("/geometry/inspect", Inspect);
         app.MapPost("/geometry/{id:guid}/edit", Edit);
+        app.MapGet("/geometry/{id:guid}/fields", Fields);
         app.MapGet("/geometry/{id:guid}/{name}", (Guid id, string name, HttpRequest req) =>
         {
             if (req.Host.Host != "127.0.0.1") return Results.StatusCode(403);
@@ -35,6 +36,38 @@ static class GeometryApi
             if (name == "model.sc") return Results.File(file, type, "Design-X3D.sc");
             return Results.File(file, type);
         });
+    }
+
+    // Field jobs live alongside the immutable CAD revisions, including jobs
+    // written before the viewer supported discovery. Never match by source hash
+    // alone. A bore edit shares that hash with its unedited parent.
+    static IResult Fields(Guid id, HttpRequest req)
+    {
+        if (req.Host.Host != "127.0.0.1") return Results.StatusCode(403);
+        if (!File.Exists(Path.Combine(Folder(id), "report.json"))) return Results.NotFound();
+        var matches = new List<(DateTime Saved, JsonElement Field)>();
+        foreach (var dir in Directory.EnumerateDirectories(Path.GetDirectoryName(Folder(id))!))
+        {
+            string key = Path.GetFileName(dir);
+            if (!Guid.TryParseExact(key, "N", out _) ||
+                !File.Exists(Path.Combine(dir, "field.vdb")) ||
+                !File.Exists(Path.Combine(dir, "field.stl"))) continue;
+            string path = Path.Combine(dir, "report.json");
+            if (!File.Exists(path)) continue;
+            try
+            {
+                var field = JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(path));
+                if (field.ValueKind == JsonValueKind.Object &&
+                    field.TryGetProperty("status", out var status) && status.ValueEquals("field") &&
+                    field.TryGetProperty("parent", out var parent) && parent.ValueEquals(id.ToString("N")) &&
+                    field.TryGetProperty("id", out var job) && job.ValueEquals(key))
+                    matches.Add((File.GetLastWriteTimeUtc(path), field));
+            }
+            catch (JsonException) { /* Incomplete report. */ }
+            catch (IOException) { /* The writer still has the file open. */ }
+        }
+        req.HttpContext.Response.Headers.CacheControl = "no-store";
+        return Results.Ok(matches.OrderByDescending(x => x.Saved).Select(x => x.Field));
     }
 
     static Task<IResult> Inspect(string format, double tolerance, HttpRequest req)

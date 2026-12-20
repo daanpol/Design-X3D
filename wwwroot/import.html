@@ -41,7 +41,7 @@
             <button data-view="baseline" id="baseline" hidden>Rebuilt R0</button>
             <button data-view="cad" id="cadTab" disabled>Rebuilt</button>
             <button data-view="profile" disabled>Profile</button>
-            <button data-view="field" id="fieldTab" hidden>Voxels</button>
+            <button data-view="field" id="fieldTab" disabled>Voxels</button>
           </div>
           <button id="home">Reset view</button>
         </div>
@@ -87,10 +87,11 @@
     <section id="voxel" hidden>
       <div>
         <h2>PicoGK field</h2>
-        <p class="note" id="fieldNote">Voxelise the saved revision and measure the resulting surface against CAD.</p>
+        <p class="note" id="fieldNote">Select Voxels to create a field from the saved revision at this pitch.</p>
         <div id="fieldFiles"></div>
       </div>
       <div class="imports">
+        <label id="savedLabel" hidden>Saved fields<select id="savedFields"></select></label>
         <label>Pitch (mm)<input type="number" min=".01" max="10" step="any" value="0.4" id="pitch" required></label>
         <button id="generate">Create field</button>
       </div>

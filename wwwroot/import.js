@@ -6,14 +6,22 @@ const names = {height:"Thickness", width:"Width", depth:"Depth", diameter:"Outer
 const label = key => names[key] || "Hole " + key.slice(-2) + " Ø";
 const fmt = (n, precision=3) => Number(n.toFixed(precision)).toString();
 const url = (id, name) => "/geometry/" + id + "/" + name;
-let report, field, viewer, busy = false, mode, buffers = {};
+let report, field, viewer, busy = false, mode, buffers = {}, savedFields = [];
 const fieldNote = $("fieldNote").textContent;
+
+function canVoxelise(data) {
+  return !!data.model || (data.source.closed && data.source.components === 1 && data.source.volume_mm3 > 0);
+}
 
 function controls(working) {
   busy = working;
   $("loading").hidden = !working;
   for (const id of ["editor","sample","curved","choose","tol","generate","pitch","exportSc"]) $(id).disabled = working;
-  for (const tab of tabs) tab.disabled = working || !report || (tab.dataset.view !== "source" && !report.model);
+  $("savedFields").disabled = working;
+  for (const tab of tabs) {
+    const view = tab.dataset.view;
+    tab.disabled = working || !report || (view === "field" ? !canVoxelise(report) : view !== "source" && !report.model);
+  }
   $("home").disabled = working || !report || mode === "profile";
 }
 
@@ -147,18 +155,25 @@ async function show(next, reset=false) {
   $("legend").textContent = flat ? "Profile · R" + report.revision
     : next === "baseline" ? "Rebuilt STEP · Unedited R0"
     : next === "cad" ? (report.revision ? "Edited STEP · R" + report.revision : "Rebuilt STEP · Unedited R0")
-    : next === "field" ? "PicoGK · " + field.pitch_mm + " mm" : "Original " + report.format.toUpperCase();
+    : next === "field" ? "PicoGK · R" + report.revision + " · " + field.pitch_mm + " mm" : "Original " + report.format.toUpperCase();
   $("hint").textContent = flat ? "Select a bore to edit its diameter" : "Drag to orbit · Scroll to zoom";
 }
 
-async function openField(data) {
-  if (data.status !== "field" || data.parent !== report.id) throw Error("Field belongs to a different revision.");
+async function openField(data, display=true) {
+  if (data.status !== "field" || data.parent !== report.id || data.source_sha256 !== report.source_sha256)
+    throw Error("Field belongs to a different revision.");
   delete buffers.field;
   field = data;
-  $("fieldTab").hidden = false;
+  if (!savedFields.some(f => f.id === field.id)) savedFields.unshift(field);
+  $("savedFields").replaceChildren(...savedFields.map(f =>
+    new Option(f.pitch_mm + " mm · " + f.id.slice(0,6), f.id)));
+  $("savedFields").value = field.id;
+  $("savedLabel").hidden = savedFields.length < 2;
+  $("fieldTab").title = "Show the saved " + field.pitch_mm + " mm field for R" + report.revision;
   $("pitch").value = field.pitch_mm;
   $("fieldNote").textContent = "R" + report.revision + " at " + field.pitch_mm + " mm · " +
-    fmt(field.volume_delta_pct,3) + "% volume change · " + fmt(field.peak_error_mm,4) + " mm peak sampled error";
+    fmt(field.volume_delta_pct,3) + "% volume change" + (field.peak_error_mm == null
+      ? " from source" : " · " + fmt(field.peak_error_mm,4) + " mm peak sampled error");
   $("fieldFiles").replaceChildren();
   for (const file of ["field.vdb","field.stl","report.json"]) {
     const link = document.createElement("a");
@@ -167,8 +182,22 @@ async function openField(data) {
     link.textContent = file + " ↓";
     $("fieldFiles").append(link);
   }
-  history.replaceState(null,"","?id="+report.id+"&field="+field.id);
+  if (display) await showField();
+}
+
+async function showField() {
   await show("field");
+  history.replaceState(null,"","?id="+report.id+"&field="+field.id);
+}
+
+async function restoreFields(requested) {
+  if (!canVoxelise(report)) return;
+  const res = await fetch(url(report.id,"fields"), {cache:"no-store"});
+  if (!res.ok) throw Error("Could not retrieve saved fields. You can still create a new one.");
+  savedFields = (await res.json()).filter(f => f.parent === report.id && f.source_sha256 === report.source_sha256);
+  const selected = savedFields.find(f => f.id === requested);
+  if (selected || savedFields.length) await openField(selected || savedFields[0], !!selected);
+  if (requested && !selected) throw Error("This field is unavailable for this revision. Select Voxels to open its own field.");
 }
 
 function requireSavedDimensions() {
@@ -215,9 +244,13 @@ async function openReport(data) {
   $("scNote").textContent = m ? "Editable blank and holes. Locks stay in Design X3D."
     : "Preserve the STEP geometry as an imported body. Original feature history unavailable.";
   field = null;
-  $("voxel").hidden = !m;
-  $("fieldTab").hidden = true;
-  $("fieldNote").textContent = fieldNote;
+  savedFields = [];
+  $("savedLabel").hidden = true;
+  $("savedFields").replaceChildren();
+  $("voxel").hidden = !canVoxelise(data);
+  $("fieldTab").title = canVoxelise(data) ? "Create a PicoGK field for " + revision : "Requires a single closed solid";
+  $("fieldNote").textContent = m ? fieldNote : "Select Voxels to voxelise the closed source directly.";
+  if (reset) $("pitch").value = $("pitch").defaultValue;
   $("fieldFiles").replaceChildren();
   $("tol").value = data.tolerance_mm;
   $("family").textContent = !m ? "Source geometry" : m.kind === "disc" ? "Circular blank" : "Plate";
@@ -284,14 +317,22 @@ $("scFile").onclick = e => {
   try { requireSavedDimensions(); }
   catch (err) { e.preventDefault(); $("feedback").textContent = err.message; }
 };
-$("generate").onclick = () => {
+function generateField() {
   if (!$("pitch").reportValidity()) return;
+  const pitch = $("pitch").valueAsNumber;
   task("Creating a PicoGK field…",() => {
     requireSavedDimensions();
-    return post(url(report.id,"edit"), JSON.stringify({mode:"field",pitch:$("pitch").valueAsNumber}), "application/json");
+    const existing = savedFields.find(f => f.pitch_mm === pitch);
+    if (existing) return openField(existing);
+    return post(url(report.id,"edit"), JSON.stringify({mode:"field",pitch}), "application/json");
   });
+}
+$("generate").onclick = () => {
+  generateField();
   $("viewport").scrollIntoView({block:"center"});
 };
+$("savedFields").onchange = () => task("Loading the saved field…",() =>
+  openField(savedFields.find(f => f.id === $("savedFields").value)));
 $("choose").onclick = () => $("file").click();
 $("sample").onclick = () => task("Fitting the demo flange…",sample);
 $("curved").onclick = () => task("Opening the B-spline loft…",() => sample(true));
@@ -301,7 +342,10 @@ $("file").onchange = e => {
   task("Inspecting geometry…",() => importFile(file));
 };
 $("home").onclick = () => viewer?.reset();
-for (const tab of tabs) tab.onclick = () => task("Loading representation…",() => show(tab.dataset.view));
+for (const tab of tabs) tab.onclick = () => {
+  if (tab.dataset.view === "field" && !field) return generateField();
+  task("Loading representation…",() => tab.dataset.view === "field" ? showField() : show(tab.dataset.view));
+};
 window.ondragover = e => { e.preventDefault(); $("viewport").classList.add("over"); };
 window.ondragleave = () => $("viewport").classList.remove("over");
 window.ondrop = e => {
@@ -319,11 +363,7 @@ task("Opening geometry…",async () => {
     const res = await fetch(url(id,"report.json"));
     if (res.ok) {
       await openReport(await res.json());
-      if (query && fieldId && /^[a-f0-9]{32}$/.test(fieldId)) {
-        const saved = await fetch(url(fieldId,"report.json"));
-        if (saved.ok) await openField(await saved.json());
-        else throw Error("This field is unavailable. You can recreate it below.");
-      }
+      await restoreFields(query && fieldId);
       return;
     }
   }

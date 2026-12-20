@@ -131,6 +131,28 @@ class NativeTests(unittest.TestCase):
         self.assertLess(result["peak_error_mm"],.4)
         self.assertEqual(before,(source/"report.json").read_bytes())
 
+    @unittest.skipUnless((ROOT/"bin/Release/net10.0/DesignX3D.dll").exists(),"Build Release for PicoGK")
+    def test_curved_step_field_uses_original(self):
+        source = self.dir/"loft"
+        report = inspect(ROOT/"wwwroot/loft.step",source,.08)
+        self.assertEqual(report["status"],"inspect")
+        before = (source/"report.json").read_bytes()
+        result = field(source,self.dir/"voxel",.4)
+        self.assertEqual(result["parent"],report["id"])
+        self.assertEqual(result["reference"],"source")
+        self.assertEqual(result["reference_volume_mm3"],report["source"]["volume_mm3"])
+        self.assertIsNone(result["peak_error_mm"])
+        self.assertLess(abs(result["volume_delta_pct"]),1)
+        self.assertEqual(before,(source/"report.json").read_bytes())
+
+    def test_open_mesh_has_no_field(self):
+        source = self.dir/"open"
+        source.mkdir()
+        save(source/"report.json", dict(status="inspect",source=dict(closed=False)))
+        with self.assertRaisesRegex(ValueError,"one closed solid"):
+            field(source,self.dir/"voxel",.4)
+        self.assertFalse((self.dir/"voxel").exists())
+
     def test_plate(self):
         path = self.dir/"plate.step"
         self.native("v=FreeCAD.Vector;s=Part.makeBox(65,40,9);"
