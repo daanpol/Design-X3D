@@ -68,6 +68,7 @@
 .files a:hover,#parent:hover{color:var(--orange)}
 #parent{display:block;margin-top:12px}
 #openPanel{display:block;margin-top:8px;font-size:14px;color:var(--teal)}
+#tunnel{display:block;margin-top:8px;font-size:14px;color:var(--teal)}
 @media(max-width:1050px){.bench{grid-template-columns:1fr}.intro{flex-direction:column;align-items:start;gap:14px}}
 @media(max-width:750px){
   .toolbar{flex-wrap:wrap}

@@ -24,6 +24,7 @@ if (args is ["voxelise", ..])
 }
 
 var builder = WebApplication.CreateBuilder(args);
+TunnelApi.Register(builder);
 var app = builder.Build();
 app.UseDefaultFiles();
 var types = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
@@ -31,6 +32,7 @@ foreach (string extension in new[]{".sc",".step",".stl"}) types.Mappings[extensi
 app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = types });
 Revisions.Map(app);
 GeometryApi.Map(app);
+TunnelApi.Map(app);
 using var gate = new SemaphoreSlim(1);
 app.MapPost("/topology", async Task<IResult> (Topology input, HttpContext ctx) =>
 {

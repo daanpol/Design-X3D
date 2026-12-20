@@ -173,6 +173,11 @@ async function show(next, reset=false) {
     if (reset) viewer.reset("Recovery");
   }
   mode = next;
+  const tunnelSource = next === "source" || next === "baseline";
+  $("tunnel").hidden = !canVoxelise(report) || flat || next==="field";
+  $("tunnel").href = "tunnel.html?id="+(tunnelSource?report.root:report.id)+
+    "&geometry="+(next==="source"?"source":"cad");
+  $("tunnel").textContent = "Wind tunnel · "+(next==="source"?"Source":next==="baseline"?"Rebuilt R0":"Rebuilt R"+report.revision)+" ↗";
   $("profile").toggleAttribute("hidden", !flat);
   $("model").hidden = flat;
   for (const tab of tabs) tab.setAttribute("aria-pressed",tab.dataset.view === next);
@@ -417,6 +422,7 @@ task("Opening geometry…",async () => {
     if (res.ok) {
       await openReport(await res.json());
       await restoreFields(query && fieldId);
+      if (!fieldId && params.get("view")==="source") await show("source");
       return;
     }
   }

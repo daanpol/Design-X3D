@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wind tunnel · Design X3D</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="lab.css">
+  <link rel="stylesheet" href="workspace.css">
+  <link rel="stylesheet" href="tunnel.css">
+  <script type="module" src="tunnel.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap line">
+      <a class="brand" href="./"><img src="mark.svg" width="31" height="31" alt="">Design X3D</a>
+      <nav><a href="./">Pipeline</a><a href="import.html">Recover CAD</a><a href="cage.html">Freeform</a><a href="aero.html">Aero</a><a href="tunnel.html" aria-current="page">Tunnel</a><a href="design.html">Topology</a><a href="lab.html">Study lab</a></nav>
+      <a class="docs" href="https://github.com/daanpol/Design-X3D">GitHub ↗</a>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <div class="kicker">FluidX3D &nbsp; / &nbsp; v0.6</div>
+        <h1>Wind tunnel</h1>
+        <p>Inspect the wake and drag of a closed body in three-dimensional flow.</p>
+      </div>
+      <div class="line actions">
+        <a href="tunnel.html?demo=1">Fairing study</a>
+        <a id="openCad" href="import.html">Import in Recover CAD ↗</a>
+      </div>
+    </div>
+    <section class="bench">
+      <div class="view">
+        <div class="toolbar line">
+          <div class="switch" aria-label="Flow quantity">
+            <button data-field="mesh" aria-pressed="true">3D body</button>
+            <button data-field="speed" aria-pressed="false">Speed</button>
+            <button data-field="pressure" aria-pressed="false">Pressure</button>
+            <button data-field="axial" aria-pressed="false">Axial velocity</button>
+          </div>
+          <div class="line options">
+            <select id="plane" aria-label="Slice plane"><option value="0">Side slice</option><option value="1">Top slice</option></select>
+            <button id="zoom" aria-pressed="true">Close-up</button>
+          </div>
+        </div>
+        <div id="field">
+          <canvas id="flow" aria-label="Central flow slice with in-plane streamlines"></canvas>
+          <canvas id="solid" tabindex="0" aria-label="Orbit the input mesh" hidden></canvas>
+          <div class="badges line"><span id="part">Tapered fairing</span><span id="freestream"></span></div>
+          <div class="scale" hidden><span id="min"></span><i></i><span id="max"></span></div>
+          <div id="start" hidden>Run a study to see the simulated flow</div>
+          <div id="progress" hidden role="status"><div><strong id="stage"></strong><progress id="bar" max="100"></progress></div></div>
+        </div>
+        <div class="caption line">
+          <span id="probe">Move over the slice to sample the final field.</span>
+          <label><input id="paths" type="checkbox" checked> Streamlines</label>
+        </div>
+        <div id="numbers">
+          <div>Mean drag · N<strong id="drag">—</strong></div>
+          <div>Drag coefficient<strong id="cd">—</strong></div>
+          <div>Force drift<strong id="drift">—</strong></div>
+        </div>
+      </div>
+      <form>
+        <fieldset id="settings" disabled>
+          <h2>Simulation</h2>
+          <label>Geometry<select id="body">
+            <option value="sweep">Compare three fairings</option>
+            <option value="0">Centred · 50%</option>
+            <option value="1">Forward · 33%</option>
+            <option value="2">Aft · 67%</option>
+          </select></label>
+          <label>Flow along<select id="axis"><option>X</option><option>Y</option><option>Z</option></select></label>
+          <label>Airspeed (m/s)<input id="speed" value="20" type="number" step="any" min="3" max="60" required></label>
+          <label>Grid<select id="width">
+            <option value="128">256 × 128 × 128</option><option value="192">384 × 192 × 192</option><option value="256">512 × 256 × 256</option>
+          </select></label>
+          <label>Duration<select id="cycles"><option value="1">Short</option><option value="2" selected>Standard</option><option value="4">Extended</option></select></label>
+          <label id="refineLabel"><input id="refine" type="checkbox"> Repeat on the next finer grid</label>
+          <div id="estimate"></div>
+          <button id="run">Run comparison</button>
+        </fieldset>
+        <button id="cancel" type="button" hidden>Stop simulation</button>
+        <p id="feedback" aria-live="polite"></p>
+        <div class="line gpu"><b id="device">OpenCL</b><button type="button" id="release" hidden>Release GPU</button></div>
+        <p id="status"></p>
+        <a id="guide" hidden href="https://github.com/daanpol/Design-X3D/blob/main/docs/tunnel.md">Set up the solver ↗</a>
+      </form>
+    </section>
+    <div id="empty" class="note">The three fairings have the same 300 mm length and 90 mm diameter. The percentage is the position of maximum width measured from the nose. For your own geometry, select a closed source or verified rebuild in Recover CAD, then open Wind tunnel.</div>
+    <section id="results" hidden>
+      <div class="line sectionHead"><h2>Run comparison</h2><a id="model">Inspect model ↗</a></div>
+      <div class="tableWrap">
+        <table>
+          <thead><tr><th>Body</th><th>Grid</th><th>Drag (N)</th><th>Cd</th><th>Drift</th><th>Mask ΔV</th><th>Time</th><th>Worker</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p class="note" id="advice"></p>
+      <div class="plots">
+        <div class="plot">
+          <div class="line"><h3>Drag history</h3><label><input id="fullTrace" type="checkbox"> Include start-up</label></div>
+          <svg id="chart" role="img" aria-label="Drag force over simulation steps"></svg>
+          <small>Shading marks the final quarter used for the mean. Drift compares its two halves.</small>
+        </div>
+        <div class="plot">
+          <h3>Run details</h3>
+          <div id="facts"></div>
+          <div class="links"><a id="json" download="tunnel.json">Report ↓</a><a id="bin" download="planes.bin">Flow planes ↓</a><a id="mesh" download="body.stl">Mesh ↓</a></div>
+        </div>
+      </div>
+    </section>
+    <p class="limit note">These short air simulations screen designs. Check the grid, solid mask and averaging time before trusting differences. Streamlines follow the projected final velocity on each slice.</p>
+    <footer><span>Design X3D · Wind tunnel</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/tunnel.md">Setup &amp; method ↗</a></footer>
+  </main>
+</body>
+</html>

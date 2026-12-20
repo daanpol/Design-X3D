@@ -10,7 +10,7 @@ static class GeometryApi
     const long MaxPanel = 4L * 1024 * 1024;
     static readonly SemaphoreSlim busy = new(1);
     static string Folder(Guid id) => Path.GetFullPath(Path.Combine("out", "geometry", id.ToString("N")));
-    static bool Local(HttpRequest req) => req.Host.Host == "127.0.0.1" &&
+    internal static bool Local(HttpRequest req) => req.Host.Host == "127.0.0.1" &&
         req.Headers.Origin == $"http://{req.Host}" && req.Headers["X-Design-Run"] == "1";
 
     public static void Map(WebApplication app)
