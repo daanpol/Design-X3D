@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flying wing · Design X3D</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="lab.css">
+  <link rel="stylesheet" href="workspace.css">
+  <link rel="stylesheet" href="search.css">
+  <link rel="stylesheet" href="car.css">
+  <link rel="stylesheet" href="wing.css">
+  <script type="module" src="wing-cage.js"></script>
+</head>
+<body>
+  <header><div class="wrap line">
+    <a class="brand" href="./"><img src="mark.svg" width="31" height="31" alt="">Design X3D</a>
+    <nav><a href="./">Pipeline</a><a href="import.html">Recover CAD</a><a href="cage.html">Freeform</a><a href="aero.html">Aero</a><a href="tunnel.html" aria-current="page">Tunnel</a><a href="search.html">Search</a><a href="design.html">Topology</a><a href="lab.html">Study lab</a></nav>
+    <a class="docs" href="https://github.com/daanpol/Design-X3D">GitHub ↗</a>
+  </div></header>
+  <main class="wrap">
+    <div class="intro">
+      <div><div class="kicker">Flight lab &nbsp; / &nbsp; Subdivision study</div>
+        <h1>Flying wing · shape lab</h1>
+        <p id="subtitle">One electric pusher · 3S 2200 mAh · still air</p>
+      </div>
+      <div class="actions"><a id="origin" href="wing.html">Range study ↗</a><a id="report" hidden download="wing-cage-study.json">Report ↓</a></div>
+    </div>
+    <p id="loading" role="status">Reading saved simulations…</p>
+    <div id="workspace" hidden>
+      <section id="timeline">
+        <div class="line"><h2>Cage experiments</h2>
+          <div class="line tools"><button id="prev" aria-label="Previous shape">←</button><button id="play">Play steps</button><button id="next" aria-label="Next shape">→</button></div>
+        </div>
+        <div id="steps"></div>
+        <p id="change" aria-live="polite"></p>
+      </section>
+      <section class="bench">
+        <div class="view">
+          <div class="toolbar line">
+            <div class="switch" aria-label="View">
+              <button data-view="cage">Cage</button><button data-view="body">Finish</button>
+              <button data-view="raw">Raw mesh</button>
+            </div>
+            <div class="line tools">
+              <button data-angle="front">Front</button><button data-angle="iso">3D</button>
+              <button data-angle="top">Top</button>
+            </div>
+          </div>
+          <div id="viewport">
+            <canvas id="surface" aria-label="Drag to rotate, scroll to zoom"></canvas>
+            <canvas id="rails" aria-label="Mirrored cubic control cage"></canvas>
+            <div class="badges line"><span id="candidate"></span><span id="grid">1,500 mm</span></div>
+          </div>
+          <div class="caption" id="hint">Drag to orbit · scroll to zoom · orange controls are selected · dark controls stay fixed.</div>
+          <div id="numbers">
+            <div>Modelled km<strong id="distance"></strong></div>
+            <div>vs. flat<strong id="saving"></strong></div>
+            <div>Wh per km<strong id="energy"></strong></div>
+          </div>
+          <div id="exports" class="line"><a id="stl" download>Tested STL ↓</a>
+            <a id="inspect">Inspect &amp; voxelise ↗</a><button id="export">Save cage ↓</button></div>
+        </div>
+        <article class="checks">
+          <div class="line"><h2>Mirrored cage</h2><button id="reset">Reset</button></div>
+          <p class="note">Two inner rails are locked to the pod. Edit either side to move both wings.</p>
+          <div id="sliders"></div>
+          <div class="line"><button id="split">Show subdivision</button><span id="size"></span></div>
+          <div id="bend"></div>
+          <p class="note" id="editNote"></p>
+        </article>
+      </section>
+      <div id="summary"><h2 id="decision"></h2><p id="cross"></p></div>
+      <div class="heading"><h2>Range by panel count</h2></div>
+      <div class="tableWrap"><table>
+        <thead><tr><th>Tested model</th><th>Centre mm</th><th>Area m²</th><th>L/D</th><th>Cruise m/s</th><th>Power W</th><th>320 panels</th><th>600 panels</th><th>912 panels</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+      <p class="note">Distances are estimated total paths in level, still air. Each mesh resolution uses its own best feasible cruise. Power, lift-to-drag ratio and airspeed above use 600 panels. The range comparison uses 912.</p>
+      <section class="proof">
+        <div><h3>Same installation</h3><p>1.5 m span, one Cobra 2213/26, APC 9×6E and 3S 2200 mAh. A 20% reserve leaves 19.54 Wh for cruise. No launch, climb or wind allowance.</p></div>
+        <div><h3>What changed</h3><p>The search moves mirrored cubic rails in height, sweep, chord and twist. The flat control uses the same adapted planform and twist with the quarter-chord line levelled.</p></div>
+        <div><h3>Screening only</h3><p>Vortex lattice loads with viscous section estimates. The pod, seams and fins use drag allowances. No propeller wake coupling, dynamics, structural proof or flight test. Small gains may disappear in flight.</p></div>
+      </section>
+    </div>
+    <footer><span>Design X3D · Wing cage</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/wing.md">Method &amp; inputs ↗</a></footer>
+  </main>
+</body>
+</html>

@@ -11,7 +11,9 @@ async function test(page){
   page.on("pageerror",e=>errors.push(e.message));
   page.on("request",r=>{if(r.method()==="POST")errors.push("Unexpected write");});
   page.on("response",r=>{if(r.status()>=400)errors.push(r.url());});
-  await page.goto(host+"/car.html?study="+id);
+  const repeat=process.argv[4];
+  if(repeat)assert.match(repeat,/^[a-f0-9]{32}$/);
+  await page.goto(host+"/car.html?study="+id+(repeat?"&repeat="+repeat:""));
   await page.waitForSelector("#profile path");
   const best=study.rows[study.leader];
   assert.equal(await page.getAttribute("#stl","href"),"/geometry/"+best.geometry+"/preview.stl");
@@ -38,17 +40,38 @@ async function test(page){
     assert.equal(await page.getAttribute("#stl","href"),"/geometry/"+best.geometry+"/preview.stl");
   }
   for(const width of [128,192,256]){
+    if(!best.runs[width]){
+      if(study.rejectedGrids?.[width])assert.ok(await page.isDisabled('[data-width="'+width+'"]'));
+      continue;
+    }
     await page.click('[data-width="'+width+'"]');
     assert.equal(await page.innerText("#drag"),best.runs[width].drag.toFixed(2));
   }
   for(const view of ["speed","pressure","body"])await page.click('[data-view="'+view+'"]');
-  await page.click("#all");
-  assert.equal(await page.locator("#rows tr").count(),study.rows.length);
+  if(await page.isVisible("#all"))await page.click("#all");
+  const count=study.rows.filter(r=>Object.keys(r.runs).length).length;
+  assert.equal(await page.locator("#rows tr").count(),count);
+  if(study.road){
+    assert.match(await page.innerText("#subtitle"),/Moving road/);
+    assert.match(await page.innerText("#quality"),/consecutive steps/);
+    if(repeat){
+      await page.click("#repeat");
+      await page.waitForSelector("#profile path");
+      assert.equal(new URL(page.url()).searchParams.get("study"),repeat);
+      assert.equal(await page.getAttribute("#stl","href"),"/geometry/"+best.geometry+"/preview.stl");
+    }
+    await page.click("#otherStudy");
+    await page.waitForSelector("#profile path");
+    assert.match(await page.innerText("#subtitle"),/Free air/);
+    await page.click("#otherStudy");
+    await page.waitForSelector("#profile path");
+    assert.match(await page.innerText("#subtitle"),/Moving road/);
+  }
   await page.setViewportSize({width:390,height:900});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
   assert.ok(!await page.isVisible("#loading"));
   assert.deepEqual(errors,[]);
-  console.log("Playback passed",steps,"/",study.rows.length,"models");
+  console.log("Playback passed",steps,"/",count,"models");
 }
 
 (async()=>{

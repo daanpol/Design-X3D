@@ -86,6 +86,20 @@ export function fieldDisplay(canvas,probe){
     ctx.fillStyle="#eef2ef";
     for(let y=0;y<n;y++)for(let x=0;x<2*n;x++)
       if(data[offset(x,y)]<0)ctx.fillRect(x,y,1.04,1.04);
+    if(report.road&&!plane){
+      const face=report.road.face;
+      ctx.fillStyle="#233849";
+      ctx.fillRect(0,0,2*n,face);
+      ctx.fillStyle="#95b0c1";
+      ctx.fillRect(0,face-2/step,2*n,2/step);
+      ctx.save();ctx.translate(0,face);ctx.scale(1/step,-1/step);
+      ctx.font="600 12px monospace";ctx.fillStyle="#cfe4ee";
+      const from=Math.max(0,-left),to=Math.min(2*n*step,w-left);
+      ctx.textAlign="center";
+      const count=Math.max(1,Math.floor((to-from)/155));
+      for(let j=0;j<count;j++)ctx.fillText("ROAD  "+report.road.speed+" m/s →",from+(j+.5)*(to-from)/count,22);
+      ctx.restore();
+    }
     ctx.restore();
   }
 
@@ -132,6 +146,7 @@ export function fieldDisplay(canvas,probe){
     const x=Math.floor((e.offsetX-left)/step),y=n-1-Math.floor((e.offsetY-top)/step);
     if(x<0||x>=2*n||y<0||y>=n)return probe("");
     const i=offset(x,y),speed=report.input.speed;
+    if(!plane&&report.road&&y<report.road.face)return probe("Moving road · "+report.road.speed+" m/s · fixed tyre contacts");
     if(data[i]<0)return probe("Solid · PicoGK mask");
     probe((data[i]*speed).toFixed(2)+" m/s · "+(data[i+3]*.5*report.density*speed**2).toFixed(2)+" Pa · Cp "+data[i+3].toFixed(3));
   };

@@ -22,6 +22,7 @@ function read(path){
 const text=(tag,content)=>{const el=document.createElement(tag);el.textContent=content;return el;};
 let data,rows,base,selected,best,steps,grid,viewer,thumb,flow,before,after,mode="body",plane=0;
 let job=0,sequence=0,side=false,styled=true,compare=false,timer,all=false;
+let repeat;
 const run=r=>r.runs[grid];
 const delta=r=>100*(1-run(r).drag/run(base).drag);
 const allowed=(r,w)=>r.volume>=base.volume&&r.runs[w].frontalMm2>=base.runs[w].frontalMm2-1e-5;
@@ -106,6 +107,7 @@ function outlines(reference,selected){
   add("rect",{x:160,y:38,width:150,height:96,fill:"#b7c8d8",opacity:.78});
   add("path",{d:path(reference),fill:"none",stroke:"#d75916","stroke-width":2.5,"stroke-dasharray":"7 4"});
   for(const x of [92.5,357.5])add("circle",{cx:x,cy:127.8,r:32.2,fill:"#31424c"});
+  if(data.road)add("path",{d:"M4,162 H446 l-9,-5 M446,162 l-9,5",fill:"none",stroke:"#596e84","stroke-width":3});
 }
 function changes(r,old,now){
   if(!r.index)return "Original hatchback. Select a step to compare the actual simulated solids, or play them in sequence.";
@@ -118,8 +120,9 @@ function changes(r,old,now){
 function table(){
   $("tableTitle").textContent=all?"All tested bodies · best available grid":"Comparison · "+size(grid)+" cells";
   $("all").textContent=all?"Current grid only":"Show every design";
+  $("all").hidden=widths.filter(w=>data.rows.some(r=>r.runs[w])).length<2;
   $("rows").replaceChildren();
-  const group=all?data.rows.filter(r=>r.runs[128]):rows.slice().sort((a,b)=>run(a).drag-run(b).drag);
+  const group=all?data.rows.filter(r=>widths.some(w=>r.runs[w])):rows.slice().sort((a,b)=>run(a).drag-run(b).drag);
   for(const r of group){
     const w=all?widths.filter(x=>r.runs[x]).at(-1):grid;
     const a=r.runs[w],b=base.runs[w];
@@ -146,7 +149,13 @@ function setGrid(n,row){
 }
 function choose(row){
   selected=row;compare=false;
-  history.replaceState(null,"","?study="+study+"&grid="+grid+"&case="+row.index+"&view="+mode);
+  history.replaceState(null,"","?study="+study+"&grid="+grid+"&case="+row.index+"&view="+mode+(repeat?"&repeat="+repeat.id:""));
+  const other=data.road?data.freeAir:localStorage.getItem("dx3d-road-"+study);
+  if(valid(other)){
+    $("otherStudy").hidden=false;
+    $("otherStudy").textContent=data.road?"Free air ↗":"Moving road ↗";
+    $("otherStudy").href="?study="+other+"&grid="+grid+"&case="+row.index+"&view="+mode;
+  }
   const a=run(base),b=run(row);
   const relevant=rows.filter(eligible).sort((x,y)=>run(x).drag-run(y).drag);
   $("decision").textContent=best===base?"Original · no eligible improvement on this grid":
@@ -160,8 +169,21 @@ function choose(row){
   const excluded=rows.filter(r=>!eligible(r));
   $("warning").textContent=(close?"The top two are within observed force drift. ":"")+
     (excluded.length?excluded.map(name).join(", ")+" excluded because projected mask area decreased. ":"")+
-    "Screening estimate · stationary wheels and no road.";
+    (data.road?"Moving road at 12 m/s · fixed wheels with stationary contact patches.":"Free air · stationary wheels and no road.");
   $("summary").classList.toggle("review",close||b.drift>5);
+  if(data.road){
+    const other=repeat?.rows.find(r=>r.geometry===row.geometry)?.runs[grid];
+    const rejected=Object.keys(data.rejectedGrids||repeat?.rejectedGrids||{}).map(size);
+    $("quality").hidden=false;
+    $("quality").textContent=(rejected.length?"Rejected grids with oscillating forces · "+rejected.join(" / ")+". ":"")+
+      "Averaged "+b.sampling.samples.toLocaleString("en")+" consecutive steps. Force drift "+fmt(b.drift)+"%.";
+    $("repeat").hidden=!other;
+    if(other){
+      $("repeat").textContent=(repeat.long?"Longer run":"Shorter run")+" · "+fmt(other.drag)+" N · "+
+        fmt(100*(1-other.drag/repeat.rows[0].runs[grid].drag))+"% reduction ↗";
+      $("repeat").href="?study="+repeat.id+"&repeat="+study+"&grid="+grid+"&case="+row.index+"&view="+mode;
+    }
+  }
   for(const button of $("steps").children)button.setAttribute("aria-pressed",+button.dataset.index===row.index);
   for(const tr of $("rows").children)tr.setAttribute("aria-selected",+tr.dataset.index===row.index);
   $("checks").replaceChildren();
@@ -227,17 +249,37 @@ async function load(){
   if(!valid(study))throw Error("Run python tools/car_study.py from the repository and open its local link. See the setup guide below.");
   data=await read("/geometry/"+study+"/report.json");
   if(data.status!=="car"||data.id!==study)throw Error("Choose a car study.");
+  if(data.road){
+    if(!valid(data.freeAir))throw Error("Missing free-air reference.");
+    const pair=query.get("repeat")||localStorage.getItem("dx3d-repeat-"+study);
+    if(valid(pair)){
+      const other=await read("/geometry/"+pair+"/report.json");
+      if(other.id!==pair||!other.road||other.freeAir!==data.freeAir||
+        Boolean(other.long)===Boolean(data.long)||!other.complete)throw Error("Incompatible duration check.");
+      repeat=other;
+      localStorage.setItem("dx3d-repeat-"+study,pair);
+      localStorage.setItem("dx3d-repeat-"+pair,study);
+    }
+    localStorage.setItem("dx3d-road-"+data.freeAir,study);
+    $("limits").textContent="The road moves at the inlet speed except at the fixed tyre contacts. Cell size limits ground clearance accuracy. Wheel rotation, cooling and mirrors are omitted. The free-air runs also use different startup and force sampling.";
+  }
   localStorage.setItem("dx3d-car-study",study);
   for(const r of data.rows){
     if(!valid(r.geometry)||Object.values(r.runs).some(v=>!valid(v.id)))throw Error("Invalid geometry or run.");
     if(r.runs[256]?.sampling?.method!=="rest-paired-v1")delete r.runs[256];
+    for(const [w,a] of Object.entries(r.runs)){
+      if(Boolean(data.road)!==Boolean(a.road)||(data.road&&
+        (a.road.speed!==data.speed||a.sampling?.belt_inlet_ratio!==1||a.sampling?.road_face!==a.road.face||
+         a.sampling?.samples!==Number(w)*(data.long?32:Number(w)===128?8:16))))throw Error("Inconsistent road setup or sampling.");
+    }
   }
   base=data.rows[0];
   const options=widths.filter(n=>data.rows.filter(r=>r.runs[n]).length>1);
   if(!options.length)throw Error("Waiting for the first two CFD runs. Reload when ready.");
   $("workspace").hidden=false;$("loading").hidden=true;
   $("report").href="/geometry/"+study+"/report.json";$("report").hidden=false;
-  $("subtitle").textContent=data.rows.length+" shapes · 12 m/s along +X · fixed size and minimum volume";
+  const count=data.rows.filter(r=>Object.keys(r.runs).length).length;
+  $("subtitle").textContent=(data.road?"Moving road"+(data.long?" · extended run":""):"Free air")+" · "+count+" simulated shapes · 12 m/s along +X · fixed size and minimum volume";
   viewer=carView($("surface"));thumb=carView(document.createElement("canvas"));
   flow=fieldDisplay($("flow"),v=>$("hint").textContent=v||flowHint);
   const hint=v=>$("legend").textContent=v||legend;

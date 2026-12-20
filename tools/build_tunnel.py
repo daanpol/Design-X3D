@@ -25,9 +25,9 @@ def msvc():
 
 
 def configure(text):
-    enabled = {"D3Q19","SRT","FORCE_FIELD","EQUILIBRIUM_BOUNDARIES","SUBGRID"}
+    enabled = {"D3Q19","SRT","FORCE_FIELD","EQUILIBRIUM_BOUNDARIES","SUBGRID","MOVING_BOUNDARIES"}
     disabled = {"BENCHMARK","D2Q9","D3Q15","D3Q27","TRT","FP16C","FP16S","VOLUME_FORCE",
-                "MOVING_BOUNDARIES","SURFACE","TEMPERATURE","PARTICLES","INTERACTIVE_GRAPHICS",
+                "SURFACE","TEMPERATURE","PARTICLES","INTERACTIVE_GRAPHICS",
                 "INTERACTIVE_GRAPHICS_ASCII","GRAPHICS"}
     for key in sorted(enabled | disabled):
         pattern = rf"(?m)^(?://)?#define {key}\b"

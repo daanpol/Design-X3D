@@ -51,7 +51,7 @@ function controls(){
   const bytes=2*(fine||n)**3*105;
   $("estimate").textContent=count+" run"+(count>1?"s":"")+" · "+[n,fine].filter(Boolean)
     .map(x=>(x*32*+$("cycles").value).toLocaleString("en")).join(" / ")+" steps · ~"+Math.round(bytes/2**20)+" MiB buffers";
-  $("run").textContent=count>1?"Run comparison":"Run simulation";
+  $("run").textContent=records[pick]?.input?.road?"Run in free air":count>1?"Run comparison":"Run simulation";
   if(!records.length){
     $("part").textContent=$("body").value==="sweep"?"Centred · 50%":$("body").selectedOptions[0].textContent;
     $("start").hidden=false;
@@ -168,7 +168,7 @@ function select(index){
   $("results").hidden=false;
   $("start").hidden=$("empty").hidden=true;
   $("part").textContent=name(r);
-  $("freestream").textContent=i.speed+" m/s · +"+i.axis+" → · "+i.width;
+  $("freestream").textContent=i.speed+" m/s · +"+i.axis+" → · "+i.width+(i.road?" · moving road":"");
   $("drag").textContent=Number(r.drag.toPrecision(4));
   $("cd").textContent=r.cd.toFixed(4);
   $("drift").textContent=r.drift.toFixed(2)+"%";
@@ -238,7 +238,7 @@ async function restore(){
     throw Error("Invalid saved study link.");
   const saved=await Promise.all(ids.map(async(id,k)=>result(await request(link(id)),labels?.[k])));
   const r=saved[0];
-  const differs=s=>["speed","axis","cycles","geometry"].some(key=>s.input[key]!==r.input[key]);
+  const differs=s=>["speed","axis","cycles","geometry","road"].some(key=>s.input[key]!==r.input[key]);
   if(saved.some(s=>differs(s)||(!labels&&s.parent!==r.parent)))
     throw Error("The linked runs have different inputs.");
   if(!labels)addCustom(r.parent,r.input.geometry);

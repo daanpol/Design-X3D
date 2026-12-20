@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flying wing · Design X3D</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="lab.css">
+  <link rel="stylesheet" href="workspace.css">
+  <link rel="stylesheet" href="search.css">
+  <link rel="stylesheet" href="car.css">
+  <link rel="stylesheet" href="wing.css">
+  <script type="module" src="wing.js"></script>
+</head>
+<body>
+  <header><div class="wrap line">
+    <a class="brand" href="./"><img src="mark.svg" width="31" height="31" alt="">Design X3D</a>
+    <nav><a href="./">Pipeline</a><a href="import.html">Recover CAD</a><a href="cage.html">Freeform</a><a href="aero.html">Aero</a><a href="tunnel.html" aria-current="page">Tunnel</a><a href="search.html">Search</a><a href="design.html">Topology</a><a href="lab.html">Study lab</a></nav>
+    <a class="docs" href="https://github.com/daanpol/Design-X3D">GitHub ↗</a>
+  </div></header>
+  <main class="wrap">
+    <div class="intro">
+      <div><div class="kicker">Flight lab &nbsp; / &nbsp; Range study</div>
+        <h1>Flying wing · 1.5 m</h1>
+        <p id="subtitle">One electric pusher · 3S 2200 mAh · still air</p>
+      </div>
+      <div class="actions"><a id="origin" href="wing-cage.html">Subdivision study ↗</a><a id="report" hidden download="flying-wing.json">Report ↓</a></div>
+    </div>
+    <p id="loading" role="status">Reading saved simulations…</p>
+    <div id="workspace" hidden>
+      <section id="timeline">
+        <div class="line"><h2>Design progression</h2>
+          <div class="line tools"><button id="prev" aria-label="Previous shape">←</button><button id="play">Play steps</button><button id="next" aria-label="Next shape">→</button></div>
+        </div>
+        <div id="steps"></div>
+        <p id="change" aria-live="polite"></p>
+      </section>
+      <section class="bench">
+        <div class="view">
+          <div class="toolbar line">
+            <div class="switch" aria-label="View">
+              <button data-view="1">Finish</button><button data-view="2">Raw mesh</button>
+              <button data-view="3">Balance</button>
+            </div>
+            <div class="line tools">
+              <button id="compare">Show original</button>
+              <button id="home">Top view</button>
+            </div>
+          </div>
+          <div id="viewport">
+            <canvas id="surface" aria-label="Drag to rotate, scroll to zoom"></canvas>
+            <div class="badges line"><span id="candidate"></span><span id="grid">1,500 mm</span></div>
+          </div>
+          <div class="caption" id="hint"></div>
+          <div id="numbers">
+            <div>Modelled km<strong id="distance"></strong></div>
+            <div>Gain<strong id="saving"></strong></div>
+            <div>Wh per km<strong id="energy"></strong></div>
+          </div>
+          <div id="exports" class="line">
+            <a id="stl" download>Concept STL ↓</a><a id="inspect">Inspect &amp; voxelise ↗</a>
+          </div>
+        </div>
+        <article class="checks">
+          <h2>Estimated cruise point</h2>
+          <div id="checks"></div>
+          <p class="note">19.54 Wh for cruise after a 20% reserve. Estimated still-air path length in level flight. Launch, climb and wind are excluded.</p>
+        </article>
+      </section>
+      <section id="analysis">
+        <article class="checks"><h2>Drag at cruise</h2><div id="forces"></div>
+        <p class="note">Lengths use the same force scale. Grey marks the reference at its own best speed.</p></article>
+        <article class="checks"><h2>Wing loading along the span</h2>
+          <svg id="load" role="img" aria-label="Reference versus selected lift per metre across the span" viewBox="0 0 500 116"></svg>
+          <p class="note">Lift per metre of span. Dashed grey is the original. Teal is the selected design.</p>
+        </article>
+      </section>
+      <div id="summary"><h2>Independent checks</h2><p id="cross"></p><p id="sensitivity"></p></div>
+      <div class="heading"><h2>Tested improvements</h2></div>
+      <div class="tableWrap"><table>
+        <thead><tr><th>Step</th><th>Root / tip mm</th><th>Sweep</th><th>Washout</th><th>Mass g</th><th>L/D</th><th>W</th><th>km</th><th>At ref. mass¹</th><th>Rough²</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+      <p class="note">¹ Same mass as the original with ideal ballast at the centre of gravity. ² Earlier transition and 15% extra drag. Speeds and pack positions are reselected for each check.</p>
+      <section class="proof">
+        <div><h3>Fixed propulsion</h3><p>One Cobra 2213/26 950 Kv with an APC 9×6E pusher. University of Illinois propeller curves, a motor loss model, 94% controller efficiency and 2 W for onboard electronics.</p></div>
+        <div><h3>Method</h3><p>Nonlinear lifting line with NeuralFoil section data. The search checks level lift, pitch trim, battery fit and an estimated static margin of 4–12%. A separate vortex lattice model checks the swept wing.</p></div>
+        <div><h3>Concept only</h3><p>The STL shows the outer shape. The propeller and finish are illustrative. No flight test, structural or control verification. Weight, interference and motor losses need measurements. Range is a total path length.</p></div>
+      </section>
+    </div>
+    <footer><span>Design X3D · Flying wing</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/wing.md">Method &amp; inputs ↗</a></footer>
+  </main>
+</body>
+</html>

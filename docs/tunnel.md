@@ -1,5 +1,7 @@
 # Wind tunnel
 
+The standard browser submission uses free air. The optional [moving-road replay](car.md#moving-road) reuses the saved hatchback masks and applies a translating ground wall in the worker.
+
 Use this tool to compare closed shapes in external air flow. The [Aero study](aero.md) estimates induced drag at fixed lift for thin wings. The tunnel measures force on a voxelised surface at a given airspeed. The two quantities have different physical meanings.
 
 ## Install the optional worker

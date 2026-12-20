@@ -1,4 +1,6 @@
-# Design X3D · v0.10
+# Design X3D · v0.11
+
+**New in v0.11** — Explore [a flying wing and its mirrored subdivision cage](docs/wing.md), including pitch balance, measured propeller curves, range comparisons and editable rails. [Replay the hatchback with a moving road](docs/car.md#moving-road) and compare longer force histories. The studies are local and optional.
 
 **New in v0.10** — [Explore a Pareto frontier](docs/pareto.md) from any completed engineering review. Reweight drag, mass, stiffness and projected wall thickness, pin additional controls and prepare another verified solid. The separate [hatchback study](docs/car.md) compares fixed-size car meshes, shows successive drag improvements and lets you inspect the original and selected wakes.
 

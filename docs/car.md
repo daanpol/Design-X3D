@@ -32,3 +32,18 @@ The air speed is 12 m/s. The domain, centre and air properties stay fixed. Scree
 Wheel gaps can approach one lattice cell. The 256 worker starts a region around the car at rest and uses paired odd and even time-step forces. It rejects a final-quarter parity difference above 10%. The car report records the difference and requires the paired worker. This diagnostic can catch oscillations even when a single-phase force history looks steady. It cannot establish grid convergence. Flow is in free air with fixed wheels, no road, no mirrors or cooling ducts. The result is a screening comparison among a bounded set of bodies. Validate with a moving ground, rotating wheels, resolved gaps, longer averaging and independent measurements before interpreting it as road performance.
 
 Use `python -m unittest discover -s tools -p test_car.py` for the offline shape and gate tests with Manifold installed.
+
+## Moving road
+
+Rebuild the optional worker with this revision. First create a completed free-air study. From the same checkout run the commands below, replacing the example placeholder with the printed study identifier.
+
+```powershell
+python tools/car_road.py <free-air-study-id>
+python tools/car_road.py <free-air-study-id> --long
+```
+
+The script uses the locally built tunnel worker directly. Allow it to finish before launching another GPU study. It prints a new moving-road identifier. To resume an interrupted job use the same command with `--resume <moving-road-id>`. To display both durations open `http://127.0.0.1:5230/car.html?study=<long-id>&repeat=<short-id>&grid=256`. The duration link keeps the selected car. The free-air link opens the original study. The generic tunnel submission button always starts a free-air calculation.
+
+The replay copies the exact PicoGK mask for each case. The first occupied tyre layer defines the contact plane, so the vertical position is quantised to a cell face. The fluid domain stops there. A solid wall moves at the freestream velocity except at the fixed tyre contacts and a one-cell neighbourhood of the shallow wedges. A separate solid flag excludes the wall from the vehicle force sum. The runner verifies the mask count, frontal projection, contact location, moving-wall diagnostics and solid cells below the surface. The airflow image is a centre slice, so the tyres are off the plane.
+
+Road runs start with a smooth velocity taper around the body. Every step of the final quarter is accumulated in adjacent pairs, then stored as block means. The independent odd/even check rejects a difference over 10%. A failure rejects that entire coarse grid to avoid ranking an incomplete subset. A failure at 256 stops the study. The longer check doubles the 256 duration for every car meeting the original size constraints on that grid. Results remain estimates. An under-resolved gap, fixed wheels, stationary patches, inlet startup, finite averaging and omitted cooling flow can change the ranking. The older free-air procedure uses different sampling and startup, so the difference between the two studies cannot all be attributed to the road.

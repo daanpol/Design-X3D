@@ -113,7 +113,7 @@ def main():
         if args.extend:
             parser.error("Choose either --resume or --extend.")
         result=json.loads((target/"report.json").read_text())
-        if result.get("status")!="car" or result["id"]!=id or result["count"]!=args.count:
+        if result.get("status")!="car" or result.get("road") or result["id"]!=id or result["count"]!=args.count:
             raise ValueError("Select the original car study and search budget.")
     else:
         target.mkdir(parents=True)
@@ -121,7 +121,7 @@ def main():
                     variables=PARAMS,smoothVariables=SMOOTH,rows=[],complete=False,speed=12)
         if args.extend:
             previous=json.loads((target.parent/args.extend.hex/"report.json").read_text())
-            if (previous.get("status")!="car" or not previous.get("complete")
+            if (previous.get("status")!="car" or previous.get("road") or not previous.get("complete")
                     or previous["id"]!=args.extend.hex or previous["count"]>=args.count):
                 raise ValueError("Extend a completed, smaller car study.")
             result.update(previous=args.extend.hex,rows=previous["rows"])

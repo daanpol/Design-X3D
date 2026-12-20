@@ -23,7 +23,7 @@
         <h1>Hatchback drag study</h1>
         <p id="subtitle">Minimise drag at fixed length, width, height and wheelbase.</p>
       </div>
-      <div class="actions"><a id="origin" href="tunnel.html">Wind tunnel ↗</a><a id="report" hidden download="hatchback.json">Report ↓</a></div>
+      <div class="actions"><a id="otherStudy" hidden></a><a id="origin" href="tunnel.html">Wind tunnel ↗</a><a id="report" hidden download="hatchback.json">Report ↓</a></div>
     </div>
     <p id="loading" role="status">Reading saved simulations…</p>
     <div id="workspace" hidden>
@@ -74,7 +74,7 @@
           <p class="note">Four fixed wheels. The 1,500 × 1,220 × 960 mm cabin box must stay inside the solid.</p>
         </article>
       </section>
-      <div id="summary" class="line"><div><h2 id="decision"></h2><p id="sensitivity"></p><p id="warning"></p></div><button id="leader">View leader</button></div>
+      <div id="summary" class="line"><div><h2 id="decision"></h2><p id="sensitivity"></p><p id="warning"></p><p id="quality" hidden></p><a id="repeat" hidden></a></div><button id="leader">View leader</button></div>
       <section class="comparison">
         <div class="heading line">
           <h2>Wake comparison</h2>
@@ -96,7 +96,7 @@
       <section class="proof">
         <div><h3>What stayed fixed</h3><p>Every exported solid has the same bounding dimensions, axle locations and wheel geometry. The minimum enclosed volume is the original solid’s volume. Compare frontal area on the same CFD grid.</p></div>
         <div><h3>How to read the result</h3><p>Rank by drag force on the selected grid. Each shape goes through a closed mesh check and a PicoGK mask. The two finer grids repeat shortlisted shapes for twice as many flow cycles.</p></div>
-        <div><h3>Limits</h3><p>Free air with stationary wheels, no road surface or cooling flow. Window, lamp and wheel colours are for display. Grid resolution and the averaging window affect the force estimate.</p></div>
+        <div><h3>Limits</h3><p id="limits">Free air with stationary wheels, no road surface or cooling flow. Window, lamp and wheel colours are for display. Grid resolution and the averaging window affect the force estimate.</p></div>
       </section>
     </div>
     <footer><span>Design X3D · Vehicle study</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/car.md">Method &amp; reproduction ↗</a></footer>
