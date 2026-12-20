@@ -48,6 +48,12 @@
           <div id="scale" hidden><span>0</span><i></i><span id="peak"></span></div>
           <div id="key"><span>Fixed</span><span>Load</span><span>Protected</span></div>
         </div>
+        <div id="finishBar" hidden>
+          <div class="line"><strong id="finishName"></strong><div><button id="verify" type="button">Recheck FEA</button> <button id="saveFinish">Save STL ↓</button></div></div>
+          <label class="line">Cutaway <input type="range" min="0" max="90" value="0" id="cut"><output id="cutLabel">0%</output></label>
+          <p id="finishedNote"></p>
+          <p id="verification" role="status"></p>
+        </div>
         <div class="caption line">
           <div class="switch" id="brush">
             <button data-mark="0" aria-pressed="true">Orbit</button><button data-mark="1">Fix</button><button data-mark="2">Load</button><button data-mark="4">Protect</button>
@@ -69,18 +75,37 @@
           <label class="line">Fixed face<select id="fixed"></select></label>
           <label class="line">Loaded face<select id="loaded"></select></label>
           <label class="line">Force (N)<span class="line"><input id="force" type="number" min=".01" max="1000000" step="any" value="500" required><select id="direction" aria-label="Force direction"></select></span></label>
+          <div id="cases"></div>
+          <button type="button" id="addCase">+ Add load case</button>
+          <details id="interfaces">
+            <summary id="featureCount">Interface protection</summary>
+            <p>Inferred from geometry. Review each candidate before solving. Plane locks cover the full coplanar layer.</p>
+            <div id="featureList"></div>
+          </details>
           <div class="lock">Optimisation</div>
           <label class="line" for="fraction">Material to keep <output id="percent"></output></label>
           <input type="range" id="fraction" min="20" max="90" value="45">
-          <label class="line">Longest edge<select id="res"><option>16</option><option>24</option><option>32</option><option>40</option><option selected>48</option><option>56</option><option>64</option></select></label>
+          <label class="line">Longest edge<select id="res"><option>16</option><option>24</option><option>32</option><option>40</option><option selected>48</option><option>56</option><option>64</option><option>80</option><option>96</option><option>128</option><option>160</option><option>192</option><option>224</option><option>240</option></select></label>
           <label class="line">Iterations<select id="steps"><option>8</option><option>16</option><option selected>24</option><option>36</option><option>48</option></select></label>
           <label class="line">Compute<select id="engine"><option value="auto">Prefer WebGPU</option><option value="gpu">WebGPU only</option><option value="cpu">CPU · Float64</option></select></label>
+          <label class="line">Preconditioner<select id="precondition"><option value="auto">Auto</option><option value="mg">Multigrid</option><option value="diag">Jacobi</option></select></label>
         </fieldset>
         <button id="run">Generate design →</button>
         <button id="stop" type="button" hidden>Stop solve</button>
         <p role="status" id="feedback"></p>
       </form>
     </div>
+    <section id="surfacePanel" hidden>
+      <div class="line"><div><div class="kicker">PicoGK &nbsp; / &nbsp; Implicit geometry</div><h2>Surface &amp; infill</h2></div>
+      <div class="line"><button id="smooth">Smooth solid</button><button id="gyroid">Graded gyroid</button></div></div>
+      <div class="surfaceInputs">
+        <label>Pitch (mm)<input type="number" id="pitch" step=".01" min=".02" value=".36"></label>
+        <label>Period (mm)<input type="number" id="period" step=".1" min="1" value="10"></label>
+        <label>Min wall (mm)<input type="number" id="thin" step=".01" min=".04" value="1.6"></label>
+        <label>Max wall (mm)<input type="number" id="thick" step=".01" min=".04" value="2.8"></label>
+      </div>
+      <p class="note" id="finishStatus" role="status">Grade wall thickness using the maximum stress across load cases. Protected volumes stay solid.</p>
+    </section>
     <section id="progress" hidden>
       <div class="line"><h2>Material evolution</h2><span id="device"></span></div>
       <div class="line scrub"><button id="play">Replay</button><input type="range" id="frame" aria-label="Density iteration" min="1" max="1" value="1"><output id="iteration"></output></div>
@@ -94,10 +119,11 @@
         <tbody id="results"></tbody>
       </table></div>
       <p id="verdict"></p>
+      <div id="caseReview"></div>
     </section>
     <div class="proof">
       <div><h3>01 &nbsp; Prepare</h3><p>Open a closed binary STL in mm. For PLY or CAD, open the part in Recover CAD and choose 3D topology. Check the voxel dimensions. One connected solid only.</p></div>
-      <div><h3>02 &nbsp; Preserve</h3><p>Face presets act at grid extremes. Brush picks add exposed patches facing the clicked direction. Supports, loaded cells and protected volumes stay solid. Changing the grid requires undoing marks first.</p></div>
+      <div><h3>02 &nbsp; Preserve</h3><p>Face presets act at grid extremes. Review inferred bores and seats. Brush picks add exposed patches. All load cases share supports. Weighted compliance drives one design. Forces act separately.</p></div>
       <div><h3>03 &nbsp; Verify</h3><p>Compare two linear elastic solves under the same total force. Stress is sampled at cell centres. Mesh size and constraint edges affect peaks. Check fit, strength and printability separately.</p></div>
     </div>
     <footer><span>Design X3D · Structural studio</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/structure.md">Method and limitations ↗</a></footer>

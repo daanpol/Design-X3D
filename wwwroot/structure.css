@@ -43,6 +43,35 @@ form select{width:160px}
 #trend{display:block;width:100%;height:80px}
 #trendNote,#verdict{padding:11px 0 0}
 #verdict.risk{color:#ae3d0c;font-weight:600}
+#interfaces{margin-top:10px;font-size:13px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:600;color:var(--teal)}
+#interfaces p,#caseReview,#finishBar p{font-size:13px;color:var(--muted);margin:7px 0}
+#featureList{max-height:210px;overflow:auto}
+#featureList label{display:block;font-size:13px;padding:4px 0}
+#cases>div{background:#f1f5f4;border-radius:8px;margin:9px 0;padding:9px}
+#cases .line{gap:4px}
+#cases input{width:72px}
+#cases select{width:65px}
+#cases select.patch{width:118px}
+#cases label{font-size:12px}
+#cases label input,#cases label select{display:block}
+#cases button,#addCase{padding:5px 10px;font-size:13px}
+#addCase{margin-top:10px;color:var(--teal)}
+#finishBar{padding:12px 20px 2px;background:#f3f8f6}
+#finishBar input{width:70%;margin:0}
+#finishBar label{margin:8px 0}
+#finishBar output{width:38px}
+#surfacePanel{margin-top:18px;border:1px solid var(--line);border-radius:15px;background:#fff;padding:19px 22px}
+#surfacePanel>.line,.surfaceInputs{flex-wrap:wrap;gap:12px}
+#surfacePanel .line .line{gap:8px}
+#surfacePanel h2{margin-top:5px}
+#gyroid{background:#007b73;color:white}
+.surfaceInputs{display:flex;justify-content:space-between;margin:16px 0}
+.surfaceInputs input{margin-left:10px}
+#finishStatus.alert{color:#ae3d0c}
+#caseReview .line{padding:7px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.view #viewport{aspect-ratio:auto}
+.view #viewport canvas{max-height:100%}
 .table{margin-top:13px}
 @media(max-width:670px){
  .intro .actions{gap:9px;font-size:12px}

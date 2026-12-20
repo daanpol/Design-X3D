@@ -41,7 +41,8 @@ sealed record Topology(float[] Density, string Mode, float Cell, float MinWall, 
 
     // Closed voids do not drain. Retain the exterior shell, including all
     // passages that communicate with the outside. Reject separate bodies.
-    static float SaveExterior(Library lib, Mesh mesh, string path)
+    internal static float SaveExterior(Library lib, Mesh mesh, string path,
+        Action<double>? recordFragments=null)
     {
         int n = mesh.nVertexCount(), faces = mesh.nTriangleCount();
         int[] parent = Enumerable.Range(0,n).ToArray();
@@ -73,8 +74,10 @@ sealed record Topology(float[] Density, string Mode, float Cell, float MinWall, 
         }
         if (volumes.Count == 0) throw new ArgumentException("No material above the density threshold.");
         var outer = volumes.MaxBy(pair => pair.Value);
-        if (outer.Value <= 0 || volumes.Any(pair => pair.Key != outer.Key && pair.Value > 0))
-            throw new ArgumentException("Separate bodies. Try a later step or a larger material budget.");
+        double fragments = volumes.Where(pair=>pair.Key!=outer.Key && pair.Value>0).Sum(pair=>pair.Value);
+        if (outer.Value<=0 || fragments > (recordFragments is null ? 0 : .001*outer.Value))
+            throw new ArgumentException($"Separate bodies ({fragments:F3} mm³). Try a larger material budget or smaller period.");
+        recordFragments?.Invoke(fragments);
         if (volumes.Count == 1) mesh.SaveToStlFile(path);
         else
         {

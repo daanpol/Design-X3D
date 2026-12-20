@@ -1,4 +1,5 @@
-// Matrix-free Jacobi-preconditioned conjugate gradients. One invocation
+import {multigrid} from "./multigrid.mjs";
+// Matrix-free preconditioned conjugate gradients. One invocation
 // gathers up to eight incident bricks. No floating point atomic writes.
 const source=String.raw`
 struct Vectors { x: vec4f, r: vec4f, q: vec4f }
@@ -93,7 +94,7 @@ fn direction(@builtin(global_invocation_id) id:vec3u){
   }
 }`;
 
-export async function gpuSolver(p){
+export async function gpuSolver(p,useMG=p.n>=30000){
   const adapter=await navigator.gpu?.requestAdapter({powerPreference:"high-performance"});
   if(!adapter||adapter.info?.isFallbackAdapter)throw Error("No hardware WebGPU adapter in this browser.");
   const device=await adapter.requestDevice();
@@ -118,6 +119,7 @@ export async function gpuSolver(p){
   const all=device.createPipelineLayout({bindGroupLayouts:[layout]});
   const pipelines=await Promise.all(["product","scale","update","ratio","direction"].map(entryPoint=>
     device.createComputePipelineAsync({layout:all,compute:{module,entryPoint}})));
+  const mg=useMG?await multigrid(device,p,buffers):null;
   const error=await device.popErrorScope();
   if(error)throw Error(error.message);
   const scratch=new Float32Array(nn*12),dir=new Float32Array(nn*4);
@@ -128,19 +130,29 @@ export async function gpuSolver(p){
       for(let j=0;j<3;j++){
         const f=r[i*4+j];
         scratch[12*i+4+j]=f;
-        dir[i*4+j]=f*inv[i];
+        dir[i*4+j]=mg?0:f*inv[i];
         rz+=f*f*inv[i];rr+=f*f;
       }
       scratch[12*i+7]=inv[i];
     }
     queue.writeBuffer(vectors,0,scratch);
     queue.writeBuffer(buffers[5],0,dir);
-    queue.writeBuffer(state,0,new Float32Array([rz,0,0,rr*1.e-9,0]));
-    for(let batch=0;batch<48;batch++){
+    queue.writeBuffer(state,0,new Float32Array([mg?1:rz,0,0,rr*1.e-9,0]));
+    for(let batch=0;batch<(mg?120:48);batch++){
       const encoder=device.createCommandEncoder(),pass=encoder.beginComputePass();
+      function dispatch(j){pass.setPipeline(pipelines[j]);pass.dispatchWorkgroups(j%2?1:groups);}
+      function direction(){
+        if(mg)mg.cycle(pass);
+        pass.setBindGroup(0,bind);dispatch(3);
+        if(mg){
+          pass.setBindGroup(0,mg.bind);pass.setPipeline(mg.stepD);pass.dispatchWorkgroups(groups);
+          pass.setBindGroup(0,bind);
+        }else dispatch(4);
+      }
       pass.setBindGroup(0,bind);
-      for(let k=0;k<96;k++)for(let j=0;j<5;j++){
-        pass.setPipeline(pipelines[j]);pass.dispatchWorkgroups(j%2?1:groups);
+      if(mg&&batch===0)direction();
+      for(let k=0;k<(mg?16:96);k++){
+        dispatch(0);dispatch(1);dispatch(2);direction();
       }
       pass.end();
       encoder.copyBufferToBuffer(state,0,download,0,20);
@@ -163,6 +175,7 @@ export async function gpuSolver(p){
     throw Error("WebGPU solver did not converge. Check supports or coarsen the grid.");
   }
   async function solve(sys){
+    mg?.prepare(sys);
     queue.writeBuffer(buffers[2],0,Float32Array.from(sys.weight));
     const u=new Float64Array(nn*4);
     let r=p.force;
@@ -174,6 +187,6 @@ export async function gpuSolver(p){
     }
     throw Error("GPU force balance failed the double-precision check.");
   }
-  const label=["WebGPU",adapter.info?.vendor,adapter.info?.architecture].filter(Boolean).join(" · ");
+  const label=["WebGPU",adapter.info?.vendor,adapter.info?.architecture,mg?mg.levels+" levels":""].filter(Boolean).join(" · ");
   return {solve,label,close:()=>device.destroy()};
 }

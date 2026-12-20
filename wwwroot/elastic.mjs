@@ -26,8 +26,8 @@ export function element(nu){
   }
   return {K,vonMises};
 }
-export function problem(g,s){
-  const {supports,loads,zones}=regions(g,s);
+export function problem(g,s,interfaces=regions(g,s)){
+  const {supports,loads,zones,cases}=interfaces;
   if(!supports.length||!loads.length)throw Error("Select at least one support and load face on the part.");
   if(zones.some(v=>(v&3)===3))throw Error("Separate the support and load zones.");
   const [nx,ny,nz]=g.dims,nn=(nx+1)*(ny+1)*(nz+1),n=g.xyz.length;
@@ -39,11 +39,20 @@ export function problem(g,s){
   }
   const force=new Float64Array(nn*4),fixed=new Uint8Array(nn);
   for(const [e,f] of supports)for(const j of faces[f])fixed[nodes[8*e+j]]=1;
-  for(const [e,f] of loads)for(const j of faces[f]){
-    const v=nodes[8*e+j];
-    if(fixed[v])throw Error("Support and load faces share nodes. Move the load away from the support.");
-    force[4*v+(s.direction>>1)]+=((s.direction&1)?1:-1)*s.force/(loads.length*4);
+  const scenarios=[{faces:loads,force:s.force,direction:s.direction,weight:1},...cases];
+  for(const c of scenarios){
+    if(!c.faces.length||!(c.force>0&&c.weight>0&&Number.isInteger(c.direction)&&c.direction>=0&&c.direction<6))
+      throw Error("Each load case needs an exposed face, positive force and weight.");
+    for(const [e,f] of c.faces)for(const j of faces[f])
+      if(fixed[nodes[8*e+j]])throw Error("Support and load faces share nodes. Move the load away from the support.");
   }
+  function choose(c){
+    force.fill(0);
+    const df=((c.direction&1)?1:-1)*c.force/(c.faces.length*4);
+    for(const [e,f] of c.faces)for(const j of faces[f])
+      force[4*nodes[8*e+j]+(c.direction>>1)]+=df;
+  }
+  choose(scenarios[0]);
   if(!(s.force>0&&s.E>0&&s.nu>=0&&s.nu<.49&&s.density>0))throw Error("Check load and material inputs.");
   const {K,vonMises}=element(s.nu);
   const scale=s.E*g.h;
@@ -103,7 +112,7 @@ export function problem(g,s){
     if(!(work>0&&Number.isFinite(work)&&relative<=.001))throw Error("Equilibrium check failed. Refine or revise the boundary conditions.");
     return {work,energy,relative,peak,maxMove,stress,motion};
   }
-  return {n,nn,K,nodes,adj,fixed,force,zones,system,apply,residual,measure};
+  return {n,nn,K,nodes,adj,fixed,force,zones,dims:g.dims,scenarios,choose,system,apply,residual,measure};
 }
 export const dot=(a,b)=>{
   let v=0;
@@ -138,20 +147,26 @@ export function cpuSolver(p){
 // Spatial sensitivity filter and optimality-criteria update. The volume
 // constraint is global and includes all fully dense protected elements.
 export function filter(g){
-  return g.xyz.map(([x,y,z])=>{
-    const [nx,ny,nz]=g.dims,nb=[];
-    for(let a=x-1;a<=x+1;a++)for(let b=y-1;b<=y+1;b++)for(let c=z-1;c<=z+1;c++){
-      if(a<0||b<0||c<0||a>=nx||b>=ny||c>=nz)continue;
-      const j=g.cells[a+nx*(b+ny*c)],w=1.6-Math.hypot(x-a,y-b,z-c);
-      if(j>=0&&w>0)nb.push([j,w]);
-    }
-    return nb;
-  });
+  // Store the stencil once per grid. A compact integer table avoids
+  // allocating millions of small JS arrays on fine meshes.
+  const weights=[],offsets=[];
+  for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){
+    const w=1.6-Math.hypot(x,y,z);
+    if(w>0){offsets.push([x,y,z]);weights.push(w);}
+  }
+  const ids=new Int32Array(g.xyz.length*offsets.length);
+  for(let i=0,k=0;i<g.xyz.length;i++){
+    const [x,y,z]=g.xyz[i];
+    for(const [a,b,c] of offsets)ids[k++]=lookup(g,x+a,y+b,z+c);
+  }
+  return {weights,ids};
 }
 function update(rho,energy,zones,nb,target){
   const grad=rho.map((v,i)=>{
     let a=0,b=0;
-    for(const [j,w] of nb[i]){
+    for(let k=0;k<nb.weights.length;k++){
+      const j=nb.ids[i*nb.weights.length+k],w=nb.weights[k];
+      if(j<0)continue;
       a+=w*rho[j]**3*energy[j];b+=w;
     }
     return Math.sqrt(Math.max(1.e-30,a/(Math.max(.01,v)*b)));
@@ -220,6 +235,7 @@ function regularise(g,rho,zones,mask,target,order,adj){
     if(!edits)break;
     if(pass===11)fail("Unable to separate touching edges.");
   }
+  if(target===null)return connected(adj,mask,mask.findIndex(Boolean));
   const main=connected(adj,mask,zones.findIndex(Boolean));
   if(zones.some((v,i)=>v&&!main[i]))fail("A protected region became disconnected.");
   mask.set(main);
@@ -246,6 +262,19 @@ function regularise(g,rho,zones,mask,target,order,adj){
   if(count!==target)fail("Unable to meet the volume budget.");
   if(connected(adj,mask).some((x,i)=>x!==mask[i]))fail("Material became disconnected.");
   return mask;
+}
+
+// Remove ambiguous corner-only voxels from the initial rasterisation before
+// assigning any constraints. Both solves use the same reported baseline.
+export function conform(g){
+  const n=g.xyz.length,full=new Uint8Array(n).fill(1);
+  const ok=regularise(g,full,new Uint8Array(n),full.slice(),null,[],neighbours(g));
+  const removed=n-ok.reduce((a,b)=>a+b,0);
+  if(!removed)return g;
+  if(removed>n*.02)throw Error("Too many ambiguous voxel contacts. Refine the resolution or repair this mesh.");
+  const xyz=g.xyz.filter((p,i)=>ok[i]),cells=g.cells.slice().fill(-1),[nx,ny]=g.dims;
+  xyz.forEach(([x,y,z],i)=>cells[x+nx*(y+ny*z)]=i);
+  return {...g,xyz,cells,removed};
 }
 
 // Keep the densest connected component, then add face neighbours in density
@@ -282,10 +311,25 @@ export async function optimise(g,p,s,solve,progress){
   if(!Number.isInteger(target)||target>=n||target<locked+.01*(n-locked))
     throw Error("Protected volume conflicts with the target. Raise the material budget above "+Math.ceil(100*(locked+.01*(n-locked))/n)+"%.");
   const full=new Uint8Array(n).fill(1);
+  const total=p.scenarios.reduce((a,c)=>a+c.weight,0);
   const check=async mask=>{
-    const sys=p.system(mask,true),u=await solve(sys);
-    const {energy,...r}=p.measure(u,sys);
-    return {...r,mask,mass:mask.reduce((a,b)=>a+b)*g.h**3*s.density/1000};
+    const sys=p.system(mask,true),checks=[];
+    const stress=new Float32Array(n),motion=new Float32Array(n);
+    let work=0;
+    for(const c of p.scenarios){
+      p.choose(c);
+      const u=await solve(sys),r=p.measure(u,sys);
+      checks.push({work:r.work,peak:r.peak,maxMove:r.maxMove,relative:r.relative,
+        direction:c.direction,force:c.force,weight:c.weight,faces:c.faces.length});
+      work+=c.weight*r.work/total;
+      for(let j=0;j<n;j++){
+        stress[j]=Math.max(stress[j],r.stress[j]);
+        motion[j]=Math.max(motion[j],r.motion[j]);
+      }
+    }
+    const max=k=>Math.max(...checks.map(c=>c[k]));
+    return {work,checks,stress,motion,peak:max("peak"),maxMove:max("maxMove"),relative:max("relative"),
+      mask,mass:mask.reduce((a,b)=>a+b)*g.h**3*s.density/1000};
   };
   const original=await check(full);
   progress({original});
@@ -293,14 +337,22 @@ export async function optimise(g,p,s,solve,progress){
   let rho=Float64Array.from(zones,x=>x?1:(target-locked)/(n-locked));
   const history=[];
   for(let k=1;k<=s.steps;k++){
-    const sys=p.system(rho,false),u=await solve(sys),energy=new Float64Array(n);
-    const {relative}=p.residual(u,sys,energy);
-    if(!(relative<.001))throw Error("Density iteration failed its force balance check.");
-    const work=dot(p.force,u);
+    const sys=p.system(rho,false),energy=new Float64Array(n),one=new Float64Array(n);
+    let work=0;
+    for(const c of p.scenarios){
+      p.choose(c);
+      const u=await solve(sys);
+      const {relative}=p.residual(u,sys,one);
+      if(!(relative<.001))throw Error("Density iteration failed its force balance check.");
+      const weight=c.weight/total;
+      work+=weight*dot(p.force,u);
+      for(let j=0;j<n;j++)energy[j]+=weight*one[j];
+    }
     history.push(work);
     progress({step:k,work,rho:Float32Array.from(rho)});
     if(k<s.steps)rho=update(rho,energy,zones,nb,target);
   }
   const final=await check(binary(g,rho,zones,target));
+  p.choose(p.scenarios[0]);
   return {original,final,history};
 }

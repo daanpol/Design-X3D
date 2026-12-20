@@ -2,12 +2,14 @@
 // Corner bits 0,1,2 give the local positive X,Y,Z sides of each H8 element.
 export function grid(dims,origin,h,occupied){
   const [nx,ny,nz]=dims;
+  if((nx+1)*(ny+1)*(nz+1)>2600000)throw Error("Over 2.6M nodes. Choose a coarser grid.");
   const cells=new Int32Array(nx*ny*nz).fill(-1),xyz=[];
   for(let z=0,k=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++,k++){
     if(occupied(x,y,z,k)){cells[k]=xyz.length;xyz.push([x,y,z]);}
   }
   if(!xyz.length)throw Error("No solid cells found. Check the scale or refine the grid.");
-  if(xyz.length>50000)throw Error("Over 50,000 cells. Choose a lower resolution for this preview.");
+  if(xyz.length>1250000||(nx+1)*(ny+1)*(nz+1)>2600000)
+    throw Error("Choose a coarser grid. Limit 1.25M solid cells or 2.6M grid nodes.");
   return {dims,origin,h,cells,xyz};
 }
 export function lookup(g,x,y,z){
@@ -41,9 +43,9 @@ export function sample(res=32){
 
 // Parallel rays along +X. A small deterministic in-plane offset keeps samples
 // away from shared edges. A closed mesh is required, never silently cap a scan.
-export function voxelise(mesh,res){
+export function voxelise(mesh,res,maxTriangles=1000000,fromExterior=false){
   const {positions:p,indices:ids}=mesh;
-  if(!Number.isInteger(res)||res<8||res>64||ids.length>3000000)throw Error("Choose a grid of 8–64 and at most one million triangles.");
+  if(!Number.isInteger(res)||res<8||res>240||ids.length>maxTriangles*3)throw Error("Choose a grid of 8–240 within the triangle limit.");
   const lo=[Infinity,Infinity,Infinity],hi=lo.map(x=>-x);
   for(let k=0;k<p.length;k++){
     if(!Number.isFinite(p[k]))throw Error("Invalid vertex.");
@@ -52,6 +54,7 @@ export function voxelise(mesh,res){
   const span=hi.map((v,i)=>v-lo[i]),h=Math.max(...span)/res;
   if(!(h>0&&h<1e5)||Math.min(...span)<1.9*h)throw Error("Too thin to resolve. Choose a finer grid or check the units.");
   const dims=span.map(x=>Math.max(2,Math.round(x/h)));
+  if(dims.reduce((v,x)=>v*(x+1),1)>2600000)throw Error("Over 2.6M nodes. Choose a coarser grid.");
   const origin=lo.map((x,i)=>x+(span[i]-dims[i]*h)*.5);
   const [nx,ny,nz]=dims,rows=Array.from({length:ny*nz},()=>[]);
   const edges=new Map(),vertices=p.length/3;
@@ -89,8 +92,20 @@ export function voxelise(mesh,res){
     }
   });
   const result=grid(dims,origin,h,(_,y,z,k)=>inside[k]);
-  if(connected(neighbours(result),new Uint8Array(result.xyz.length).fill(1)).includes(0))
-    throw Error("Multiple disconnected regions in the grid. Isolate one part or refine the grid.");
+  const adj=neighbours(result);
+  const seen=connected(adj,new Uint8Array(result.xyz.length).fill(1),adj.findIndex(a=>a.length));
+  if(seen.includes(0)){
+    const isolated=seen.reduce((a,b)=>a+1-b,0);
+    // The local PicoGK exterior has already passed its single-shell check.
+    // Report isolated centre samples from remeshing. Never drop a connected
+    // fragment or apply this exception to an arbitrary imported scan.
+    if(!fromExterior||isolated>seen.length*.0001||seen.some((v,i)=>!v&&adj[i].length))
+      throw Error("Multiple disconnected regions in the grid. Isolate one part or refine the grid.");
+    result.xyz=result.xyz.filter((p,i)=>seen[i]);
+    result.cells.fill(-1);
+    result.xyz.forEach(([x,y,z],i)=>result.cells[x+nx*(y+ny*z)]=i);
+    result.isolated=isolated;
+  }
   return result;
 }
 
@@ -124,10 +139,12 @@ export function stl(g,mask){
 export function regions(g,settings){
   const {fixed,loaded,marks}=settings;
   const zones=new Uint8Array(g.xyz.length),supports=[],loads=[];
+  const cases=(settings.extra||[]).map(c=>({...c,faces:c.face===-1?loads:[]}));
   const onEnd=(p,f)=>f>=0&&p[f>>1]===((f&1)?g.dims[f>>1]-1:0);
   for(const [i,p] of g.xyz.entries()){
     if(onEnd(p,fixed)){supports.push([i,fixed]);zones[i]|=1;}
     if(onEnd(p,loaded)){loads.push([i,loaded]);zones[i]|=2;}
+    if(settings.protected?.[i])zones[i]|=4;
     for(const m of marks){
       const offset=p.map((v,k)=>g.origin[k]+g.h*(v+.5)-m.at[k]);
       if(Math.hypot(...offset)>m.radius)continue;
@@ -138,5 +155,10 @@ export function regions(g,settings){
       }
     }
   }
-  return {supports,loads,zones};
+  for(const c of cases)if(c.face>=0){
+    for(let i=0;i<g.xyz.length;i++)if(onEnd(g.xyz[i],c.face)){
+      c.faces.push([i,c.face]);zones[i]|=2;
+    }
+  }
+  return {supports,loads,zones,cases};
 }

@@ -34,6 +34,38 @@ Revisions.Map(app);
 GeometryApi.Map(app);
 TunnelApi.Map(app);
 using var gate = new SemaphoreSlim(1);
+app.MapPost("/structure/finish", async Task<IResult> (HttpContext ctx) =>
+{
+    if (!GeometryApi.Local(ctx.Request)) return Results.StatusCode(403);
+    if (!ctx.Request.HasJsonContentType() || ctx.Request.ContentLength is not (>0 and <= 28_000_000))
+        return Results.BadRequest("Send a structural field under 28 MB.");
+    if (!await gate.WaitAsync(0)) return Results.Conflict("Generator busy. Try again in a moment.");
+    string path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.stl");
+    bool streaming = false;
+    try
+    {
+        var input = await ctx.Request.ReadFromJsonAsync<StructuralField>(ctx.RequestAborted);
+        if (input is null) return Results.BadRequest("Missing structural field.");
+        var result = input.Generate(path);
+        ctx.Response.Headers["X-Volume-Cm3"] = result.Volume.ToString("G9");
+        ctx.Response.Headers["X-Reference-MPa"] = result.Reference.ToString("G9");
+        ctx.Response.Headers["X-Faces"] = result.Faces.ToString();
+        ctx.Response.Headers["X-Fragments-Mm3"] = result.Fragments.ToString("G9");
+        var stream = new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,
+            65536,FileOptions.Asynchronous | FileOptions.DeleteOnClose);
+        streaming = true;
+        return Results.Stream(stream,"model/stl");
+    }
+    catch (Exception e) when (e is ArgumentException or System.Text.Json.JsonException)
+    {
+        return Results.BadRequest(e.Message);
+    }
+    finally
+    {
+        gate.Release();
+        if (!streaming) File.Delete(path);
+    }
+});
 app.MapPost("/topology", async Task<IResult> (Topology input, HttpContext ctx) =>
 {
     if (!await gate.WaitAsync(0)) return Results.Conflict("Generator busy. Try again in a moment.");

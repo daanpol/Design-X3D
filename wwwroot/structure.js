@@ -1,5 +1,8 @@
 import {sample,stl,regions} from "./volume.mjs";
 import {structureView} from "./structure-view.js";
+import {protection,recognised,armFeatures} from "./interfaces.mjs";
+import {finishBody} from "./structure-finish.mjs";
+import {readStl} from "./mesh.js";
 const $=id=>document.getElementById(id);
 const put=(id,t)=>$(id).textContent=t;
 const fmt=(x,n=1)=>Number(x).toFixed(n);
@@ -17,20 +20,59 @@ for(const id of ["fixed","loaded","direction"]){
   if(id!=="direction")el.add(new Option("Brush only",-1));
 }
 $("loaded").value=1;$("direction").value=4;
+let features=[],lockedCells,recovery=[],finished,finishing=false;
+const extraCases=()=>Array.from($("cases").children,row=>({
+  force:+row.querySelector(".amount").value,weight:+row.querySelector(".priority").value,
+  direction:+row.querySelector(".vector").value,face:+row.querySelector(".patch").value
+}));
+function addCase(){
+  const row=document.createElement("div");
+  row.innerHTML='<div class="line"><strong>Extra case</strong><select class="patch" aria-label="Loaded patch"></select><button type="button" aria-label="Remove case">×</button></div>'+
+    '<div class="line"><label>Force N<input class="amount" type="number" step="any" min=".01" max="1000000" value="280" required></label>'+
+    '<label>Direction<select class="vector"></select></label><label>Weight<input class="priority" type="number" min=".01" step="any" max="100" required value="1"></label></div>';
+  for(const name of ["patch","vector"])row.querySelector("."+name).innerHTML=$("direction").innerHTML;
+  const face=row.querySelector(".patch");
+  face.add(new Option("Same patch",-1));face.value=-1;
+  row.querySelector(".vector").value=[3,0,2][$("cases").children.length];
+  row.querySelector("button").onclick=()=>{row.remove();caseChange();};
+  $("cases").append(row);caseChange();
+}
+function caseChange(){
+  $("addCase").disabled=$("cases").children.length>=3;
+  clear();info();redraw();
+}
+function showFeatures(){
+  $("featureList").replaceChildren();
+  for(const f of features){
+    const line=document.createElement("label"),box=document.createElement("input");
+    box.type="checkbox";box.checked=f.on;
+    box.oninput=()=>{f.on=box.checked;lockedCells=protection(g,features);};
+    line.title="Centre ("+f.center.map(x=>fmt(x)).join(", ")+") mm · axis ("+f.axis.map(x=>fmt(x,2)).join(", ")+")";
+    line.append(box,document.createTextNode(" "+($("featureList").children.length+1)+" · "+f.name+(f.radius?" · Ø "+fmt(f.radius*2)+" mm":" · "+fmt(f.area,0)+" mm²")));
+    $("featureList").append(line);
+  }
+  lockedCells=protection(g,features);
+}
 function settings(){
-  const s={marks,material:$("material").value,engine:$("engine").value};
+  const pre=$("precondition").value;
+  const s={marks,material:$("material").value,engine:$("engine").value,extra:extraCases(),protected:lockedCells,
+    multigrid:pre==="auto"?undefined:pre==="mg"};
   for(const key of ["fixed","loaded","direction","force","steps","res"])s[key]=+$(key).value;
   return {...s,...materials[s.material],fraction:+$("fraction").value/100};
 }
 let view,g,original,result,worker,source=null,sourceName="Example arm",zones,mode="original";
 let frames=[],marks=[],brush=0,timer,platform="",elapsed=0,startTime,warning="";
 let compareFirst=url.searchParams.get("view")==="compare";
+let demoFinish=!url.searchParams.has("id")&&url.searchParams.get("demo")==="1"?url.searchParams.get("finish"):null;
 const tell=(message,error=false)=>{
   put("feedback",message);
   $("feedback").classList.toggle("alert",error);
 };
 function clear(){
   pause();result=original=null;frames=[];mode="original";
+  finished=null;$("surfacePanel").hidden=$("finishBar").hidden=true;
+  $("finishStatus").classList.remove("alert");
+  put("finishStatus","Grade the walls by peak stress across all cases. Protected volumes stay solid.");
   $("comparison").hidden=$("progress").hidden=true;
   $("frame").max=$("frame").value=1;
   $("display").value="zones";brush=0;
@@ -51,18 +93,25 @@ function buttons(){
   $("run").hidden=!!worker;$("stop").hidden=!worker;
   $("run").disabled=!g;
   $("play").disabled=!!worker;$("frame").disabled=!!worker;
-  $("display").disabled=mode==="density";
+  $("display").disabled=mode==="density"||mode==="surface";
   for(const option of $("display").options)if(["stress","motion"].includes(option.value))option.disabled=!original;
   $("part").style.cursor=brush?"crosshair":"grab";
+  $("smooth").disabled=$("gyroid").disabled=finishing||!!worker;
+  $("verify").disabled=finishing||!!worker;
+  if(finishing)$("inputs").disabled=$("upload").disabled=$("run").disabled=$("sample").disabled=true;
+  if(finishing||worker?.checking){
+    for(const b of document.querySelectorAll("[data-mark],[data-model],#undo,#play,#frame,.surfaceInputs input"))b.disabled=true;
+  }else for(const b of document.querySelectorAll(".surfaceInputs input"))b.disabled=false;
 }
 function info(){
   put("percent",$("fraction").value+"%");
   if(!g)return;
   const r=regions(g,settings());zones=r.zones;
+  put("featureCount",features.filter(f=>f.on).length+" / "+features.length+" interface candidates protected");
   put("locked",fmt(count(zones)*100/zones.length,1)+"% locked");
   put("name",sourceName);
   put("size",num(g.xyz.length)+" cells · "+fmt(g.h,2)+" mm");
-  put("subtitle",g.dims.map(v=>fmt(v*g.h,1)).join(" × ")+" mm   /   "+r.supports.length+" fixed faces   /   "+r.loads.length+" loaded faces");
+  put("subtitle",g.dims.map(v=>fmt(v*g.h,1)).join(" × ")+" mm   /   "+r.supports.length+" fixed faces   /   "+(1+r.cases.length)+" load case"+(r.cases.length?"s":"")+(g.removed?"   /   "+g.removed+" ambiguous cells removed at import":""));
   put("tip",brush?"Click a surface to mark a "+["","fixed","loaded","","protected"][brush]+" patch. Drag to rotate. Undo marks to unlock the grid.":
     "Drag to rotate · scroll to zoom · pick a tool and click a surface. "+marks.length+" manual marks.");
 }
@@ -80,6 +129,7 @@ function plot(){
 }
 function redraw(){
   buttons();
+  $("finishBar").hidden=true;
   if(!g)return;
   const pair=mode==="pair",optimised=mode==="final"||pair;
   const r=optimised?result.final:original;
@@ -109,6 +159,17 @@ function redraw(){
 }
 function comparison(){
   const f=result.final,rows=$("results");
+  $("surfacePanel").hidden=false;
+  $("caseReview").replaceChildren();
+  f.checks.forEach((c,i)=>{
+    const base=original.checks[i],line=document.createElement("div");line.className="line";
+    const dir=["−X","+X","−Y","+Y","−Z","+Z"][c.direction];
+    for(const text of ["Case "+(i+1)+" · "+c.force+" N "+dir+" · "+c.faces+" faces · weight "+c.weight,
+        fmt(100*base.work/c.work)+"% stiffness",fmt(c.maxMove,4)+" mm",fmt(c.peak,2)+" MPa"]){
+      const el=document.createElement("span");el.textContent=text;line.append(el);
+    }
+    $("caseReview").append(line);
+  });
   rows.replaceChildren();
   for(const [i,r] of [original,f].entries()){
     const row=rows.insertRow(),b=document.createElement("button");
@@ -122,7 +183,7 @@ function comparison(){
   const weak=original.work/f.work<.25||f.maxMove>g.h*.25;
   $("verdict").classList.toggle("risk",weak);
   put("verdict",fmt(100*(1-f.mass/original.mass))+"% lighter · "+fmt(100*original.work/f.work)+
-    "% of the original stiffness under this load. "+(weak?"Large flexibility change. Check constraints, increase material and refine the grid before using this shape.":"Both results use the same voxel grid. Verify the proposed part independently."));
+    "% stiffness by weighted compliance. Stress and displacement show maxima across cases. "+(weak?"Large flexibility change. Check constraints, increase material and refine the grid before using this shape.":"Both results use the same voxel grid. Verify the proposed part independently."));
 }
 function pause(){clearInterval(timer);timer=null;put("play","Replay");}
 function setModel(key){
@@ -163,7 +224,8 @@ function generate(){
       frames.push(m);mode="density";$("progress").hidden=false;
       $("frame").max=m.step;$("frame").value=m.step;
       // Do not block a fast GPU run on rebuilding every intermediate mesh.
-      if(m.step===1||m.step%4===0)redraw();
+      if(g.xyz.length>150000)plot();
+      else if(m.step===1||m.step%4===0)redraw();
       tell(m.step===s.steps?"Checking the exported topology…":"Redistributing material · "+m.step+" / "+s.steps);
     }
     if(m.result){
@@ -174,13 +236,29 @@ function generate(){
       setModel(compareFirst?"pair":"final");compareFirst=false;
       put("device",platform+" · "+fmt(elapsed,2)+" s");
       const risk=$("verdict").classList.contains("risk");
-      tell((warning?warning+" ":"")+platform+" · "+fmt(elapsed,2)+" s · "+(risk?"High flexibility. Review the solid comparison.":s.steps+" iterations and two solid checks."),risk);
+      tell((warning?warning+" ":"")+platform+" · "+fmt(elapsed,2)+" s · "+(risk?"High flexibility. Review the solid comparison.":s.steps+" steps · "+(s.extra.length+1)*(s.steps+2)+" FEA solves."),risk);
+      if(["gyroid","smooth"].includes(demoFinish)){
+        const auto=demoFinish;demoFinish=null;
+        makeSurface(auto).then(()=>{
+          if(!finished||mode!=="surface")return;
+          if(auto==="gyroid"){$("cut").value=46;$("cut").oninput();}
+          verify();
+        });
+      }
     }
   };
   worker.postMessage({s,g});
 }
-function accept(grid,bytes,label){
+function accept(grid,bytes,label,detected=[]){
+  const same=g&&bytes===source;
   g=grid;source=bytes;sourceName=label;
+  if(!same||!bytes){
+    const previous=features;
+    features=bytes?[...(recovery.length?recovery:detected.filter(f=>f.type!=="plane")),...detected.filter(f=>f.type==="plane")]:armFeatures(g);
+    if(same)features.forEach((f,i)=>f.on=previous[i]?.on??f.on);
+  }
+  showFeatures();
+  $("pitch").value=Math.floor(100*Math.min(g.h/2,.36))/100;
   clear();finish();info();redraw();view.reset();
   $("radius").value=+fmt(g.h*3,3);
   tell("Check the dimensions and highlighted faces before solving.");
@@ -197,7 +275,7 @@ function load(bytes,label){
       else {source=bytes;sourceName=label;}
       return failed(m.error);
     }
-    accept(m.grid,bytes,label);
+    accept(m.grid,bytes,label,m.features);
   };
   worker.postMessage({bytes,res:+$("res").value});
 }
@@ -208,27 +286,108 @@ function download(name,blob){
 function report(){
   const {dims,origin,h,xyz}=g;
   const solid=r=>({...r,mask:Array.from(r.mask),stress:Array.from(r.stress),motion:Array.from(r.motion)});
-  const d={version:1,sourceName,dims,origin,h,xyz,settings:settings(),zones:Array.from(zones),platform,elapsed,
+  const d={version:2,sourceName,dims,origin,h,xyz,features,removed:g.removed||0,finish:finished?.summary,
+    settings:{...settings(),protected:undefined},zones:Array.from(zones),platform,elapsed,
     original:solid(original),final:solid(result.final),complianceHistory:result.history};
   download("structure.json",new Blob([JSON.stringify(d)],{type:"application/json"}));
 }
+async function makeSurface(modeName){
+  if(finishing||worker||!result)return;
+  const baseline=result,options={mode:modeName};
+  for(const name of ["pitch","thin","thick","period"])options[name]=+$(name).value;
+  const status=$("finishStatus");
+  status.classList.remove("alert");
+  pause();finishing=true;buttons();
+  put("finishStatus","Sampling the implicit field in PicoGK…");
+  try{
+    const body=finishBody(g,zones,baseline.final,options,features);
+    const response=await fetch("/structure/finish",{method:"POST",headers:{"X-Design-Run":"1","Content-Type":"application/json"},body});
+    if(!response.ok)throw Error(await response.json().catch(()=>"PicoGK unavailable. Check the local server."));
+    const bytes=await response.arrayBuffer();
+    if(result!==baseline)return;
+    const mesh=readStl(bytes);
+    const summary={...options,reference:+response.headers.get("X-Reference-MPa"),
+      volume:+response.headers.get("X-Volume-Cm3"),fragments:+response.headers.get("X-Fragments-Mm3"),
+      faces:+response.headers.get("X-Faces")};
+    finished={bytes,summary};pause();brush=0;mode="surface";
+    $("key").hidden=$("scale").hidden=$("pairLabels").hidden=true;$("finishBar").hidden=false;
+    $("display").value="plain";
+    $("cut").value=0;$("cut").oninput();
+    view.surface(g,mesh,modeName==="gyroid");
+    const name=modeName==="gyroid"?"Stress-graded gyroid":"Smooth solid";
+    put("name",name);put("finishName",name+" · "+num(summary.faces)+" triangles");
+    put("size",options.pitch+" mm · PicoGK");
+    put("mass",fmt(summary.volume*settings().density)+" g");put("stiffness","Unsolved");put("motion","Unsolved");
+    put("finishedNote","New geometry. The FEA below applies to the voxel solid only. The cutaway does not affect the STL.");
+    put("verification","");
+    put("tip","Rotate to inspect · choose a load tool to return to the original grid.");
+    put("finishStatus",name+" · "+fmt(summary.volume,2)+" cm³"+
+      (summary.reference?" · "+options.thin+"–"+options.thick+" mm nominal walls · P95 "+fmt(summary.reference,2)+" MPa":"")+
+      " · "+fmt(summary.fragments,3)+" mm³ of detached fragments removed. Check hole dimensions and drainage.");
+    $("viewport").scrollIntoView({block:"center"});
+  }catch(e){if(result===baseline){status.classList.add("alert");put("finishStatus",e.message);}}
+  finally{finishing=false;buttons();if(mode==="surface")$("display").disabled=true;}
+}
+function verify(){
+  if(!finished||worker||finishing)return;
+  const s=settings(),job=finished;
+  const extent=Math.max(...g.dims);
+  let res=240;
+  while(res>64&&g.dims.reduce((v,n)=>v*(Math.ceil(res*n/extent)+5),1)>2500000)res-=8;
+  put("verification","Revoxelising the exported STL and checking all loads on a "+res+"-cell grid…");
+  launch();
+  worker.checking=true;buttons();
+  $("display").disabled=true;
+  worker.onmessage=({data:m})=>{
+    finish();
+    $("display").disabled=mode==="surface";
+    if(m.error)return put("verification",m.error);
+    const v=job.summary.verification=m.verification;
+    const wall=job.summary.thin/v.pitch;
+    const note=job.summary.mode==="gyroid"&&wall<3?" Under-resolved walls ("+fmt(wall)+" cells). Treat as exploratory.":" Check mesh convergence.";
+    const movement=Math.max(...v.checks.map(c=>c.maxMove));
+    const work=v.checks.reduce((sum,c,i)=>sum+c.work*result.final.checks[i].weight,0)/
+      result.final.checks.reduce((sum,c)=>sum+c.weight,0);
+    if(mode==="surface"){
+      put("motion",fmt(movement,4)+" mm");put("stiffness",fmt(100*original.work/work)+"%*");
+      put("finishedNote","*Fine-grid recheck vs original coarse grid. The table below describes the two original voxel solves.");
+    }
+    put("verification",num(v.cells)+" cells · "+fmt(v.pitch,3)+" mm · "+
+      v.checks.map((r,i)=>"Case "+(i+1)+"   "+fmt(r.maxMove,4)+" mm / "+fmt(r.peak,2)+" MPa").join("  ·  ")+
+      (v.isolated?" · "+v.isolated+" isolated regrid samples omitted.":"")+note);
+  };
+  worker.postMessage({s,g,bytes:job.bytes,verify:true,res});
+}
 async function start(){
   view=structureView($("part"),mark);
+  $("verify").onclick=verify;
+  $("addCase").onclick=addCase;
+  $("smooth").onclick=()=>makeSurface("smooth");
+  $("gyroid").onclick=()=>makeSurface("gyroid");
+  $("saveFinish").onclick=()=>download(finished.summary.mode+".stl",new Blob([finished.bytes],{type:"model/stl"}));
+  $("cut").oninput=()=>{view.cut(+$("cut").value/100);put("cutLabel",$("cut").value+"%");};
   $("setup").onsubmit=e=>{e.preventDefault();generate();};
   $("fit").onclick=()=>view.reset();
   $("undo").onclick=()=>{marks.pop();clear();info();redraw();tell("Mark removed. Generate to check the revision.");};
   $("stop").onclick=()=>{
+    if(worker?.checking){
+      finish();$("display").disabled=mode==="surface";
+      put("verification","Recheck stopped. The saved design has not changed.");
+      return;
+    }
     if(g)$("res").value=Math.max(...g.dims);
     finish();clear();info();redraw();tell("Stopped. The original and protected regions are intact.");
   };
-  $("sample").onclick=()=>{history.replaceState(null,"","structure.html");load(null,"Example arm");};
+  $("sample").onclick=()=>{recovery=[];history.replaceState(null,"","structure.html");load(null,"Example arm");};
   $("upload").onclick=()=>$("file").click();
   $("file").onchange=async()=>{
     const file=$("file").files[0];$("file").value="";
     if(!file)return;
     if(file.size>50000084)return tell("Choose a binary STL under 50 MB.",true);
-    history.replaceState(null,"","structure.html");
-    load(await file.arrayBuffer(),file.name);
+    recovery=[];history.replaceState(null,"","structure.html");
+    $("run").hidden=true;
+    try{load(await file.arrayBuffer(),file.name);}
+    catch(e){failed(e.message);}
   };
   $("inputs").oninput=e=>{
     if(e.target.id==="res")return;
@@ -239,7 +398,7 @@ async function start(){
   document.querySelectorAll("[data-model]").forEach(b=>b.onclick=()=>setModel(b.dataset.model));
   document.querySelectorAll("[data-mark]").forEach(b=>b.onclick=()=>{
     pause();brush=+b.dataset.mark;
-    if(brush){mode="original";$("display").value="zones";}
+    if(brush||mode==="surface"){mode="original";$("display").value="zones";}
     info();redraw();
   });
   $("frame").oninput=()=>setModel("density");
@@ -254,8 +413,11 @@ async function start(){
   $("export").onclick=()=>download("optimised.stl",new Blob([stl(g,result.final.mask)],{type:"model/stl"}));
   $("report").onclick=report;
   const id=url.searchParams.get("id"),kind=url.searchParams.get("geometry");
-  if(id&&["16","24","32","40","48","56","64"].includes(url.searchParams.get("res")))$("res").value=url.searchParams.get("res");
+  for(const key of ["res","steps","precondition"])if(Array.from($(key).options).some(o=>o.value===url.searchParams.get(key)))$(key).value=url.searchParams.get(key);
+  if(url.searchParams.get("multi")==="1"){addCase();$("fraction").value=50;}
   const force=Number(url.searchParams.get("force"));
+  const keep=Number(url.searchParams.get("keep"));
+  if(Number.isInteger(keep)&&keep>=20&&keep<=90)$("fraction").value=keep;
   if(id&&force>=.01&&force<=1000000)$("force").value=force;
   info();buttons();
   if(id){
@@ -263,6 +425,10 @@ async function start(){
     const file=kind==="cad"?"recovered.stl":kind==="field"?"field.stl":"preview.stl";
     const r=await fetch("/geometry/"+id+"/"+file);
     if(!r.ok)throw Error("Source mesh unavailable. Choose a completed geometry revision.");
+    if(kind!=="field"){
+      const meta=await fetch("/geometry/"+id+"/report.json");
+      if(meta.ok)recovery=recognised((await meta.json()).model);
+    }
     load(await r.arrayBuffer(),id.slice(0,8)+" · "+file);
   }else{
     load(null,"Example arm");

@@ -10,12 +10,14 @@ uniform mat3 R;
 uniform vec3 scale;
 out vec3 N;
 out vec3 ink;
+out float depthY;
 flat out int tag;
 void main(){
   vec3 p=R*position;
   gl_Position=vec4(p*scale,1.);
   N=R*normal;
   ink=base*ao;
+  depthY=position.y;
   tag=int(code);
 }`;
 const fragment=`#version 300 es
@@ -23,10 +25,13 @@ precision highp float;
 precision highp int;
 in vec3 N;
 in vec3 ink;
+in float depthY;
+uniform float section;
 flat in int tag;
 uniform bool pick;
 out vec4 color;
 void main(){
+  if(depthY<section)discard;
   if(pick){
     color=vec4(float(tag&255),float((tag>>8)&255),float(tag>>16),255.)/255.;
   }else{
@@ -58,7 +63,8 @@ export function structureView(canvas,mark){
     gl.enableVertexAttribArray(i);
   }
   const uni=k=>gl.getUniformLocation(pr,k);
-  let count=0,split=0,yaw=.46,tilt=.42,zoom=1,down,bounds;
+  const indexBuffer=gl.createBuffer();
+  let count=0,split=0,yaw=.46,tilt=.42,zoom=1,down,bounds,indexed=false,section=0;
   function paint(pick=false){
     if(!count)return;
     const px=Math.min(2,devicePixelRatio);
@@ -72,6 +78,11 @@ export function structureView(canvas,mark){
     const sc=zoom*Math.min(pane*1.74/dx,h*1.51/dy);
     gl.uniform3f(uni("scale"),sc/pane,sc/h,-.85);
     gl.uniform1i(uni("pick"),pick?1:0);
+    gl.uniform1f(uni("section"),indexed?(section-.5)*bounds[1]-.00001:-1);
+    if(indexed){
+      gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,0);
+      return;
+    }
     if(split){
       gl.viewport(0,0,pane,h);gl.drawArrays(gl.TRIANGLES,0,split);
       gl.viewport(pane,0,pane,h);
@@ -79,7 +90,9 @@ export function structureView(canvas,mark){
     gl.drawArrays(gl.TRIANGLES,split,count-split);
   }
   function show(g,solid,zones,values,peak,optimised=false,original=null){
-    const length=Math.max(...g.dims),data=[];
+    indexed=false;
+    const length=Math.max(...g.dims);
+    let data=new Float32Array(66000),used=0;
     bounds=g.dims.map(v=>v/length);
     const append=(mask,field,design)=>boundary(g,mask,(i,f,q)=>{
       const normal=dirs[f],v=g.xyz[i];
@@ -97,14 +110,38 @@ export function structureView(canvas,mark){
       });
       for(const j of [0,1,2,0,2,3]){
         const pt=q[j].map((x,k)=>(x-g.dims[k]*.5)/length);
-        data.push(...pt,...normal,...color,1+6*i+f,ao[j]);
+        if(used+11>data.length){
+          const next=new Float32Array(data.length*2);next.set(data);data=next;
+        }
+        data.set(pt,used);data.set(normal,used+3);data.set(color,used+6);
+        data[used+9]=1+6*i+f;data[used+10]=ao[j];used+=11;
       }
     });
     if(original)append(original.mask,original.field,false);
-    split=data.length/11;
+    split=used/11;
     append(solid,values,optimised);
-    count=data.length/11;
-    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);
+    count=used/11;
+    gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,used),gl.DYNAMIC_DRAW);
+    paint();
+  }
+  function surface(g,mesh,lattice){
+    const {positions:p,normals:n,indices}=mesh;
+    const span=Math.max(...g.dims);
+    bounds=g.dims.map(v=>v/span);
+    const data=new Float32Array(p.length/3*11);
+    for(let i=0,k=0;i<p.length;i+=3,k+=11){
+      const length=Math.hypot(n[i],n[i+1],n[i+2])||1;
+      for(let j=0;j<3;j++){
+        data[k+j]=((p[i+j]-g.origin[j])/g.h-.5*g.dims[j])/span;
+        data[k+3+j]=n[i+j]/length;
+      }
+      data[k+6]=lattice?.94:.19;data[k+7]=lattice?.63:.74;
+      data[k+8]=lattice?.32:.73;data[k+10]=1;
+    }
+    indexed=true;count=indices.length;split=0;
+    gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexBuffer);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
     paint();
   }
   canvas.onpointerdown=e=>{
@@ -136,5 +173,5 @@ export function structureView(canvas,mark){
   function reset(){yaw=.46;tilt=.42;zoom=1;paint();}
   canvas.ondblclick=reset;
   new ResizeObserver(()=>paint()).observe(canvas);
-  return {show,reset};
+  return {show,reset,surface,cut(t){section=t;paint();}};
 }

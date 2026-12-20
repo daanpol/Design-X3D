@@ -1,4 +1,6 @@
-# Design X3D · v0.13
+# Design X3D · v0.14
+
+**New in v0.14** — [Run the multi-load arm](http://127.0.0.1:5230/structure.html?demo=1&multi=1&view=compare&steps=16&precondition=mg) or [generate and recheck its gyroid](http://127.0.0.1:5230/structure.html?demo=1&multi=1&view=compare&steps=16&precondition=mg&finish=gyroid). Structural studio includes geometric multigrid on WebGPU, interface recognition, up to four load cases, implicit PicoGK reconstruction and stress-driven lattice walls. See [settings and limitations](docs/structure.md).
 
 **New in v0.13** — [Structural studio](http://127.0.0.1:5230/structure.html?demo=1&view=compare) runs 3D finite element analysis and topology optimisation locally in the browser. Open a closed mesh, mark protected regions, solve with WebGPU and compare the original with the exported solid. See the [method, tests and scope](docs/structure.md).
 
