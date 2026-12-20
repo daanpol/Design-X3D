@@ -23,14 +23,16 @@ static class GeometryApi
             {
                 "report.json" => "application/json",
                 "preview.stl" or "recovered.stl" or "field.stl" => "model/stl",
-                "recovered.FCStd" or "recovered.step" or "field.vdb" => "application/octet-stream",
+                "recovered.FCStd" or "recovered.step" or "field.vdb" or "model.sc" => "application/octet-stream",
                 _ => null
             };
             var file = Path.Combine(Folder(id), name);
             if (type == null || !File.Exists(file) || !File.Exists(Path.Combine(Folder(id), "report.json")))
                 return Results.NotFound();
-            if (name.StartsWith("recovered.") && !File.Exists(Path.Combine(Folder(id), "verification.json")))
+            if ((name.StartsWith("recovered.") || name == "model.sc") &&
+                !File.Exists(Path.Combine(Folder(id), "verification.json")))
                 return Results.NotFound();
+            if (name == "model.sc") return Results.File(file, type, "Design-X3D.sc");
             return Results.File(file, type);
         });
     }

@@ -12,7 +12,7 @@ const fieldNote = $("fieldNote").textContent;
 function controls(working) {
   busy = working;
   $("loading").hidden = !working;
-  for (const id of ["editor","sample","choose","tol","generate","pitch"]) $(id).disabled = working;
+  for (const id of ["editor","sample","curved","choose","tol","generate","pitch","exportSc"]) $(id).disabled = working;
   for (const tab of tabs) tab.disabled = working || !report || (tab.dataset.view !== "source" && !report.model);
   $("home").disabled = working || !report || mode === "profile";
 }
@@ -40,6 +40,7 @@ async function post(path, body, type) {
   }
   if (!response.ok || !json) throw Error(typeof json === "string" ? json : "Geometry processing failed. Check the file and local tools.");
   if (json.status === "field") await openField(json);
+  else if (json.status === "solidcraft") downloadSolidCraft(json);
   else await openReport(json);
 }
 
@@ -51,11 +52,11 @@ async function importFile(file) {
   await post("/geometry/inspect?format=" + format + "&tolerance=" + $("tol").valueAsNumber, file, "application/octet-stream");
 }
 
-async function sample() {
-  const file = await fetch("flange.step");
+async function sample(curved=false) {
+  const file = await fetch(curved ? "loft.step" : "flange.step");
   if (!file.ok) throw Error("Demo file is unavailable.");
-  await importFile(new File([await file.blob()], "flange.step"));
-  if (report) localStorage.setItem("dx3d-flange", report.id);
+  await importFile(new File([await file.blob()], "example.step"));
+  if (!curved && report) localStorage.setItem("dx3d-flange", report.id);
 }
 
 function edit(kind) {
@@ -167,12 +168,35 @@ async function openField(data) {
   await show("field");
 }
 
+function requireSavedDimensions() {
+  if ([...$("fields").querySelectorAll("input")].some(input => input.value !== input.defaultValue))
+    throw Error("Apply or revert the pending dimension changes first.");
+}
+
+function downloadSolidCraft(data) {
+  if (data.parent !== report.id) throw Error("Export belongs to another revision.");
+  $("scFile").href = url(data.id,"model.sc");
+  $("scReport").href = url(data.id,"report.json");
+  $("exportSc").hidden = true;
+  $("scLinks").hidden = false;
+  $("scNote").textContent = "Verified R" + data.revision + " · " +
+    (data.kind === "parametric" ? "Editable parameters. Locks stay in Design X3D."
+      : "Imported solid. Original feature history unavailable.");
+  $("scFile").click();
+}
+
 async function openReport(data) {
   if (!["ready","inspect"].includes(data.status)) throw Error("Choose a CAD revision.");
   const reset = data.root !== report?.root;
   report = data;
   buffers = {};
   const m = data.model, source = data.source;
+  const canImport = ["step","stp"].includes(data.format) && source.closed && source.components === 1;
+  $("scBox").hidden = !m && !canImport;
+  $("exportSc").hidden = false;
+  $("scLinks").hidden = true;
+  $("scNote").textContent = m ? "Editable blank and holes. Locks stay in Design X3D."
+    : "Preserve the STEP geometry as an imported body. Original feature history unavailable.";
   field = null;
   $("voxel").hidden = !m;
   $("fieldTab").hidden = true;
@@ -180,19 +204,23 @@ async function openReport(data) {
   $("fieldFiles").replaceChildren();
   $("tol").value = data.tolerance_mm;
   $("family").textContent = !m ? "Source geometry" : m.kind === "disc" ? "Circular blank" : "Plate";
-  $("state").textContent = m ? "Verified STEP · R" + data.revision : "Inspect only";
+  $("state").textContent = m ? "Verified STEP · R" + data.revision : canImport ? "Original STEP" : "Inspect only";
   $("state").classList.toggle("review", !m);
   $("description").textContent = m ? m.holes.length + " through-holes · " + m.sections +
       " sections · " + fmt(data.tolerance_mm) + " mm tolerance" : data.reason;
-  const summary = source.surfaces ? Object.entries(source.surfaces).map(([k,v]) => v+" × "+k).join(" · ")
+  const summary = source.surfaces ? Object.entries(source.surfaces).map(([k,v]) =>
+    v+" × "+(k === "BSplineSurface" ? "B-spline surface" : k)).join(" · ")
     : (source.closed ? "Closed" : "Open") + " mesh · " + source.components + " component(s)";
   $("inventory").textContent = m ? (source.surfaces ? "Analytical STEP dimensions" : "Estimated from mesh sections")
-    : summary + " · " + data.size_mm.map(n=>fmt(n,2)).join(" × ") + " mm";
+    : summary + "\n" + data.size_mm.map(n=>fmt(n,2)).join(" × ") + " mm";
   $("editor").hidden = !m;
   $("fields").replaceChildren();
   $("count").textContent = data.triangles.toLocaleString("en-US");
-  $("fitError").textContent = m ? fmt(m.peak_error_mm,4) + " mm" : "—";
-  $("delta").textContent = m ? fmt(data.verification.step_volume_mm3/1000,3) + " cm³" : "—";
+  $("fitLabel").textContent = !m && source.surfaces ? "STEP faces" : "Initial fit error";
+  $("fitError").textContent = m ? fmt(m.peak_error_mm,4) + " mm"
+    : source.surfaces ? Object.values(source.surfaces).reduce((a,b) => a+b,0) : "—";
+  const volume = m ? data.verification.step_volume_mm3 : canImport ? source.volume_mm3 : null;
+  $("delta").textContent = volume ? fmt(volume/1000,3) + " cm³" : "—";
   $("audit").textContent = "Source fit · SHA-256 " + data.source_sha256.slice(0,12);
   if (m) {
     drawProfile(m);
@@ -231,17 +259,25 @@ async function openReport(data) {
 
 $("edit").onsubmit = e => { e.preventDefault(); edit("manual"); };
 $("proposal").onclick = () => edit("propose");
+$("exportSc").onclick = () => task("Building and verifying SolidCraft geometry…",() => {
+  requireSavedDimensions();
+  return post(url(report.id,"edit"), JSON.stringify({mode:"solidcraft"}), "application/json");
+});
+$("scFile").onclick = e => {
+  try { requireSavedDimensions(); }
+  catch (err) { e.preventDefault(); $("feedback").textContent = err.message; }
+};
 $("generate").onclick = () => {
   if (!$("pitch").reportValidity()) return;
   task("Creating a PicoGK field…",() => {
-    if ([...$("fields").querySelectorAll("input")].some(input => input.value !== input.defaultValue))
-      throw Error("Apply or revert the pending dimension changes before creating a field.");
+    requireSavedDimensions();
     return post(url(report.id,"edit"), JSON.stringify({mode:"field",pitch:$("pitch").valueAsNumber}), "application/json");
   });
   $("viewport").scrollIntoView({block:"center"});
 };
 $("choose").onclick = () => $("file").click();
 $("sample").onclick = () => task("Fitting the demo flange…",sample);
+$("curved").onclick = () => task("Opening the B-spline loft…",() => sample(true));
 $("file").onchange = e => {
   const file = e.target.files[0];
   e.target.value = "";
@@ -260,6 +296,7 @@ window.ondrop = e => {
 task("Opening geometry…",async () => {
   const params = new URLSearchParams(location.search);
   const query = params.get("id"), fieldId = params.get("field");
+  if (!query && params.get("example") === "curved") return sample(true);
   const id = query || localStorage.getItem("dx3d-flange");
   if (id && /^[a-f0-9]{32}$/.test(id)) {
     const res = await fetch(url(id,"report.json"));

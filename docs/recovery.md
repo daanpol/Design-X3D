@@ -22,6 +22,20 @@ dotnet run -c Release --no-build
 
 These actions are local. Only load trusted files because the CAD readers run on the workstation. The app stores the original, its SHA-256 digest and generated artifacts under `out/geometry`. Revisions refer to their source and parent by folder ID. Keep those directories together. A local URL requires the same server and output files. No background cleanup runs.
 
+## SolidCraft export
+
+Select **Export SolidCraft .sc** on a saved revision. It uses the local SolidCraft CLI. Set `DX_SOLIDCRAFT` to the absolute path of `solidcraft-cli.exe` if it is outside Program Files and PATH. Other recovery features work without SolidCraft.
+
+| Input | What opens in SolidCraft |
+| --- | --- |
+| Recovered disc or plate, from a mesh or STEP | A new feature tree with an editable blank, through-holes and the source placement. Change `Thickness`, `OuterDiameter` or `PlateWidth` and `PlateDepth`. Each bore has its own diameter and local coordinates, for example `Bore01`, `Bore01X` and `Bore01Y`. |
+| One closed STEP solid outside the fitted families | An imported body with the original geometry. Try the [curved loft](http://127.0.0.1:5230/import.html?example=curved) to transfer a B-spline surface between two planar ends. This preserves the shape without inferring the original sketches, loft sections or constraints. |
+| Unrecovered STL or PLY, open surfaces or multiple solids | Inspection only. No SolidCraft solid is offered. |
+
+The app exports the saved revision into a separate directory. It reopens the .sc with SolidCraft, writes a fresh STEP and checks it against the reference in FreeCAD. Both shapes must be single valid closed solids. Relative volume and area discrepancies and the relative volume outside their intersection must each be at most 0.001%. The centres of mass must agree within 0.0001 mm. A failed transfer or inconclusive check blocks the download. The export report records these checks, parameter names and the source revision. These checks cover geometric agreement, not the original modelling history or manufacturing tolerances.
+
+Design X3D retains the locks and reports them in the export. Parameters remain editable inside SolidCraft. Changes made to that independent document do not sync back automatically.
+
 ## Command line
 
 Use a fresh destination for each operation. The same driver powers the browser and scripted workflows.
@@ -33,9 +47,12 @@ python pipeline/geometry.py revise out/flange --edits out/edit.json --out out/wi
 '{"mode":"propose","changes":{"hole_01":25,"height":11}}' | Set-Content -Encoding utf8 out/proposal.json
 python pipeline/geometry.py revise out/wider --edits out/proposal.json --out out/candidate
 python pipeline/geometry.py field out/wider --pitch 0.4 --out out/field
+python pipeline/geometry.py solidcraft out/wider --out out/flange-sc
+python pipeline/geometry.py inspect wwwroot/loft.step --out out/loft
+python pipeline/geometry.py solidcraft out/loft --out out/loft-sc
 ```
 
-Read the JSON `status` on stdout. A conflict returns the locked dimensions and the proposed changes without creating the candidate directory. An inspection-only report retains a preview and rejection reason. Invalid input or a failed operation exits nonzero. Locks apply to edits of the same revision lineage. External scripts should submit proposals. Manual mode represents an explicit designer decision. This policy is a workflow convention on a single-user workstation.
+Read the JSON `status` on stdout. A conflict returns the locked dimensions and the proposed changes without creating the candidate directory. An inspection-only report retains a preview and rejection reason. A successful SolidCraft export returns `status=solidcraft`, a `kind` of `parametric` or `imported`, and writes `model.sc` and `report.json`. Use the document only after a successful check. Invalid input or a failed operation exits nonzero. Locks apply to edits of the same revision lineage. External scripts should submit proposals. Manual mode represents an explicit designer decision. This policy is a workflow convention on a single-user workstation.
 
 ## What is measured
 
@@ -49,4 +66,4 @@ The fitter runs on CPU. The gauge search, FEA and topology pages are independent
 
 ## Verification
 
-Run `python -m unittest discover -s pipeline -v`. The native cases use the installed FreeCAD interpreter and skip if absent. To regenerate the synthetic example, use the FreeCAD interpreter to run `pipeline/geometry_cad.py demo out/example.step` with an existing output directory.
+Run `python -m unittest discover -s pipeline -v`. Native cases skip when their CAD tools are unavailable. SolidCraft tests reopen the saved model, change thickness and bore diameter, check a tilted plate recovered from STL and transfer both a fillet and a B-spline surface. To regenerate the synthetic flange, use the FreeCAD interpreter to run `pipeline/geometry_cad.py demo out/example.step` with an existing output directory.

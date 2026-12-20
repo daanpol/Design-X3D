@@ -23,11 +23,11 @@
       <div>
         <div class="kicker">Feature recovery &nbsp; / &nbsp; v0.2</div>
         <h1>Recover editable CAD</h1>
-        <p>Inspect a solid or mesh. Rebuild straight plates and discs with circular through-holes.</p>
+        <p>Recover editable plates and discs, or transfer curved STEP solids to SolidCraft.</p>
       </div>
       <div class="imports">
         <label>Fit tolerance (mm)<input type="number" min=".005" max=".5" step="any" value="0.08" id="tol" required></label>
-        <button id="sample">Demo flange</button>
+        <div class="demos"><button id="sample">Flange</button><button id="curved">Curved loft</button></div>
         <button id="choose">Import file ↑</button>
         <input hidden type="file" id="file" accept=".stp,.step,.stl,.ply">
       </div>
@@ -52,7 +52,7 @@
         <div class="caption line"><span id="legend">Drop a STEP, STL or PLY file here</span><small id="hint">Drag to orbit · Scroll to zoom</small></div>
         <div id="numbers">
           <div>Source facets<strong id="count">—</strong></div>
-          <div>Initial fit error<strong id="fitError">—</strong></div>
+          <div><span id="fitLabel">Initial fit error</span><strong id="fitError">—</strong></div>
           <div id="volume"><span>CAD volume</span><strong id="delta">—</strong></div>
         </div>
       </div>
@@ -68,6 +68,14 @@
           <div id="conflict" role="status"></div>
         </fieldset>
         <div class="files" id="files"></div>
+        <div id="scBox" hidden>
+          <button type="button" id="exportSc">Export SolidCraft .sc</button>
+          <div class="scLinks" id="scLinks" hidden>
+            <a id="scFile" download="Design-X3D.sc">SolidCraft .sc ↓</a>
+            <a id="scReport" download="solidcraft-check.json">Export checks ↓</a>
+          </div>
+          <p id="scNote" class="note" role="status"></p>
+        </div>
         <a id="parent" hidden>← Open parent revision</a>
       </form>
     </section>

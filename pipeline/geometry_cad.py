@@ -103,6 +103,36 @@ def rebuild(folder):
         "center_mm": list(check.Solids[0].CenterOfMass)}, allow_nan=False))
 
 
+def check_solidcraft(source, folder):
+    """Compare reopened SolidCraft geometry with the selected solid in world space."""
+    def solid(path):
+        shape = Part.read(str(path))
+        if (shape.isNull() or not shape.isValid() or len(shape.Solids) != 1
+                or not shape.Solids[0].isClosed() or len(shape.Faces) != len(shape.Solids[0].Faces)
+                or not shape.Volume > 0):
+            raise ValueError("SolidCraft verification needs one valid closed solid.")
+        return shape.Solids[0]
+
+    reference = solid(source)
+    restored = solid(folder / "roundtrip.step")
+    offset = (reference.CenterOfMass - restored.CenterOfMass).Length
+    volume = reference.Volume
+    if (not math.isclose(volume, restored.Volume, rel_tol=1e-5)
+            or not math.isclose(reference.Area, restored.Area, rel_tol=1e-5)
+            or not offset <= .0001):
+        raise ValueError("The reopened SolidCraft model failed the volume, area or placement check.")
+    common = reference.common(restored)
+    if common.isNull() or not common.isValid():
+        raise ValueError("Could not verify the overlap with the reopened SolidCraft model.")
+    difference = (abs(volume-common.Volume)+abs(restored.Volume-common.Volume))/volume
+    if not difference <= 1e-5:
+        raise ValueError("The reopened SolidCraft geometry differs from the selected solid.")
+    check = dict(volume_mm3=restored.Volume, area_mm2=restored.Area, center_error_mm=offset,
+                 relative_volume_difference=difference,
+                 surfaces=Counter(f.Surface.TypeId.split("Geom")[-1] for f in restored.Faces))
+    (folder / "verification.json").write_text(json.dumps(check, allow_nan=False))
+
+
 def demo(path):
     shape = Part.makeCylinder(40, 10)
     shape = shape.cut(Part.makeCylinder(13, 12, V(0, 0, -1)))
@@ -123,6 +153,8 @@ if __name__ == "__main__":
         inspect(Path(sys.argv[2]), Path(sys.argv[3]))
     elif action == "rebuild":
         rebuild(Path(sys.argv[2]))
+    elif action == "check_solidcraft":
+        check_solidcraft(Path(sys.argv[2]), Path(sys.argv[3]))
     elif action == "demo":
         demo(Path(sys.argv[2]))
     else:

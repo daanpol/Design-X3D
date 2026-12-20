@@ -12,6 +12,7 @@ import sys
 import numpy as np
 
 from recognise import read_mesh, recognise, residual, validate_profile
+from solidcraft_export import write_document
 
 CAD = Path(__file__).with_name("geometry_cad.py").resolve()
 FORMATS = {".step", ".stp", ".stl", ".ply"}
@@ -139,9 +140,22 @@ def field(parent, out, pitch):
     return report
 
 
+def solidcraft(parent, out):
+    """Export a new, checked derivative. Never update the selected CAD revision."""
+    data = load(parent/"report.json")
+    source, kind, parameters = write_document(parent, out, data)
+    cad("check_solidcraft", source, out)
+    result = dict(status="solidcraft", id=out.name, parent=data["id"], kind=kind,
+                  revision=data["revision"], source_sha256=data["source_sha256"],
+                  locked=data["locked"], parameters=parameters,
+                  verification=load(out/"verification.json"))
+    save(out/"report.json", result)
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["inspect", "revise", "field"])
+    parser.add_argument("action", choices=["inspect", "revise", "field", "solidcraft"])
     parser.add_argument("input", type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--tolerance", default=.08, type=float)
@@ -153,6 +167,8 @@ def main():
         result = inspect(args.input.resolve(), out, args.tolerance)
     elif args.action == "field":
         result = field(args.input.resolve(), out, args.pitch)
+    elif args.action == "solidcraft":
+        result = solidcraft(args.input.resolve(), out)
     else:
         if not args.edits:
             parser.error("revise requires --edits")
@@ -161,6 +177,8 @@ def main():
             raise ValueError("Expected an object with a mode and dimension changes")
         if edits.get("mode") == "field":
             result = field(args.input.resolve(), out, edits.get("pitch"))
+        elif edits.get("mode") == "solidcraft":
+            result = solidcraft(args.input.resolve(), out)
         else:
             result = revise(args.input.resolve(), out, edits.get("changes"), edits.get("mode"))
     print(json.dumps(result, allow_nan=False))
