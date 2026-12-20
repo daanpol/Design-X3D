@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Structural design · Design X3D</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="lab.css">
+  <link rel="stylesheet" href="workspace.css">
+  <link rel="stylesheet" href="structure.css">
+  <script type="module" src="structure.js"></script>
+</head>
+<body>
+  <header><div class="wrap line">
+    <a class="brand" href="./"><img src="mark.svg" width="31" height="31" alt="">Design X3D</a>
+    <nav><a href="./">Pipeline</a><a href="import.html">Recover CAD</a><a href="cage.html">Freeform</a><a href="aero.html">Aero</a><a href="tunnel.html">Tunnel</a><a href="search.html">Search</a><a href="structure.html" aria-current="page">Topology</a><a href="lab.html">Study lab</a></nav>
+    <a class="docs" href="design.html">2D studio ↗</a>
+  </div></header>
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <div class="kicker">Generative design &nbsp; / &nbsp; 3D topology</div>
+        <h1>Structural studio</h1>
+        <p id="subtitle">Turn a scanned solid into a lighter part with finite element analysis.</p>
+      </div>
+      <div class="line actions">
+        <button id="sample">Example arm</button>
+        <a href="import.html">PLY or STEP ↗</a>
+        <button id="upload">Open STL ↑</button><input id="file" type="file" accept=".stl" hidden>
+      </div>
+    </div>
+    <div class="bench">
+      <section class="view">
+        <div class="toolbar line">
+          <div class="switch" aria-label="Model">
+            <button data-model="original">Original</button><button data-model="density">Evolution</button><button data-model="final">Optimised</button>
+            <button data-model="pair">Compare</button>
+          </div>
+          <div class="line">
+            <select id="display" aria-label="Display"><option value="zones">Load zones</option><option value="stress">Stress</option><option value="motion">Displacement</option><option value="plain">Solid</option></select>
+            <button id="fit">Fit</button>
+          </div>
+        </div>
+        <div id="viewport">
+          <canvas id="part" aria-label="Drag to rotate and scroll to zoom. Pick a tool to mark a face."></canvas>
+          <div id="name"></div><div id="size"></div>
+          <div id="pairLabels" hidden><span>Original</span><span>Optimised</span></div>
+          <div id="scale" hidden><span>0</span><i></i><span id="peak"></span></div>
+          <div id="key"><span>Fixed</span><span>Load</span><span>Protected</span></div>
+        </div>
+        <div class="caption line">
+          <div class="switch" id="brush">
+            <button data-mark="0" aria-pressed="true">Orbit</button><button data-mark="1">Fix</button><button data-mark="2">Load</button><button data-mark="4">Protect</button>
+          </div>
+          <label>Radius <input type="number" id="radius" value="10" min="0.01" step="any"> mm</label>
+          <button id="undo">Undo mark</button>
+        </div>
+        <p id="tip">Drag to rotate · scroll to zoom · pick a tool and click a surface to mark a patch.</p>
+        <div id="numbers">
+          <div>Mass<strong id="mass">—</strong></div>
+          <div>Stiffness retained<strong id="stiffness">—</strong></div>
+          <div>Peak movement<strong id="motion">—</strong></div>
+        </div>
+      </section>
+      <form id="setup">
+        <fieldset id="inputs">
+          <div class="line"><h2>Design brief</h2><span id="locked"></span></div>
+          <label class="line">Material<select id="material"><option value="al">Aluminium</option><option value="steel">Steel</option><option value="pla">PLA · idealised</option></select></label>
+          <label class="line">Fixed face<select id="fixed"></select></label>
+          <label class="line">Loaded face<select id="loaded"></select></label>
+          <label class="line">Force (N)<span class="line"><input id="force" type="number" min=".01" max="1000000" step="any" value="500" required><select id="direction" aria-label="Force direction"></select></span></label>
+          <div class="lock">Optimisation</div>
+          <label class="line" for="fraction">Material to keep <output id="percent"></output></label>
+          <input type="range" id="fraction" min="20" max="90" value="45">
+          <label class="line">Longest edge<select id="res"><option>16</option><option>24</option><option>32</option><option>40</option><option selected>48</option><option>56</option><option>64</option></select></label>
+          <label class="line">Iterations<select id="steps"><option>8</option><option>16</option><option selected>24</option><option>36</option><option>48</option></select></label>
+          <label class="line">Compute<select id="engine"><option value="auto">Prefer WebGPU</option><option value="gpu">WebGPU only</option><option value="cpu">CPU · Float64</option></select></label>
+        </fieldset>
+        <button id="run">Generate design →</button>
+        <button id="stop" type="button" hidden>Stop solve</button>
+        <p role="status" id="feedback"></p>
+      </form>
+    </div>
+    <section id="progress" hidden>
+      <div class="line"><h2>Material evolution</h2><span id="device"></span></div>
+      <div class="line scrub"><button id="play">Replay</button><input type="range" id="frame" aria-label="Density iteration" min="1" max="1" value="1"><output id="iteration"></output></div>
+      <svg id="trend" viewBox="0 0 1100 92" preserveAspectRatio="none" aria-label="Relaxed compliance by iteration"></svg>
+      <p class="note" id="trendNote"></p>
+    </section>
+    <section id="comparison" hidden>
+      <div class="line"><h2>Solid verification</h2><div class="line"><button id="report">Report ↓</button><button id="export">Optimised STL ↓</button></div></div>
+      <div class="table"><table>
+        <thead><tr><th>Solid</th><th>Elements</th><th>Mass</th><th>Compliance</th><th>Peak movement</th><th>Peak von Mises</th><th>Residual</th></tr></thead>
+        <tbody id="results"></tbody>
+      </table></div>
+      <p id="verdict"></p>
+    </section>
+    <div class="proof">
+      <div><h3>01 &nbsp; Prepare</h3><p>Open a closed binary STL in mm. For PLY or CAD, open the part in Recover CAD and choose 3D topology. Check the voxel dimensions. One connected solid only.</p></div>
+      <div><h3>02 &nbsp; Preserve</h3><p>Face presets act at grid extremes. Brush picks add exposed patches facing the clicked direction. Supports, loaded cells and protected volumes stay solid. Changing the grid requires undoing marks first.</p></div>
+      <div><h3>03 &nbsp; Verify</h3><p>Compare two linear elastic solves under the same total force. Stress is sampled at cell centres. Mesh size and constraint edges affect peaks. Check fit, strength and printability separately.</p></div>
+    </div>
+    <footer><span>Design X3D · Structural studio</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/structure.md">Method and limitations ↗</a></footer>
+  </main>
+</body>
+</html>

@@ -174,6 +174,9 @@ async function show(next, reset=false) {
   }
   mode = next;
   const tunnelSource = next === "source" || next === "baseline";
+  $("structure").hidden = flat || !(next==="field" || canVoxelise(report));
+  $("structure").href = "structure.html?id="+(next==="field"?field.id:tunnelSource?report.root:report.id)+
+    "&geometry="+(next==="field"?"field":next==="source"?"source":"cad");
   $("tunnel").hidden = !canVoxelise(report) || flat || next==="field";
   $("tunnel").href = "tunnel.html?id="+(tunnelSource?report.root:report.id)+
     "&geometry="+(next==="source"?"source":"cad");

@@ -1,4 +1,6 @@
-# Design X3D · v0.12
+# Design X3D · v0.13
+
+**New in v0.13** — [Structural studio](http://127.0.0.1:5230/structure.html?demo=1&view=compare) runs 3D finite element analysis and topology optimisation locally in the browser. Open a closed mesh, mark protected regions, solve with WebGPU and compare the original with the exported solid. See the [method, tests and scope](docs/structure.md).
 
 **New in v0.12** — [Flight modes](docs/flight.md) compares adaptive and trim-only wings at fixed balance. Replay five steady poses, inspect span loads and change the actuator budget.
 
@@ -47,7 +49,8 @@ dotnet run -c Release
 | [Aero](http://127.0.0.1:5230/aero.html) | Compare a thin wing with up to three camber variations. The browser uses the Freeform dependencies. CUDA-enabled PyTorch is optional. |
 | [Wind tunnel](http://127.0.0.1:5230/tunnel.html) | Screen closed bodies in air. The [optional worker](docs/tunnel.md) uses PicoGK and an OpenCL GPU. Saved runs can be inspected with the worker offline. |
 | [Shape search](http://127.0.0.1:5230/search.html?demo=1) | Search a Freeform solid for lower drag. Uses the Freeform dependencies and the optional wind tunnel. |
-| [Topology](http://127.0.0.1:5230/design.html) | Optimise a 2D structure, compare three material budgets and generate a solid or graded gyroid in PicoGK. |
+| [3D topology](http://127.0.0.1:5230/structure.html) | Inspect a closed triangle mesh or use Recover CAD. Paint supports, loads and protected areas. Compare displacement and stress, then export STL and JSON. |
+| [2D topology](http://127.0.0.1:5230/design.html) | Optimise a 2D structure, compare three material budgets and generate a solid or graded gyroid in PicoGK. |
 | [Study lab](http://127.0.0.1:5230/lab.html) | Inspect a separate 48-solve elasticity benchmark or open your own study and compare physical measurements. |
 
 The included result and topology tool work without external CAD and FEA programs. **Running new gauge revisions** requires the tools below. The lab accepts reports from `tools/study.py`. Its report format is separate from the gauge pipeline. See [topology, field transfer and study methods](docs/studies.md).
@@ -102,7 +105,7 @@ The [reference run](wwwroot/sample/report.json) examined 2,001 diameters from 24
 
 The fitter assumes an upright, centred annulus with two concentric cylinders and one quarter-round. It estimates the dimensions without reading their nominal values. A successful fit creates `measured.sc` for comparison. The CAD used by the solver is `model.step`, which comes directly from the selected editable `model.sc`. The measured reconstruction never drives a locked edit. See [the revision contract](docs/pipeline.md).
 
-The search is limited to this model family. Its geometry transfer test does not reconstruct arbitrary scans or recover unknown CAD history. The search runs on CPU or CUDA. CAD, voxelisation, meshing, structural solves and rendering have separate execution paths. The example uses small-strain linear elasticity, an illustrative material and idealised supports. Mesh agreement alone cannot establish physical performance, strength, fatigue life or printability. No hardware is driven. Live CFD, full 3D topology optimisation, Fusion integration and unrestricted agent modelling remain outside this release.
+The gauge search is limited to this model family. Its geometry transfer test does not reconstruct arbitrary scans or recover unknown CAD history. The search runs on CPU or CUDA. CAD, voxelisation, meshing, structural solves and rendering have separate execution paths. The example uses small-strain linear elasticity, an illustrative material and idealised supports. Mesh agreement alone cannot establish physical performance, strength, fatigue life or printability. No manufacturing hardware is driven. Fusion integration and unrestricted agent modelling remain outside this release.
 
 ## Checks
 
