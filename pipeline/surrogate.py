@@ -77,7 +77,7 @@ def correction(rows, fine, x, queries):
     return posterior(x[ids], delta, uncertainty, queries, fine[0]["drag"])
 
 
-def suggest(doc, config, rows, free, fine=()):
+def suggest(doc, config, rows, free, fine=(), accept=None):
     choices = pool(doc, config, free)
     past = np.array([r["shift"] for r in rows])
     available = np.ones(len(choices), dtype=bool)
@@ -99,9 +99,17 @@ def suggest(doc, config, rows, free, fine=()):
     exploit = len(rows) % 2 == 1
     beta = .55 if exploit else 1.4
     charge = cost(np.linalg.norm(q, axis=1)*config["limit"], config, fine[0]["drag"] if fine else y[0])
-    pick = int(np.argmin(target + charge - beta * uncertainty))
+    order = np.argsort(target + charge - beta * uncertainty, kind="stable")
+    for skipped, idx in enumerate(order):
+        if accept is None or accept(choices[idx]):
+            pick = int(idx)
+            break
+    else:
+        raise ValueError("No untested proposal passed the engineering limits. No GPU run started.")
     forecast = dict(method="Matern52", samples=len(rows), considered=len(choices),
                     mean_n=float(mean[pick]), spread_n=float(spread[pick]), beta=beta)
+    if accept is not None:
+        forecast["rejected"] = skipped
     if fine:
         forecast.update(pairs=len(fine), correction_n=float(bias[pick]),
                         fine_mean_n=float(target[pick]), fine_spread_n=float(uncertainty[pick]))

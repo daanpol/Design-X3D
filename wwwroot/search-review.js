@@ -65,7 +65,7 @@ function recap(state){
     $("metrics").append(row);
   }
   $("conditions").textContent="Material volume held at "+(state.volume/1000).toFixed(2)+" cm³. All perimeter controls and pins retained.";
-  $("takeaway").replaceChildren(element("div","Fine-grid selection","sub"),
+  $("takeaway").replaceChildren(element("div",state.engineering?"Before engineering checks":"Fine-grid selection","sub"),
     element("strong",short(leader)+" · "+leader.name),
     element("div",fmt(state.fine[0].drag)+" → "+fmt(leader.drag)+" N"));
 }

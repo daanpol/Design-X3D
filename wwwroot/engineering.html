@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Engineering limits · Design X3D</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="lab.css">
+  <link rel="stylesheet" href="workspace.css">
+  <link rel="stylesheet" href="search.css">
+  <link rel="stylesheet" href="engineering.css">
+  <script type="module" src="engineering.js"></script>
+</head>
+<body>
+  <header><div class="wrap line">
+    <a class="brand" href="./"><img src="mark.svg" width="31" height="31" alt="">Design X3D</a>
+    <nav><a href="./">Pipeline</a><a href="import.html">Recover CAD</a><a href="cage.html">Freeform</a><a href="aero.html">Aero</a><a href="tunnel.html">Tunnel</a><a id="search" href="search.html" aria-current="page">Search</a><a href="design.html">Topology</a><a href="lab.html">Study lab</a></nav>
+    <a class="docs" href="https://github.com/daanpol/Design-X3D">GitHub ↗</a>
+  </div></header>
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <div class="kicker">Shape search &nbsp; / &nbsp; v0.9</div>
+        <h1>Engineering limits</h1>
+        <p id="subtitle">Compare fine-grid drag with strength, clearance and manufacturing limits.</p>
+      </div>
+      <div class="actions"><a id="origin" href="search.html">← Shape search</a><a id="report" hidden download="engineering.json">Report ↓</a></div>
+    </div>
+    <p id="loading" role="status">Reading the saved study…</p>
+    <section class="bench" hidden>
+      <div class="view">
+        <div id="outcome" class="line"><div><h2 id="decision"></h2><p id="why"></p></div><b id="passing"></b></div>
+        <div class="toolbar line">
+          <div class="switch" aria-label="Surface field">
+            <button data-view="deflection" aria-pressed="true">Displacement</button>
+            <button data-view="stress">Stress</button><button data-view="zone">Protected area</button>
+            <button data-view="cage">Cage</button>
+          </div>
+          <div class="line tools"><button id="wire" aria-pressed="false">Mesh</button><button id="home">Reset view</button></div>
+        </div>
+        <div id="viewport">
+          <canvas id="surface"></canvas>
+          <canvas id="overlay" aria-label="Drag to orbit the panel"></canvas>
+          <div class="badges line"><span id="candidate"></span><span id="status"></span></div>
+          <div id="scale"><span id="low"></span><i></i><span id="high"></span></div>
+        </div>
+        <div id="choices" aria-label="Select design"></div>
+        <div class="caption" id="hint"></div>
+        <p id="caution" hidden></p>
+        <div id="numbers">
+          <div>Drag · N<strong id="drag">—</strong></div>
+          <div>Peak motion · mm<strong id="motion">—</strong></div>
+          <div>Space left · mm<strong id="space">—</strong></div>
+        </div>
+        <div id="exports" class="line">
+          <a id="edit">Freeform ↗</a><a id="step" download>STEP ↓</a>
+          <a id="inspect">Voxels &amp; SolidCraft ↗</a><a id="tunnel">Wind tunnel ↗</a>
+        </div>
+      </div>
+      <form>
+        <div class="line"><h2>Design limits</h2><button id="defaults" type="button">Example</button></div>
+        <fieldset id="settings">
+          <div class="group">
+            <h3>Protected space</h3>
+            <label class="line">Max inward move · mm<input name="allowance" type="number" value="8" min="0" max="1000"></label>
+            <div class="bounds">
+              <label>U start %<input name="u0" type="number" min="0" max="100" value="25"></label>
+              <label>U end %<input name="u1" type="number" min="0" max="100" value="55"></label>
+              <label>V start %<input name="v0" type="number" min="0" max="100" value="35"></label>
+              <label>V end %<input name="v1" type="number" min="0" max="100" value="65"></label>
+            </div>
+          </div>
+          <div class="group">
+            <h3>Load &amp; response</h3>
+            <label class="line">Total force · N<input name="load" type="number" min=".01" max="1000000" value="500"></label>
+            <label class="line">Max displacement · mm<input name="deflection" type="number" min=".000001" max="10000" value="0.1"></label>
+            <label class="line">Max von Mises · MPa<input name="stress" type="number" min=".0001" max="100000" value="5"></label>
+            <label class="line">Max |lift| · N<input name="lift" type="number" value="0.15" min="0" max="10000000"></label>
+          </div>
+          <details class="group">
+            <summary>Isotropic material &amp; machine</summary>
+            <label class="line">Young’s modulus · MPa<input name="young" type="number" value="2200" min="1" max="1000000"></label>
+            <label class="line">Poisson’s ratio<input name="poisson" type="number" value="0.35" min="0" max=".48"></label>
+            <label class="line">Density · g/cm³<input name="density" type="number" value="1.24" min=".01" max="50"></label>
+            <label class="line">Max mass · g<input name="mass" type="number" value="300" min=".001" max="1000000000"></label>
+            <label class="line">Min projected wall · mm<input name="wall" type="number" value="4" min="0" max="1000"></label>
+            <label class="line">Travel<select name="machine">
+              <option value="none">Unrestricted</option><option value="H2D-single">Bambu H2D · single</option>
+              <option value="CreatBot-1000-example">CreatBot 1000</option><option value="3-axis-example">3-axis example</option>
+            </select></label>
+          </details>
+        </fieldset>
+        <p class="note" id="inputs"></p>
+        <button id="run">Recheck designs</button>
+        <p id="feedback" aria-live="polite"></p>
+      </form>
+    </section>
+    <section id="results" hidden>
+      <div class="heading line"><h2>Fine-grid comparison</h2><span class="note" id="objective"></span></div>
+      <div class="tableWrap"><table>
+        <thead><tr><th>Design</th><th>Result</th><th>Drag N</th><th>Lift N</th><th>Inward mm</th><th>Motion mm</th><th>Stress MPa</th><th>Wall mm</th><th>Mass g</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+      <div id="details" class="line"><p id="reason"></p><span id="travel"></span></div>
+      <div id="next" class="line">
+        <div><h2>Search with these limits</h2><p>Filter the next proposals before CFD. Review the first STEP shape before running two coarse cases and one fine case.</p></div>
+        <button type="button" id="prepare">Prepare next round →</button>
+      </div>
+      <p id="prepareNote" role="status"></p>
+      <section class="proof">
+        <div><h3>Structural sensitivity</h3><p id="mesh"></p></div>
+        <div><h3>Flow sensitivity</h3><p id="warning"></p></div>
+        <div><h3>Manufacturing scope</h3><p>Travel uses the control hull in model axes. The sampled wall projects the extrusion onto local normals. Check supports, tool access, layer strength and actual thickness separately.</p></div>
+      </section>
+      <p class="note">Illustrative limits for early design. The four sides are fixed. The load acts across the top face opposite the extrusion direction, independently of CFD. The protected area limits inward travel of the original underside in surface coordinates. It does not check collisions with a separate solid.</p>
+    </section>
+    <footer><span>Design X3D · Engineering limits</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/engineering.md">Methods &amp; assumptions ↗</a></footer>
+  </main>
+</body>
+</html>

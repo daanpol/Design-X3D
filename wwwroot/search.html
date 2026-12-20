@@ -21,7 +21,7 @@
   <main class="wrap">
     <div class="intro">
       <div>
-        <div class="kicker">Generative design &nbsp; / &nbsp; v0.8</div>
+        <div class="kicker">Generative design &nbsp; / &nbsp; v0.9</div>
         <h1>Shape search</h1>
         <p>Reduce drag while keeping the perimeter, pins and material volume fixed.</p>
       </div>
@@ -71,6 +71,7 @@
           <div id="metrics"></div>
           <div id="conditions"></div>
           <div id="takeaway"></div>
+          <a id="check" hidden>Check engineering limits →</a>
           <div id="more" hidden>
             <button type="button" id="extend">Prepare another round</button>
             <p class="formNote">Reuse this study. Review the next proposal before starting three more GPU runs.</p>
@@ -110,6 +111,7 @@
         <progress id="progress" value="0"></progress>
         <div id="pending" hidden></div>
         </div>
+        <p id="screenNote" class="formNote" hidden></p>
         <a id="prior" hidden>Previous study ↗</a>
         <p id="feedback" aria-live="polite"></p>
         <a id="guide" hidden href="https://github.com/daanpol/Design-X3D/blob/main/docs/tunnel.md">Install local GPU solver ↗</a>

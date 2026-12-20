@@ -1,4 +1,6 @@
 .intro .actions,.tools{gap:10px;font-size:14px}
+#recap #check{display:block;color:white;text-align:center;background:var(--teal);border-radius:8px;padding:10px;margin:12px 0}
+#screenNote{color:var(--teal);margin-top:12px}
 #origin,#exports a,#restart,#report,#guide{color:var(--teal)}
 #origin{background:#fff;border:1px solid #aacdc4;padding:8px 13px;border-radius:8px}
 .toolbar{flex-wrap:wrap;gap:8px}

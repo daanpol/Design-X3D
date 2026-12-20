@@ -1,4 +1,6 @@
-# Design X3D · v0.8
+# Design X3D · v0.9
+
+**New in v0.9** — Open a completed [Shape search](http://127.0.0.1:5230/search.html) and choose **Check engineering limits**. Compare fine-grid drag and lift with protected space, static stress, displacement, mass, projected wall and machine travel. Inspect the 3D fields and use your limits to screen new proposals before CFD. [See the method, example inputs and limitations](docs/engineering.md).
 
 **New in v0.8** — [Shape search](http://127.0.0.1:5230/search.html) can use a Gaussian process to select CFD trials. Compare simulated drag and departure from the original in a 3D gallery, inspect the predictions against actual solver results and extend a completed study with three additional simulations. [Read about the two methods, objectives and grid checks](docs/search.md).
 

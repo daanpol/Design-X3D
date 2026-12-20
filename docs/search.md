@@ -14,6 +14,8 @@ Search for lower mean streamwise drag on an extruded B-spline panel at fixed spe
 
 ## What stays fixed
 
+From a completed study, choose **Check engineering limits** to [screen fine-grid results and steer another round](engineering.md). Use **Prepare next round** from the engineering report to carry those limits forward. The search chart and its shape penalty slider still compare the raw CFD cases before engineering checks.
+
 The planner reads the panel on the server. It fixes all four boundary rows and columns around the perimeter and every explicitly pinned control. A pin fixes the control coordinate. Neighbouring controls can still influence the surface near it. The entire clamped perimeter stays unchanged. All movements are parallel to the saved unit extrusion vector and limited relative to the original control positions, even after several rounds.
 
 The projection perpendicular to the extrusion direction stays fixed. A straight extrusion with that projection and the original depth has the same material volume. Each proposal goes through the independent integral, FreeCAD build, STEP reopen, volume and closure checks. Depth is the extrusion length. The local thickness measured normal to the surface depends on slope.

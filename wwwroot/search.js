@@ -86,6 +86,17 @@ function controls(){
   $("prior").hidden=!state?.extension;
   if(state?.extension)$("prior").href="?study="+state.extension.parent;
   $("more").hidden=!done||state.config.rounds>=4;
+  $("check").hidden=!done;
+  if(done){
+    $("check").href="engineering.html?"+(state.engineering?"check="+state.engineering.id:"study="+state.id);
+    $("check").textContent=state.engineering?"Open engineering results →":"Check engineering limits →";
+  }
+  $("screenNote").hidden=!state?.screen;
+  if(state?.screen){
+    const skipped=[...state.rows,state.next].reduce((n,r)=>n+(r?.forecast?.rejected||0),0);
+    $("screenNote").textContent="Engineering limits active · "+skipped+" proposals skipped. "+
+      (done?state.engineering.passing+" fine cases passed.":"Lift is measured after CFD.");
+  }
   $("extend").disabled=working;
   $("count").textContent=n+" / "+count();
   $("progress").max=count();
@@ -230,11 +241,20 @@ function comparison(){
     $("decision").textContent=result.leader?who+" · "+result.saving_pct.toFixed(2)+"% less drag on the finer grid":
       "The original ranks first on the finer grid";
     $("warning").textContent=result.warnings.join(" ")||"The same design leads on both grids. Confirm with independent simulation or testing.";
+    if(state.engineering){
+      const {leader,saving_pct}=state.engineering;
+      $("leader").hidden=leader==null;
+      $("decision").textContent=leader==null?"No fine case passed all engineering checks":
+        (leader?"D"+leader:"Original")+" meets the limits · "+Math.abs(saving_pct).toFixed(2)+"% "+
+        (saving_pct>=0?"less":"more")+" drag on the finer grid";
+      $("warning").textContent="Review the structural mesh and force sensitivity. "+$("warning").textContent;
+    }
   }
 }
 
 function leaderIndex(){
-  return cases().findIndex(r=>r.flow.width===192&&r.index===state.verdict.leader);
+  const index=state.engineering?state.engineering.leader??0:state.verdict.leader;
+  return cases().findIndex(r=>r.flow.width===192&&r.index===index);
 }
 
 function configure(cfg){

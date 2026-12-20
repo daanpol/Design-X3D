@@ -260,7 +260,10 @@ def main():
         edits = load(args.edits)
         if not isinstance(edits, dict):
             raise ValueError("Expected an object with a mode and dimension changes")
-        if edits.get("mode") == "evolve":
+        if edits.get("mode") == "engineering":
+            from engineering import screen
+            result = screen(args.input.resolve(), out, edits)
+        elif edits.get("mode") == "evolve":
             from evolution import evolve
             result = evolve(args.input.resolve(), out, edits, panel)
         elif edits.get("mode") in ("aero", "adopt"):

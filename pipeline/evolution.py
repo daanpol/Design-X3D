@@ -111,10 +111,10 @@ def pattern(doc, config, rows, free):
     return changes.ravel(), dict(name=mode + (" +" if sign > 0 else " −"), origin=incumbent["index"])
 
 
-def proposal(doc, config, rows, fine=()):
+def proposal(doc, config, rows, fine=(), accept=None):
     free = free_controls(doc)
     if config.get("method") == "guided" and len(rows) >= 3:
-        changes, forecast, name = suggest(doc, config, rows, free, fine)
+        changes, forecast, name = suggest(doc, config, rows, free, fine, accept)
         info = dict(name=name, origin=None, forecast=forecast)
     else:
         changes, info = pattern(doc, config, rows, free)
@@ -182,7 +182,8 @@ def extend(state, doc, previous):
     state["extension"] = dict(parent=previous, inherited=len(rows)+len(fine),
                               method=cfg.get("method", "pattern"), pairs=len(fine))
     state["config"] = checked(dict(cfg, method="guided", rounds=cfg["rounds"]+1))
-    state.update(version=8, verdict=None)
+    state.update(version=9 if state.get("screen") else 8, verdict=None)
+    state.pop("engineering",None)
 
 
 def finalist(rows, fine, config):
@@ -194,6 +195,15 @@ def finalist(rows, fine, config):
     return min(rows[-2:], key=estimate)
 
 
+def bind_screen(root, state, check):
+    report = read(root/key(check)/"report.json")
+    if (report.get("status") != "engineering" or report["id"] != check
+            or report["parent"] != state["id"] or report["panel_sha256"] != state["panel_sha256"]):
+        raise ValueError("Choose engineering checks saved for this exact checkpoint.")
+    from engineering import settings
+    state["screen"] = dict(id=check, settings=settings(report["settings"]))
+
+
 def evolve(parent, out, edits, build_panel):
     """Append an immutable checkpoint. Never accept client-provided forces or control nets."""
     base = read(parent/"report.json")
@@ -202,6 +212,8 @@ def evolve(parent, out, edits, build_panel):
     doc = read(parent/"panel.json")
     digest = hashlib.sha256((parent/"panel.json").read_bytes()).hexdigest()
     extending = edits.get("extend") is True
+    if "check" in edits and not extending:
+        raise ValueError("Engineering limits can only be attached to a completed study.")
     if extending and ("previous" not in edits or "run" in edits):
         raise ValueError("Extend a completed checkpoint without supplying a new measurement.")
     if "previous" not in edits:
@@ -222,6 +234,8 @@ def evolve(parent, out, edits, build_panel):
             raise ValueError("Select a study for this exact revision.")
         state["previous"] = previous
         if extending:
+            if "check" in edits:
+                bind_screen(parent.parent,state,edits["check"])
             extend(state, doc, previous)
         elif not state["next"]:
             raise ValueError("This study has finished.")
@@ -239,7 +253,11 @@ def evolve(parent, out, edits, build_panel):
             trial["score_n"] = trial["drag"] + cost(trial["movement_mm"], config, base_force)
             group.append(trial)
         if len(rows) < 1 + 2 * config["rounds"]:
-            candidate, next_case = proposal(doc, config, rows, fine)
+            accept = None
+            if state.get("screen"):
+                from engineering import gate
+                accept = gate(doc,state["volume"],state["screen"]["settings"])
+            candidate, next_case = proposal(doc, config, rows, fine, accept)
             check = validate(candidate, doc)
             if abs(check["expected_volume_mm3"] / state["volume"] - 1) > 1e-6:
                 raise ValueError("The proposed panel changed the material volume.")
@@ -252,6 +270,13 @@ def evolve(parent, out, edits, build_panel):
                 done = len(fine) > state["extension"]["pairs"]
                 if not done:
                     target = finalist(rows, fine, config)
+                    if state.get("screen"):
+                        from engineering import force
+                        limit = state["screen"]["settings"]["lift"]
+                        passing = [r for r in rows[-2:] if abs(force(read(
+                            parent.parent.parent/"tunnel"/key(r["run"])/"report.json"),r)) <= limit]
+                        if len(passing) == 1:
+                            target = passing[0]
             else:
                 queue = [rows[0], *sorted(rows[1:], key=score)[:2]]
                 done = len(fine) == len(queue)
@@ -265,6 +290,10 @@ def evolve(parent, out, edits, build_panel):
                     "index", "generation", "name", "origin", "shift", "geometry", "movement_mm")
                     if k in target}, 192)
     state["id"] = out.name
+    if state.get("screen") and state["verdict"]:
+        from engineering import assess
+        report = assess(parent.parent,state,parent.parent/uuid.uuid4().hex,state["screen"]["settings"])
+        state["engineering"] = {k: report[k] for k in ("id","leader","passing","saving_pct")}
     out.mkdir(parents=True)
     (out/"report.json").write_text(json.dumps(state, allow_nan=False), encoding="utf-8")
     return state

@@ -28,6 +28,13 @@ const fragment = '#version 300 es\n' + [
   '  result*=.84+.16*light;',
   ' }',
   ' if(mode==4)result*=.68;',
+  ' if(mode==9)result=mix(vec3(.12,.19,.25),vec3(.39,.5,.56),light);',
+  ' if(mode==10)result=vec3(.06,.13,.20);',
+  ' if(mode==8){',
+  '   result=amount<0.?mix(vec3(.29,.37,.45),vec3(.69,.78,.83),light):',
+  '     (amount>1.?vec3(.98,.21,.08):mix(vec3(.01,.65,.66),vec3(1.,.79,.19),amount*amount));',
+  '   result*=.78+.22*light;',
+  ' }',
   ' if(mode==6){',
   '   vec3 blue=vec3(.09,.17,.42), cyan=vec3(.025,.69,.79), gold=vec3(1.,.84,.28), red=vec3(.87,.18,.09);',
   '   float t=clamp(amount,0.,1.);',
@@ -66,8 +73,9 @@ function renderer(canvas) {
     gl.enableVertexAttribArray(i);
     gl.vertexAttribPointer(i,i===2?1:3,gl.FLOAT,false,28,i*12);
   }
-  let top=0,all=0;
+  let top=0,all=0,lines=0,mapped=false;
   function upload(grid,doc,metric,source) {
+    mapped=!!metric?.solid;
     const {cols:w,rows:h,points}=grid;
     const data=[],faces=[];
     const p=(x,y)=>points[y*w+x];
@@ -97,6 +105,14 @@ function renderer(canvas) {
       for(let j=1;j<h;j++){side(p(0,j),p(0,j-1));side(p(w-1,j-1),p(w-1,j));}
     }
     all=faces.length;
+    if(metric?.mesh){
+      for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+        const k=j*w+i;
+        if(i+1<w)faces.push(k,k+1);
+        if(j+1<h)faces.push(k,k+w);
+      }
+    }
+    lines=faces.length-all;
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(faces),gl.DYNAMIC_DRAW);
   }
@@ -107,11 +123,17 @@ function renderer(canvas) {
     gl.uniform3fv(center,origin);
     gl.uniform3f(scale,2*zoom/w,2*zoom/h,-.1/span);
     gl.uniform1i(mode,view==="source"?2:view==="error"?3:view==="zebra"?5:
-      view==="pressure"?6:view==="change"?7:1);
+      view==="pressure"?6:view==="change"?7:view==="zone"?8:1);
+    if(lines){gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);}
     gl.drawElements(gl.TRIANGLES,top,gl.UNSIGNED_INT,0);
     if(all>top){
-      gl.uniform1i(mode,4);
+      gl.uniform1i(mode,mapped?9:4);
       gl.drawElements(gl.TRIANGLES,all-top,gl.UNSIGNED_INT,top*4);
+    }
+    if(lines){
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+      gl.uniform1i(mode,10);
+      gl.drawElements(gl.LINES,lines,gl.UNSIGNED_INT,all*4);
     }
   }
   return {upload,draw};
@@ -220,7 +242,7 @@ export function viewport(canvas,overlay,handlers) {
     const src=view==="source", heat=view==="error";
     const grid=metric?.grid??(src?doc.source:heat?evaluate(doc,doc.source.cols,doc.source.rows):
       view==="zebra"?evaluate(doc,161,101):evaluate(doc,83,55));
-    scene.upload(grid,doc,heat||metric?.grid?metric:null,src||heat||!!metric?.grid);request();
+    scene.upload(grid,doc,heat||metric?.grid?metric:null,src||(!metric?.solid&&(heat||!!metric?.grid)));request();
   }
   function hit(e){
     if(view!=="cage"||handlers.readOnly)return -1;
