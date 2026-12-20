@@ -168,9 +168,45 @@ def solidcraft(parent, out):
     return result
 
 
+def panel(path, out, parent=None):
+    """Make a new solid from a bounded numerical cage. Retain the source samples."""
+    from panel_fit import step_volume, validate
+    data = load(path)
+    previous = load(parent/"panel.json") if parent else None
+    check = validate(data, previous)
+    out.mkdir(parents=True)
+    save(out/"panel.json", data)
+    cad("panel", out)
+    check.update(load(out/"panel-check.json"))
+    check["volume_mm3"] = step_volume(load(out/"panel-faces.json"))
+    if not abs(check["volume_mm3"]/check["expected_volume_mm3"]-1) <= 1e-7:
+        raise ValueError("CAD and integrated panel volumes disagree.")
+    source = out/"source.step"
+    cad("inspect", source, out)
+    mesh = read_mesh(out/"preview.stl")
+    bounds = mesh.reshape(-1,3)
+    low, high = bounds.min(0).astype(float), bounds.max(0).astype(float)
+    info = load(out/"metadata.json")
+    if not info["closed"] or info["components"] != 1:
+        raise ValueError("Panel did not reopen as a closed STEP solid.")
+    info["volume_mm3"] = check["volume_mm3"]
+    revision = load(parent/"report.json")["panel"]["revision"]+1 if parent else 0
+    report = dict(id=out.name, root=out.name, version=4, status="inspect",
+                  source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+                  format="step", source=info, model=None, revision=revision, parent=None,
+                  size_mm=(high-low).tolist(), center_mm=((high+low)/2).tolist(),
+                  tolerance_mm=.08, triangles=len(mesh), locked=[],
+                  reason="This panel has an editable control cage in Freeform.",
+                  panel=dict(parent=parent.name if parent else None,
+                             revision=revision, **check))
+    save(out/"report.json", report)
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["inspect", "revise", "field", "solidcraft"])
+    parser.add_argument("action", choices=["inspect", "revise", "field", "solidcraft", "panel"])
+    parser.add_argument("--parent", type=Path)
     parser.add_argument("input", type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--tolerance", default=.08, type=float)
@@ -178,7 +214,9 @@ def main():
     parser.add_argument("--edits", type=Path, help='JSON containing "mode" and "changes"')
     args = parser.parse_args()
     out = args.out.resolve()
-    if args.action == "inspect":
+    if args.action == "panel":
+        result = panel(args.input.resolve(),out,args.parent.resolve() if args.parent else None)
+    elif args.action == "inspect":
         result = inspect(args.input.resolve(), out, args.tolerance)
     elif args.action == "field":
         result = field(args.input.resolve(), out, args.pitch)

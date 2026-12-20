@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Freeform · Design X3D</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="lab.css">
+  <link rel="stylesheet" href="workspace.css">
+  <link rel="stylesheet" href="cage.css">
+  <script type="module" src="cage.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap line">
+      <a class="brand" href="./"><img src="mark.svg" width="31" height="31" alt="">Design X3D</a>
+      <nav><a href="./">Pipeline</a><a href="import.html">Recover CAD</a><a href="cage.html" aria-current="page">Freeform</a><a href="design.html">Topology</a><a href="lab.html">Study lab</a></nav>
+      <a class="docs" href="https://github.com/daanpol/Design-X3D">GitHub ↗</a>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <div class="kicker">Surface modelling &nbsp; / &nbsp; v0.4</div>
+        <h1>Freeform studio</h1>
+        <p>Fit a smooth surface to a quad mesh, then shape it with a control cage.</p>
+      </div>
+      <div class="line tools">
+        <select id="example" aria-label="Start from an example">
+          <option value="" disabled selected>Choose example</option>
+          <option value="fairing">Canopy</option><option value="wing">Swept panel</option>
+          <option value="saddle">Twisted panel</option>
+        </select>
+        <button id="choose">Import OBJ / JSON ↑</button>
+        <input hidden type="file" id="file" accept=".obj,.json">
+      </div>
+    </div>
+    <section class="bench">
+      <div class="view">
+        <div class="toolbar line">
+          <div class="switch" role="group" aria-label="Representation">
+            <button data-view="cage">Cage</button><button data-view="surface">Surface</button>
+            <button data-view="source">Source</button><button data-view="error">Deviation</button>
+            <button data-view="zebra">Zebra</button>
+          </div>
+          <div class="line tools">
+            <button id="undo" aria-label="Undo" title="Undo">↶</button>
+            <button id="redo" aria-label="Redo" title="Redo">↷</button>
+            <button id="home">Fit view</button>
+          </div>
+        </div>
+        <div id="viewport">
+          <canvas id="surface"></canvas>
+          <canvas id="overlay" aria-label="Orbit by dragging the background. Drag a control to reshape the panel."></canvas>
+          <div class="tag" id="sourceName"></div>
+          <div id="scale" hidden>0 <i></i> <output id="peak"></output></div>
+        </div>
+        <div class="caption" id="caption"></div>
+        <div id="numbers">
+          <div>Controls<strong id="count"></strong></div>
+          <div>RMS error · mm<strong id="rms"></strong></div>
+          <div>Peak error · mm<strong id="maximum"></strong></div>
+        </div>
+      </div>
+      <form>
+        <fieldset id="editor" disabled>
+          <div class="line"><h2>Control point</h2><span id="state"></span></div>
+          <div class="line">
+            <select id="point" aria-label="Selected point"></select>
+            <label class="line"><input type="checkbox" id="pin"> Pin point</label>
+          </div>
+          <div id="coordinates">
+            <label>X <input type="number" step="any" id="x" required></label>
+            <label>Y <input type="number" step="any" id="y" required></label>
+            <label>Z <input type="number" step="any" id="z" required></label>
+          </div>
+          <label class="line">Drag along<select id="axis"><option value="-1">View plane</option><option value="0">X axis</option><option value="1">Y axis</option><option value="2">Z axis</option></select></label>
+          <p>Edits pin points automatically. Refit moves only unpinned controls.</p>
+          <div class="lock">Surface fit</div>
+          <label class="line">Smoothing <output id="amount"></output></label>
+          <input type="range" id="smooth" min="0" max="100" step="1" aria-label="Smoothing on refit">
+          <div class="pair"><button type="button" id="split">Subdivide</button><button type="button" id="fit">Refit to source</button></div>
+          <p>Subdivide to add controls without changing the shape. Refit applies smoothing.</p>
+          <div class="lock">Solid export</div>
+          <label class="line">Extrusion depth (mm)<input type="number" id="depth" min="0.1" max="1000" step="any" required></label>
+          <button type="submit" id="run">Save &amp; verify STEP</button>
+        </fieldset>
+        <div id="feedback" role="status" aria-live="polite"></div>
+        <div id="saved" hidden>
+          <a id="step" download>STEP ↓</a><a id="stl" download>STL ↓</a>
+          <a id="inspect">Voxels &amp; SolidCraft ↗</a>
+        </div>
+        <a id="parent" hidden></a>
+      </form>
+    </section>
+    <div class="downloads">
+      <button id="json">Editable JSON ↓</button><button id="cageObj">Cage OBJ ↓</button>
+      <button id="skin">Surface OBJ ↓</button><button id="sourceObj">Source OBJ ↓</button>
+    </div>
+    <p class="note">Import one open rectangular grid of quads in millimetres, with 4–161 vertices per side. Error compares corresponding grid samples. STEP uses a straight extrusion along a fixed axis, so wall thickness varies with slope.</p>
+    <footer><span>Design X3D · Freeform</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/freeform.md">Surface guide ↗</a></footer>
+  </main>
+</body>
+</html>

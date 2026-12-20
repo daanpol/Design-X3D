@@ -174,7 +174,10 @@ def demo(path):
 
 if __name__ == "__main__":
     action = sys.argv[1]
-    if action == "inspect":
+    if action == "panel":
+        import panel_cad
+        panel_cad.build(Path(sys.argv[2]))
+    elif action == "inspect":
         inspect(Path(sys.argv[2]), Path(sys.argv[3]))
     elif action == "rebuild":
         rebuild(Path(sys.argv[2]))

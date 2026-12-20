@@ -1,6 +1,10 @@
-# Design X3D · v0.3
+# Design X3D · v0.4
 
-**New in v0.3** — [Recover CAD](http://127.0.0.1:5230/import.html) recognises concentric bolt circles and three-section circular lofts. Pin a feature against proposed changes, adjust the pitch diameter or reshape the [curved loft](http://127.0.0.1:5230/import.html?example=curved). Compare the unedited rebuild, saved changes and PicoGK field. See [setup, geometry checks and export limits](docs/recovery.md).
+**New in v0.4** — [Freeform studio](http://127.0.0.1:5230/cage.html) fits an editable B-spline cage to a rectangular quad mesh. Drag and pin points, subdivide, inspect surface reflections and measure the fit. Save a checked STEP solid for SolidCraft and PicoGK. See the [examples, test shots and limits](docs/freeform.md).
+
+![Freeform studio fitting a canopy with 35 controls](docs/freeform.png)
+
+[Recover CAD](http://127.0.0.1:5230/import.html) recognises concentric bolt circles and three-section circular lofts. Pin a feature against proposed changes, adjust the pitch diameter or reshape the [curved loft](http://127.0.0.1:5230/import.html?example=curved). Compare the unedited rebuild, saved changes and PicoGK field. See [setup, geometry checks and export limits](docs/recovery.md).
 
 A local workspace for testing a generative engineering pipeline. The first benchmark asks a concrete question. How light can an annular gauge be while keeping the bore, fillet and height fixed and meeting an axial displacement limit?
 
@@ -21,6 +25,7 @@ dotnet run -c Release
 | --- | --- |
 | [Pipeline](http://127.0.0.1:5230/) | Compare the included run, orbit the selection and download editable CAD, STEP, STL or a reconstruction based on the mesh. |
 | [Recover CAD](http://127.0.0.1:5230/import.html) | Drop a trusted STEP, STL or triangulated PLY, or start with the flange or loft. Requires Python, NumPy, SciPy and FreeCAD. SolidCraft CLI is optional for .sc export. |
+| [Freeform](http://127.0.0.1:5230/cage.html) | Fit and refine a quad panel locally in WebGL 2. Saving STEP revisions uses the same CAD dependencies as Recover CAD. |
 | [Topology](http://127.0.0.1:5230/design.html) | Optimise a 2D structure, compare three material budgets and generate a solid or graded gyroid in PicoGK. |
 | [Study lab](http://127.0.0.1:5230/lab.html) | Inspect a separate 48-solve elasticity benchmark or open your own study and compare physical measurements. |
 

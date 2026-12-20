@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http.Features;
 static class GeometryApi
 {
     const long MaxUpload = 128L * 1024 * 1024;
+    const long MaxPanel = 4L * 1024 * 1024;
     static readonly SemaphoreSlim busy = new(1);
     static string Folder(Guid id) => Path.GetFullPath(Path.Combine("out", "geometry", id.ToString("N")));
     static bool Local(HttpRequest req) => req.Host.Host == "127.0.0.1" &&
@@ -15,6 +16,7 @@ static class GeometryApi
     public static void Map(WebApplication app)
     {
         app.MapPost("/geometry/inspect", Inspect);
+        app.MapPost("/geometry/panel", Panel);
         app.MapPost("/geometry/{id:guid}/edit", Edit);
         app.MapGet("/geometry/{id:guid}/fields", Fields);
         app.MapGet("/geometry/{id:guid}/{name}", (Guid id, string name, HttpRequest req) =>
@@ -22,9 +24,9 @@ static class GeometryApi
             if (req.Host.Host != "127.0.0.1") return Results.StatusCode(403);
             string? type = name switch
             {
-                "report.json" => "application/json",
+                "report.json" or "panel.json" => "application/json",
                 "preview.stl" or "recovered.stl" or "field.stl" => "model/stl",
-                "recovered.FCStd" or "recovered.step" or "field.vdb" or "model.sc" => "application/octet-stream",
+                "recovered.FCStd" or "recovered.step" or "field.vdb" or "model.sc" or "source.step" => "application/octet-stream",
                 _ => null
             };
             var file = Path.Combine(Folder(id), name);
@@ -34,6 +36,9 @@ static class GeometryApi
                 !File.Exists(Path.Combine(Folder(id), "verification.json")))
                 return Results.NotFound();
             if (name == "model.sc") return Results.File(file, type, "Design-X3D.sc");
+            if (name is "panel.json" or "source.step" && !File.Exists(Path.Combine(Folder(id),"panel-check.json")))
+                return Results.NotFound();
+            if (name == "source.step") return Results.File(file,type,"Design-X3D-panel.step");
             return Results.File(file, type);
         });
     }
@@ -81,6 +86,16 @@ static class GeometryApi
         return Run(req, "." + format, null, tolerance);
     }
 
+    static Task<IResult> Panel(HttpRequest req, Guid? parent)
+    {
+        if (!Local(req)) return Task.FromResult(Results.StatusCode(403));
+        if (req.ContentLength is not (> 0 and <= MaxPanel) || !req.HasJsonContentType())
+            return Task.FromResult(Results.BadRequest("Send a panel document up to 4 MiB."));
+        if (parent.HasValue && !File.Exists(Path.Combine(Folder(parent.Value), "panel-check.json")))
+            return Task.FromResult(Results.NotFound());
+        return Run(req, ".panel", parent.HasValue ? Folder(parent.Value) : null, 0);
+    }
+
     static Task<IResult> Edit(Guid id, HttpRequest req)
     {
         if (!Local(req)) return Task.FromResult(Results.StatusCode(403));
@@ -104,7 +119,9 @@ static class GeometryApi
                 RedirectStandardOutput = true, RedirectStandardError = true,
                 UseShellExecute = false, CreateNoWindow = true
             };
-            string[] args = parent == null
+            string[] args = extension == ".panel"
+                ? (parent == null ? ["panel", input] : ["panel", input, "--parent", parent])
+                : parent == null
                 ? ["inspect", input, "--tolerance", tolerance.ToString(CultureInfo.InvariantCulture)]
                 : ["revise", parent, "--edits", input];
             psi.ArgumentList.Add("pipeline/geometry.py");

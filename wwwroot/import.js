@@ -170,7 +170,8 @@ async function show(next, reset=false) {
   $("legend").textContent = flat ? "Profile · R" + report.revision
     : next === "baseline" ? "Rebuilt STEP · Unedited R0"
     : next === "cad" ? (report.revision ? "Edited STEP · R" + report.revision : "Rebuilt STEP · Unedited R0")
-    : next === "field" ? "PicoGK · R" + report.revision + " · " + field.pitch_mm + " mm" : "Original " + report.format.toUpperCase();
+    : next === "field" ? "PicoGK · R" + report.revision + " · " + field.pitch_mm + " mm"
+    : report.panel ? "Freeform STEP · R" + report.revision : "Original " + report.format.toUpperCase();
   $("hint").textContent = flat ? (report.model.kind === "loft" ? "Select a section line to edit its diameter" :
     "Select a bore to edit its diameter") : "Drag to orbit · Scroll to zoom";
 }
@@ -240,6 +241,11 @@ async function openReport(data) {
     return post(url(data.id,"edit"), JSON.stringify({mode:"describe"}), "application/json");
   const reset = data.root !== report?.root;
   report = data;
+  $("openPanel").hidden = !data.panel;
+  if (data.panel) {
+    $("openPanel").href = "cage.html?id="+data.id;
+    $("openPanel").textContent = "Edit Freeform R"+data.panel.revision+" ↗";
+  }
   buffers = {};
   const m = data.model, source = data.source;
   const loft = m?.kind === "loft";
@@ -272,12 +278,12 @@ async function openReport(data) {
   $("voxel").hidden = !canVoxelise(data);
   $("fieldTab").title = canVoxelise(data) ? "Create a PicoGK field for " + revision : "Requires a single closed solid";
   $("fieldNote").textContent = m ? fieldNote : "Select Voxels to voxelise the closed source directly.";
-  if (reset) $("pitch").value = $("pitch").defaultValue;
+  if (reset) $("pitch").value = data.panel ? ".6" : $("pitch").defaultValue;
   $("fieldFiles").replaceChildren();
   $("tol").value = data.tolerance_mm;
   $("family").textContent = !m ? "Source geometry" : loft ? "Circular loft" : m.kind === "disc" ? "Circular blank" : "Plate";
-  $("state").textContent = m ? "Verified STEP · R" + data.revision : canImport ? "Original STEP" : "Inspect only";
-  $("state").classList.toggle("review", !m);
+  $("state").textContent = m || data.panel ? "Verified STEP · R" + data.revision : canImport ? "Original STEP" : "Inspect only";
+  $("state").classList.toggle("review", !m && !data.panel);
   $("description").textContent = loft ? "3 editable sections · " + m.sections + " measured profiles"
     : m ? m.holes.length + " through-holes · " + m.sections +
       " sections · " + fmt(data.tolerance_mm) + " mm tolerance" : data.reason;
@@ -328,6 +334,7 @@ async function openReport(data) {
   }
   $("files").replaceChildren();
   const links = m ? {"recovered.FCStd":"FreeCAD","recovered.step":"STEP","recovered.stl":"STL"} : {"preview.stl":"Mesh"};
+  if (data.panel) links["source.step"]="Panel STEP";
   links["report.json"]="Report";
   for (const [file,text] of Object.entries(links)) {
     const link = document.createElement("a");
