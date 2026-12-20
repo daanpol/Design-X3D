@@ -1,6 +1,10 @@
-# Design X3D · v0.4
+# Design X3D · v0.5
 
-**New in v0.4** — [Freeform studio](http://127.0.0.1:5230/cage.html) fits an editable B-spline cage to a rectangular quad mesh. Drag and pin points, subdivide, inspect surface reflections and measure the fit. Save a checked STEP solid for SolidCraft and PicoGK. See the [examples, test shots and limits](docs/freeform.md).
+**New in v0.5** — [Aero](http://127.0.0.1:5230/aero.html?example=foil) compares camber variations at fixed lift. Inspect the pressure difference, section profiles and grid sensitivity, then save a chosen shape as a separate Freeform revision. The linear wing solver estimates induced drag only. Read the [study guide and assumptions](docs/aero.md).
+
+![Wing study with pressure and loading comparisons](docs/aero.png)
+
+[Freeform studio](http://127.0.0.1:5230/cage.html) fits an editable B-spline cage to a rectangular quad mesh. Drag and pin points, subdivide, inspect surface reflections and measure the fit. Save a checked STEP solid for SolidCraft and PicoGK. See the [examples, test shots and limits](docs/freeform.md).
 
 ![Freeform studio fitting a canopy with 35 controls](docs/freeform.png)
 
@@ -26,6 +30,7 @@ dotnet run -c Release
 | [Pipeline](http://127.0.0.1:5230/) | Compare the included run, orbit the selection and download editable CAD, STEP, STL or a reconstruction based on the mesh. |
 | [Recover CAD](http://127.0.0.1:5230/import.html) | Drop a trusted STEP, STL or triangulated PLY, or start with the flange or loft. Requires Python, NumPy, SciPy and FreeCAD. SolidCraft CLI is optional for .sc export. |
 | [Freeform](http://127.0.0.1:5230/cage.html) | Fit and refine a quad panel locally in WebGL 2. Saving STEP revisions uses the same CAD dependencies as Recover CAD. |
+| [Aero](http://127.0.0.1:5230/aero.html) | Compare a thin wing with up to three camber variations. The browser uses the Freeform dependencies. CUDA-enabled PyTorch is optional. |
 | [Topology](http://127.0.0.1:5230/design.html) | Optimise a 2D structure, compare three material budgets and generate a solid or graded gyroid in PicoGK. |
 | [Study lab](http://127.0.0.1:5230/lab.html) | Inspect a separate 48-solve elasticity benchmark or open your own study and compare physical measurements. |
 

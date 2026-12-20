@@ -67,7 +67,7 @@ footer{margin-top:26px;border-top:1px solid var(--line)}
   #action{min-height:0}
   .brand{margin-right:0}
 }
-@media(max-width:880px){
+@media(max-width:950px){
   header .line{flex-wrap:wrap;height:auto;gap:0;padding-top:13px}
   nav{order:3;gap:10px;justify-content:space-between;width:100%;height:45px}
   nav a{white-space:nowrap;font-size:13px}
@@ -75,7 +75,7 @@ footer{margin-top:26px;border-top:1px solid var(--line)}
 @media(max-width:640px){
   header .line{flex-wrap:wrap;height:auto;gap:0;padding-top:13px}
   nav{gap:4px;overflow-x:auto}
-  header nav a{font-size:clamp(10px,3vw,13px)}
+  header nav a{font-size:clamp(10px,2.7vw,13px)}
   .docs{display:block}
   #numbers div{padding:0 7%;font-size:11px}
   #numbers strong{font-size:17px}

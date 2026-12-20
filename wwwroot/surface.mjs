@@ -7,6 +7,14 @@ const seq = (n,fn) => Array.from({length:n},(_,i)=>fn(i));
 const knots = n => seq(n+4,i=>Math.max(0,Math.min(1,(i-3)/(n-3))));
 
 export function example(kind="fairing") {
+  if(kind==="foil"){
+    const cols=81,rows=33;
+    return {name:"Tapered wing",cols,rows,points:seq(cols*rows,i=>{
+      const s=2*(i%cols)/(cols-1)-1, t=Math.floor(i/cols)/(rows-1);
+      const chord=185-80*s*s;
+      return [480*s,-90+135*s*s+chord*t,4*t*(1-t)*chord*(.009+.037*s*s)];
+    })};
+  }
   const cols=61, rows=37;
   const points=seq(cols*rows,i=>{
     const u=(i%cols)/(cols-1), v=2*Math.floor(i/cols)/(rows-1)-1;
@@ -21,10 +29,10 @@ export function example(kind="fairing") {
 }
 
 // Nonzero cubic basis weights via the Cox–de Boor recursion.
-function weights(n,count) {
+function weights(n,count,coordinates) {
   const t=knots(n);
   return seq(count,index=>{
-    const x=index/(count-1);
+    const x=coordinates?coordinates[index]:index/(count-1);
     let span=3;
     while(span<n-1 && t[span+1]<=x) span++;
     const b=[1,0,0,0];
@@ -41,8 +49,8 @@ function weights(n,count) {
   });
 }
 
-function samples(cage,cols,rows,visit) {
-  const u=weights(cage.cols,cols),v=weights(cage.rows,rows);
+function samples(cage,cols,rows,visit,us,vs) {
+  const u=weights(cage.cols,cols,us),v=weights(cage.rows,rows,vs);
   const keys=new Int32Array(16), w=new Float64Array(16);
   for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
     let k=0;
@@ -54,7 +62,7 @@ function samples(cage,cols,rows,visit) {
   }
 }
 
-export function evaluate(cage,cols,rows) {
+export function evaluate(cage,cols,rows,us,vs) {
   const points=[];
   samples(cage,cols,rows,(index,key,w)=>{
     let x=0,y=0,z=0;
@@ -63,7 +71,7 @@ export function evaluate(cage,cols,rows) {
       x+=p[0]*w[i]; y+=p[1]*w[i]; z+=p[2]*w[i];
     }
     points.push([x,y,z]);
-  });
+  },us,vs);
   return {cols,rows,points};
 }
 
@@ -116,6 +124,18 @@ export function refit(cage) {
     for(let j=i+1;j<n;j++)rhs[i][k]-=a[j][i]*rhs[j][k];
     rhs[i][k]/=a[i][i];
   }
+  // An OBJ with identical X stations along its chord should retain them.
+  // Independent smoothing can otherwise introduce unintended sweep in X.
+  if(source.points.every((p,i)=>Math.abs(p[0]-source.points[i%source.cols][0])<1e-8)){
+    const pinned=new Set(pins);
+    for(let i=0;i<cols;i++){
+      const keys=seq(rows,j=>j*cols+i);
+      const fixed=keys.filter(k=>pinned.has(k));
+      const x=fixed.length?points[fixed[0]][0]:keys.reduce((s,k)=>s+rhs[k][0],0)/rows;
+      if(fixed.every(k=>Math.abs(points[k][0]-x)<1e-8))
+        for(const k of keys)if(!pinned.has(k))rhs[k][0]=x;
+    }
+  }
   return {...cage,points:rhs};
 }
 
@@ -125,6 +145,13 @@ export function fit(source) {
   if(Math.hypot(...direction)<.99) throw Error("The corner edges must span a plane.");
   return refit({schema:"dx-panel-1",source,cols:Math.min(w,7),rows:Math.min(h,5),points:[],
     pins:[],direction,depth:3,fairness:3});
+}
+
+export function flightWing(){
+  const doc=fit(example("foil"));
+  const wing=refit({...doc,fairness:0,cols:9,rows:7});
+  // The centre mounting point is a fixed design constraint in this example.
+  return {...wing,pins:[31]};
 }
 
 // Boehm knot insertion at every span midpoint. New coefficients with any

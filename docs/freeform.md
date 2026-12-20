@@ -28,7 +28,8 @@ Start the [local app](../README.md#start-the-workspace) and open the [canopy](ht
 - **Editable JSON** contains both the original samples and the control net, pins, smoothing, unit direction and extrusion depth. Importing JSON starts a separate family. **Cage OBJ**, **Surface OBJ** and **Source OBJ** contain the control net, an 81 × 49 sampled skin and the input grid respectively. Reimporting an OBJ starts a new fit. Use JSON for lossless editing.
 - **Save & verify STEP** requires Python, NumPy, SciPy and FreeCAD. It extrudes the fitted skin in a fixed direction, opposite the initial corner normal. Depth is measured along that axis. Normal wall thickness varies with slope. A folded surface can be viewed but may fail solid export.
 - Save produces a new local URL. Keep that URL to reopen a revision or use its previous-cage link. Later edits hide the old downloads until saved or undone. The inspector's **Source** is now that revision's generated STEP solid. Use **Edit Freeform** to return to the original mesh and cage.
-- **Voxels & SolidCraft** opens the inspector for the saved solid. Select **Voxels** to generate or reopen a PicoGK field. The initial pitch is 0.6 mm with a 12 million padded cell budget. Verify feature resolution before further use. SolidCraft receives a checked imported body. Keep the cage JSON to preserve editability.
+- **Voxels & SolidCraft** opens the inspector for the saved solid. Select **Voxels** to generate or reopen a PicoGK field. The initial pitch starts at 0.6 mm and increases in 0.05 mm steps for the 12 million padded cell budget. Verify feature resolution before further use. SolidCraft receives a checked imported body. Keep the cage JSON to preserve editability.
+- **Study in Aero** opens a [fixed-lift study](aero.md) for a compatible wing. Use the tapered wing example to try it. Freeform keeps your saved base when you create a new variation.
 
 ## Implementation and checks
 

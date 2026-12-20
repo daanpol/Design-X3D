@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aero · Design X3D</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="lab.css">
+  <link rel="stylesheet" href="workspace.css">
+  <link rel="stylesheet" href="aero.css">
+  <script type="module" src="aero.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap line">
+      <a class="brand" href="./"><img src="mark.svg" width="31" height="31" alt="">Design X3D</a>
+      <nav><a href="./">Pipeline</a><a href="import.html">Recover CAD</a><a href="cage.html">Freeform</a><a href="aero.html" aria-current="page">Aero</a><a href="design.html">Topology</a><a href="lab.html">Study lab</a></nav>
+      <a class="docs" href="https://github.com/daanpol/Design-X3D">GitHub ↗</a>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <div class="kicker">Aerodynamics &nbsp; / &nbsp; v0.5</div>
+        <h1>Wing study</h1>
+        <p>Reduce induced drag at constant lift by reshaping the camber.</p>
+      </div>
+      <div class="line actions">
+        <a href="aero.html?example=foil">New example</a>
+        <a id="edit" href="cage.html?example=foil">Edit base in Freeform ↗</a>
+      </div>
+    </div>
+    <section class="bench">
+      <div class="view">
+        <div class="toolbar line">
+          <div class="switch" role="group" aria-label="Representation">
+            <button data-view="pressure" disabled>Pressure jump</button>
+            <button data-view="change" disabled>Shape change</button>
+            <button data-view="surface">Surface</button>
+          </div>
+          <button id="home">Fit view</button>
+        </div>
+        <div id="viewport">
+          <canvas id="surface"></canvas>
+          <canvas id="overlay" aria-label="Drag to orbit the wing. Scroll to zoom."></canvas>
+          <div class="line info"><span id="wing"></span><span id="tag"></span></div>
+          <div id="key" hidden><span id="low"></span><i></i><span id="high"></span></div>
+          <div id="loading" hidden role="status"></div>
+        </div>
+        <div class="caption line"><p id="caption"></p><small>Flow along +Y</small></div>
+        <div id="numbers">
+          <div>Lift · N<strong id="lift">—</strong></div>
+          <div>Induced drag · N<strong id="drag">—</strong></div>
+          <div>Reduction<strong id="saving">—</strong></div>
+        </div>
+      </div>
+      <form>
+        <fieldset id="settings" disabled>
+          <div class="line"><h2>Flight conditions</h2><span id="state">VLM</span></div>
+          <label class="line">Airspeed (m/s)<input id="speed" type="number" step="any" min="3" max="70" value="30" required></label>
+          <label class="line">Target lift coefficient<input id="target" type="number" step="any" min="0.1" max="0.8" value="0.45" required></label>
+          <label class="line">Max point travel (mm)<input id="travel" type="number" step="any" min="0.1" max="25" value="6" required></label>
+          <label class="line">Flow solver<select id="backend"><option value="cpu">CPU</option><option value="cuda">CUDA</option><option value="auto">Auto</option></select></label>
+          <button id="run">Run study</button>
+        </fieldset>
+        <div id="feedback" aria-live="polite"></div>
+        <div id="guide">
+          <h3>Start with the tapered wing</h3>
+          <p>Compare the original with up to three camber variations. Each one trims to your lift target. Both edges and your pins stay fixed.</p>
+          <p>For your own design, save a wing in Freeform with span along X and chord along Y, then choose Study in Aero.</p>
+        </div>
+        <section id="options" hidden>
+          <div class="line heading"><h3>Compare shapes</h3><span id="fixed"></span></div>
+          <div id="cases"></div>
+          <div id="verdict"></div>
+          <button type="button" id="adopt">Save as new revision</button>
+        </section>
+      </form>
+    </section>
+    <section id="report" hidden>
+      <div class="line reportHead">
+        <h2>Flow comparison</h2>
+        <span id="source"></span>
+      </div>
+      <div class="plots">
+        <div class="plot">
+          <div class="line"><h3>Lift along the span</h3><small>N/m</small></div>
+          <svg id="loadPlot" role="img" aria-label="Spanwise lift comparison"></svg>
+          <div class="legend"><span>Base</span><span class="active"></span></div>
+        </div>
+        <div class="plot">
+          <div class="line"><select id="quantity" aria-label="Section comparison"><option value="profile">Section profile</option><option value="pressure">Pressure jump</option></select><small id="unit">Height in mm</small></div>
+          <svg id="sectionPlot" role="img" aria-label="Camber along a chord section"></svg>
+          <label class="line" id="slice">Station <input type="range" min="0" max="100" value="75" id="station"><output id="stationLabel"></output></label>
+        </div>
+      </div>
+      <div class="line reportHead">
+        <h2>Grid refinement</h2><a id="download" download="wing-study.json">Study JSON ↓</a>
+      </div>
+      <div class="tableWrap">
+        <table>
+          <thead><tr><th>Shape</th><th>Trim</th><th>Lift coeff.</th><th>Coarse C<sub>Di</sub></th><th>Medium C<sub>Di</sub></th><th>Fine C<sub>Di</sub></th><th>Drift</th></tr></thead>
+          <tbody id="grid"></tbody>
+        </table>
+      </div>
+      <p class="note" id="checks"></p>
+    </section>
+    <p class="note limit">This linear vortex-lattice model estimates attached flow over a thin wing. It excludes skin friction, thickness and stall. Grid refinement checks numerical sensitivity. Manufacturing decisions need further validation.</p>
+    <footer><span>Design X3D · Aero</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/aero.md">Method &amp; limits ↗</a></footer>
+  </main>
+</body>
+</html>

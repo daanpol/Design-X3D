@@ -14,14 +14,14 @@
   <header>
     <div class="wrap line">
       <a class="brand" href="./"><img src="mark.svg" width="31" height="31" alt="">Design X3D</a>
-      <nav><a href="./">Pipeline</a><a href="import.html">Recover CAD</a><a href="cage.html" aria-current="page">Freeform</a><a href="design.html">Topology</a><a href="lab.html">Study lab</a></nav>
+      <nav><a href="./">Pipeline</a><a href="import.html">Recover CAD</a><a href="cage.html" aria-current="page">Freeform</a><a href="aero.html">Aero</a><a href="design.html">Topology</a><a href="lab.html">Study lab</a></nav>
       <a class="docs" href="https://github.com/daanpol/Design-X3D">GitHub ↗</a>
     </div>
   </header>
   <main class="wrap">
     <div class="intro">
       <div>
-        <div class="kicker">Surface modelling &nbsp; / &nbsp; v0.4</div>
+        <div class="kicker">Surface modelling &nbsp; / &nbsp; v0.5</div>
         <h1>Freeform studio</h1>
         <p>Fit a smooth surface to a quad mesh, then shape it with a control cage.</p>
       </div>
@@ -29,7 +29,7 @@
         <select id="example" aria-label="Start from an example">
           <option value="" disabled selected>Choose example</option>
           <option value="fairing">Canopy</option><option value="wing">Swept panel</option>
-          <option value="saddle">Twisted panel</option>
+          <option value="saddle">Twisted panel</option><option value="foil">Tapered wing</option>
         </select>
         <button id="choose">Import OBJ / JSON ↑</button>
         <input hidden type="file" id="file" accept=".obj,.json">
@@ -89,8 +89,10 @@
         <div id="saved" hidden>
           <a id="step" download>STEP ↓</a><a id="stl" download>STL ↓</a>
           <a id="inspect">Voxels &amp; SolidCraft ↗</a>
+          <a id="flight">Study in Aero ↗</a>
         </div>
         <a id="parent" hidden></a>
+        <a id="study" hidden>Return to Aero study ↗</a>
       </form>
     </section>
     <div class="downloads">

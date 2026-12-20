@@ -13,6 +13,15 @@ function canVoxelise(data) {
   return !!data.model || (data.source.closed && data.source.components === 1 && data.source.volume_mm3 > 0);
 }
 
+function panelPitch(size) {
+  // Match the padded bounding box budget used by geometry.field.
+  for (let n=12;n<200;n++) {
+    const pitch=n/20;
+    if (size.reduce((cells,length)=>cells*(length/pitch+8),1)<=12000000) return pitch;
+  }
+  return 10;
+}
+
 function controls(working) {
   busy = working;
   $("loading").hidden = !working;
@@ -278,7 +287,7 @@ async function openReport(data) {
   $("voxel").hidden = !canVoxelise(data);
   $("fieldTab").title = canVoxelise(data) ? "Create a PicoGK field for " + revision : "Requires a single closed solid";
   $("fieldNote").textContent = m ? fieldNote : "Select Voxels to voxelise the closed source directly.";
-  if (reset) $("pitch").value = data.panel ? ".6" : $("pitch").defaultValue;
+  if (reset) $("pitch").value = data.panel ? panelPitch(data.size_mm) : $("pitch").defaultValue;
   $("fieldFiles").replaceChildren();
   $("tol").value = data.tolerance_mm;
   $("family").textContent = !m ? "Source geometry" : loft ? "Circular loft" : m.kind === "disc" ? "Circular blank" : "Plate";

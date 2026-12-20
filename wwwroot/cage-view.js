@@ -28,6 +28,12 @@ const fragment = '#version 300 es\n' + [
   '  result*=.84+.16*light;',
   ' }',
   ' if(mode==4)result*=.68;',
+  ' if(mode==6){',
+  '   vec3 blue=vec3(.09,.17,.42), cyan=vec3(.025,.69,.79), gold=vec3(1.,.84,.28), red=vec3(.87,.18,.09);',
+  '   float t=clamp(amount,0.,1.);',
+  '   result=mix(mix(blue,cyan,min(1.,3.*t)),mix(gold,red,max(0.,3.*t-2.)),clamp(3.*t-1.,0.,1.));',
+  ' }',
+  ' if(mode==7)result=mix(mix(vec3(.09,.23,.55),vec3(.96,.97,.94),min(1.,amount*2.)),vec3(.94,.29,.075),max(0.,amount*2.-1.));',
   ' if(mode==5){',
   '  float wave=sin(30.*(r.y+.28*r.x));',
   '  float aa=max(.02,fwidth(wave)*.65);',
@@ -100,7 +106,8 @@ function renderer(canvas) {
     gl.uniformMatrix3fv(rotation,false,[0,1,2].flatMap(k=>axes.map(a=>a[k])));
     gl.uniform3fv(center,origin);
     gl.uniform3f(scale,2*zoom/w,2*zoom/h,-.1/span);
-    gl.uniform1i(mode,view==="source"?2:view==="error"?3:view==="zebra"?5:1);
+    gl.uniform1i(mode,view==="source"?2:view==="error"?3:view==="zebra"?5:
+      view==="pressure"?6:view==="change"?7:1);
     gl.drawElements(gl.TRIANGLES,top,gl.UNSIGNED_INT,0);
     if(all>top){
       gl.uniform1i(mode,4);
@@ -119,7 +126,7 @@ export function viewport(canvas,overlay,handlers) {
     return [[b,-a,0],[a*s,b*s,c],[-a*c,-b*c,s]];
   }
   function reset(){
-    yaw=-.44;tilt=.64;zoom=1;
+    yaw=handlers.aero?-.18:-.44;tilt=handlers.aero?1.12:.64;zoom=1;
     axes=camera();
     const bottom=doc.points.map(p=>p.map((x,k)=>x-doc.depth*doc.direction[k]));
     const bounds=[...doc.source.points,...doc.points,...bottom];
@@ -151,7 +158,7 @@ export function viewport(canvas,overlay,handlers) {
       if(c.width!==x||c.height!==y){c.width=x;c.height=y;}
     }
     axes=camera();
-    scale=zoom*Math.min(w*.82/fitWidth,h*.76/fitHeight,1.8*h/span);
+    scale=zoom*Math.min(w*(handlers.aero ? .89 : .82)/fitWidth,h*.76/fitHeight,(handlers.aero?2.45:1.8)*h/span);
     scene.draw(view,origin,axes,scale,w,h,span);
     ctx.setTransform(dpr,0,0,dpr,0,0);
     ctx.clearRect(0,0,w,h);
@@ -193,9 +200,9 @@ export function viewport(canvas,overlay,handlers) {
     doc=data;view=which;selected=key;
     if(home||!origin)reset();
     const src=view==="source", heat=view==="error";
-    const grid=src?doc.source:heat?evaluate(doc,doc.source.cols,doc.source.rows):
-      view==="zebra"?evaluate(doc,161,101):evaluate(doc,83,55);
-    scene.upload(grid,doc,heat?metric:null,src||heat);request();
+    const grid=metric?.grid??(src?doc.source:heat?evaluate(doc,doc.source.cols,doc.source.rows):
+      view==="zebra"?evaluate(doc,161,101):evaluate(doc,83,55));
+    scene.upload(grid,doc,heat||metric?.grid?metric:null,src||heat||!!metric?.grid);request();
   }
   function hit(e){
     if(view!=="cage")return -1;

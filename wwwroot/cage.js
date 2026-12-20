@@ -1,4 +1,4 @@
-import {checkGrid, example, fit, errors, refit, subdivide, evaluate, parseObj, toObj} from "./surface.mjs";
+import {checkGrid, example, fit, flightWing, errors, refit, subdivide, evaluate, parseObj, toObj} from "./surface.mjs";
 import {viewport} from "./cage-view.js";
 
 const $=id=>document.getElementById(id);
@@ -51,6 +51,8 @@ function paint(home=false){
   $("run").disabled=!!clean;
   $("run").textContent=clean?"Verified · R"+saved.panel.revision:saved?"Save R"+(saved.panel.revision+1)+" & verify STEP":"Save & verify STEP";
   $("parent").hidden=!saved?.panel.parent;
+  $("study").hidden=!saved?.aero;
+  if(saved?.aero)$("study").href="aero.html?study="+saved.aero.study+"&pick="+saved.aero.index;
   if(saved?.panel.parent){
     $("parent").href="?id="+saved.panel.parent;
     $("parent").textContent="Open previous cage · R"+(saved.panel.revision-1)+" ↗";
@@ -59,6 +61,7 @@ function paint(home=false){
     $("step").href=url(saved.id,"source.step");
     $("stl").href=url(saved.id,"preview.stl");
     $("inspect").href="import.html?id="+saved.id;
+    $("flight").href="aero.html?id="+saved.id;
     message("Closed solid · "+(saved.panel.volume_mm3/1000).toFixed(3)+" cm³ · "+saved.panel.faces+" faces");
   }else if(!busy)message(saved?"Unsaved changes to R"+saved.panel.revision:"");
 }
@@ -167,7 +170,7 @@ $("fit").onclick=()=>attempt(()=>change(refit(doc)));
 const discard=()=>!dirty()||confirm("Discard unsaved cage edits? You can download editable JSON first.");
 $("example").onchange=()=>{
   const kind=$("example").value;$("example").value="";
-  if(discard())attempt(()=>{replace(fit(example(kind)));$("editor").disabled=false;});
+  if(discard())attempt(()=>{replace(kind==="foil"?flightWing():fit(example(kind)));$("editor").disabled=false;});
 };
 $("choose").onclick=()=>$("file").click();
 $("file").onchange=()=>{
@@ -197,7 +200,7 @@ job("Loading the surface…",async()=>{
   const id=new URLSearchParams(location.search).get("id");
   if(id===null){
     const kind=new URLSearchParams(location.search).get("example");
-    return replace(fit(example(["wing","saddle"].includes(kind)?kind:"fairing")));
+    return replace(kind==="foil"?flightWing():fit(example(["wing","saddle"].includes(kind)?kind:"fairing")));
   }
   if(!validId(id))throw Error("Invalid cage revision. Choose an example to start a new panel.");
   const [report,data]=await Promise.all([request(url(id,"report.json")),request(url(id,"panel.json"))]);

@@ -168,10 +168,10 @@ def solidcraft(parent, out):
     return result
 
 
-def panel(path, out, parent=None):
+def panel(path, out, parent=None, study_link=None):
     """Make a new solid from a bounded numerical cage. Retain the source samples."""
     from panel_fit import step_volume, validate
-    data = load(path)
+    data = path if isinstance(path,dict) else load(path)
     previous = load(parent/"panel.json") if parent else None
     check = validate(data, previous)
     out.mkdir(parents=True)
@@ -199,8 +199,38 @@ def panel(path, out, parent=None):
                   reason="This panel has an editable control cage in Freeform.",
                   panel=dict(parent=parent.name if parent else None,
                              revision=revision, **check))
+    if study_link:
+        report["aero"] = study_link
     save(out/"report.json", report)
     return report
+
+
+def flight(parent, out, edits):
+    from aero import apply_case, study
+    base = load(parent/"report.json")
+    if not base.get("panel"):
+        raise ValueError("Save the wing in Freeform first")
+    doc = load(parent/"panel.json")
+    digest = hashlib.sha256((parent/"panel.json").read_bytes()).hexdigest()
+    if edits["mode"] == "aero":
+        result = study(doc, edits)
+        result.update(status="aero", version=5, id=out.name, parent=parent.name,
+                      revision=base["panel"]["revision"], panel_sha256=digest)
+        out.mkdir(parents=True)
+        save(out/"report.json",result)
+        return result
+    key, index = edits.get("study"), edits.get("index")
+    if not isinstance(key,str) or len(key)!=32 or any(c not in "0123456789abcdef" for c in key):
+        raise ValueError("Invalid study ID")
+    path = parent.parent/key/"report.json"
+    if not path.is_file():
+        raise ValueError("Study unavailable")
+    result = load(path)
+    if (result.get("status")!="aero" or result.get("id")!=key or result.get("parent")!=parent.name
+            or result["panel_sha256"]!=digest):
+        raise ValueError("This study belongs to another revision. Start from the saved base.")
+    proposal = apply_case(doc,result,index)
+    return panel(proposal,out,parent,dict(study=key,index=index))
 
 
 def main():
@@ -228,7 +258,9 @@ def main():
         edits = load(args.edits)
         if not isinstance(edits, dict):
             raise ValueError("Expected an object with a mode and dimension changes")
-        if edits.get("mode") == "describe":
+        if edits.get("mode") in ("aero", "adopt"):
+            result = flight(args.input.resolve(), out, edits)
+        elif edits.get("mode") == "describe":
             result = describe(load(args.input.resolve()/"report.json"))
         elif edits.get("mode") == "refit":
             prior = load(args.input/"report.json")

@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import {fit, example, refit, subdivide, errors, evaluate, parseObj, toObj} from "../wwwroot/surface.mjs";
+import {fit, example, flightWing, refit, subdivide, errors, evaluate, parseObj, toObj} from "../wwwroot/surface.mjs";
+
+const wing=flightWing();
+const aligned=fit(parseObj(toObj(wing.source),"aligned.obj"));
+assert.ok(aligned.points.every((p,i)=>p[0]===aligned.points[i%aligned.cols][0]));
+assert.deepEqual(refit(wing).points[31],wing.points[31]);
+const station=evaluate(wing,1,3,[.5],[0,.5,1]);
+assert.ok(station.points.every(p=>Math.abs(p[0])<1e-7));
+assert.ok(Math.abs(station.points[1][2]-1.665)<.002);
 
 for(const kind of ["fairing","wing","saddle"]){
   const grid=example(kind), original=structuredClone(grid);
