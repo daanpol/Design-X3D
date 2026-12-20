@@ -4,6 +4,8 @@ Use this review to answer two questions. Which of the simulated shapes meets a s
 
 ## Try the canopy
 
+After review, use **Explore trade-offs** to [compare four objectives and branch with extra locks](pareto.md). This also works when Shape search has completed all four rounds.
+
 1. Run the [Shape search demo](http://127.0.0.1:5230/search.html?demo=1) for two or three rounds. You can also reopen a finished study from v0.7 or later if its original panel, revisions and tunnel reports are still available locally. [Search setup](search.md) covers FreeCAD, Python and the optional GPU solver.
 2. Choose **Check engineering limits**. The first review applies editable example inputs. It reads the saved fine-grid runs and solves two static finite element meshes per distinct fine case on the CPU. Review requires NumPy and SciPy. It never schedules a CFD run.
 3. Pick a design below the viewer or in the table. Use **Stress**, **Displacement** and **Mesh** to inspect the structural model. Compare **Protected area** with the fixed perimeter and pinned controls in **Cage**. STEP, voxel and SolidCraft links follow the design you are inspecting, including rejected designs.

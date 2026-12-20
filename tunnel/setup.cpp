@@ -59,7 +59,11 @@ void simulate(LBM& lbm, const string& folder, uint n, uint steps) {
                 cells++;
             } else {
                 if(x==0 || x==2*n-1 || y==0 || y==n-1 || z==0 || z==n-1)lbm.flags[k]=TYPE_E;
-                lbm.u.x[k]=inlet;
+                // At n=256 the vehicle's wheel gaps can be one fluid cell wide.
+                // Start air around the mask at rest to avoid impulsively exciting
+                // an alternating bounce-back mode. Keep the inlet unchanged.
+                if(n!=256 || x<n/4 || x>n || y<n/4 || y>=3*n/4 || z<n/4 || z>=3*n/4)
+                    lbm.u.x[k]=inlet;
             }
         }
         area+=hit?1:0;
@@ -68,13 +72,29 @@ void simulate(LBM& lbm, const string& folder, uint n, uint steps) {
     lbm.run(0,steps);
     std::cerr << "DX BODY " << cells << " " << area << std::endl;
     const uint stride=n/8;
+    double odd_sum=0.,even_sum=0.;
     for(uint step=stride; step<=steps; step+=stride) {
-        lbm.run(stride,steps);
+        float3 prior;
+        if(n==256) {
+            lbm.run(stride-1,steps);
+            prior=lbm.object_force();
+            lbm.run(1,steps);
+        } else lbm.run(stride,steps);
         // Refresh the time-indexed cache on every job, even at identical durations.
         if(step==stride)lbm.update_fields();
-        const float3 force=lbm.object_force();
+        float3 force=lbm.object_force();
+        if(n==256) {
+            if(step>steps*3/4){odd_sum+=prior.x;even_sum+=force.x;}
+            force=(prior+force)*0.5f;
+        }
         if(!std::isfinite(force.x+force.y+force.z))fail_job("Non-finite boundary force.");
         std::cerr << "DX SAMPLE " << step << " " << force.x << " " << force.y << " " << force.z << std::endl;
+    }
+    if(n==256) {
+        const double gap=2.*std::abs(odd_sum-even_sum)/std::max(1.e-12,std::abs(odd_sum+even_sum));
+        if(!std::isfinite(gap)||gap>.1) fail_job("Unresolved odd/even drag oscillation. Check narrow gaps.");
+        std::ofstream out(folder+"sampling.json");
+        out << "{\"method\":\"rest-paired-v1\",\"parity_gap_pct\":" << 100.*gap << "}";
     }
     write_planes(lbm,folder,n);
     std::cerr << "DX DONE" << std::endl;

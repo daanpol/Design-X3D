@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Design trade-offs · Design X3D</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="lab.css">
+  <link rel="stylesheet" href="workspace.css">
+  <link rel="stylesheet" href="search.css">
+  <link rel="stylesheet" href="pareto.css">
+  <script type="module" src="pareto.js"></script>
+</head>
+<body>
+  <header><div class="wrap line">
+    <a class="brand" href="./"><img src="mark.svg" width="31" height="31" alt="">Design X3D</a>
+    <nav><a href="./">Pipeline</a><a href="import.html">Recover CAD</a><a href="cage.html">Freeform</a><a href="aero.html">Aero</a><a href="tunnel.html">Tunnel</a><a id="search" href="search.html" aria-current="page">Search</a><a href="design.html">Topology</a><a href="lab.html">Study lab</a></nav>
+    <a class="docs" href="https://github.com/daanpol/Design-X3D">GitHub ↗</a>
+  </div></header>
+  <main class="wrap">
+    <div class="intro">
+      <div><div class="kicker">Generative design &nbsp; / &nbsp; v0.10</div>
+        <h1>Design trade-offs</h1>
+        <p id="subtitle">Explore the Pareto frontier of your simulated designs.</p>
+      </div>
+      <div class="actions"><a id="origin" href="search.html">← Shape search</a><a id="report" hidden download="pareto.json">Report ↓</a></div>
+    </div>
+    <p id="loading" role="status">Reading the engineering results…</p>
+    <div id="workspace" hidden>
+      <section class="bench">
+        <div class="view">
+          <div class="toolbar line">
+            <div class="switch" aria-label="Representation">
+              <button data-view="surface">Solid</button><button data-view="deflection">Motion</button>
+              <button data-view="stress">Stress</button><button data-view="cage">Lock controls</button>
+            </div>
+            <div class="line tools"><button id="wire">Mesh</button><button id="home">Reset view</button></div>
+          </div>
+          <div id="viewport">
+            <canvas id="surface"></canvas>
+            <canvas id="overlay" aria-label="Drag to orbit. In lock mode select an interior control to freeze it."></canvas>
+            <div class="badges line"><span id="candidate"></span><span id="status"></span></div>
+            <div id="scale" hidden>0<i></i><span id="high"></span></div>
+          </div>
+          <p id="hint"></p>
+          <div id="numbers"></div>
+          <div id="exports" class="line">
+            <a id="edit">Freeform ↗</a><a id="step" download>STEP ↓</a>
+            <a id="inspect">Voxels &amp; SolidCraft ↗</a><a id="tunnel">Wind tunnel ↗</a>
+          </div>
+        </div>
+        <aside class="card">
+          <div class="line"><h2>Priorities</h2><button id="balance">Equal weights</button></div>
+          <p class="note">Move a slider or select a single goal.</p>
+          <fieldset id="sliders"></fieldset>
+          <div id="recommendation"><div class="sub">Recommended</div><div class="line"><strong id="pick"></strong><button id="show">View</button></div><p id="why"></p></div>
+        </aside>
+      </section>
+      <section class="bench lower">
+        <article class="card plotCard">
+          <div class="line heading">
+            <h2>Pareto frontier</h2>
+            <div class="line axes"><select id="x" aria-label="Horizontal axis"></select>vs<select id="y" aria-label="Vertical axis"></select></div>
+          </div>
+          <svg id="plot" viewBox="0 0 720 254" role="group" aria-label="Choose a simulated design"></svg>
+          <div class="keys"><span>Four-goal frontier</span><span>Dominated</span><span>Excluded</span><span>Two-axis frontier</span></div>
+          <p class="note" id="plotHint">Pick a point to inspect its verified solid. The line shows the best trade-offs on these two axes.</p>
+        </article>
+        <aside class="card">
+          <div class="line"><h2 id="branch">Search again</h2><a id="previous" hidden>Previous ↗</a></div>
+          <p id="locks" class="note"></p>
+          <fieldset id="plan">
+            <label class="line">Minimum depth<select id="floor">
+              <option value="100">Fixed</option><option value="90">90%</option><option value="75">75%</option><option value="60">60%</option>
+            </select></label>
+            <p id="depthNote" class="note"></p>
+            <label class="line">GPU budget<select id="budget"><option value="0">Preview only</option><option value="1">One case</option><option value="2">Two cases</option><option value="4">Four cases</option></select></label>
+          </fieldset>
+          <button id="run">Prepare a design</button>
+          <button id="pending" hidden>Inspect pending design</button>
+          <button id="stop" hidden>Pause after this step</button>
+          <p id="feedback" aria-live="polite"></p>
+        </aside>
+      </section>
+      <section>
+        <div class="heading line"><h2>Measured designs</h2><span class="note" id="conditions"></span></div>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Design</th><th>Status</th><th>Depth mm</th><th>Drag N</th><th>Mass g</th><th>Motion mm</th><th>Wall mm</th><th>Stress MPa</th><th>Lift N</th><th>Drift</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table></div>
+        <p id="warnings" class="note"></p>
+      </section>
+      <div class="proof">
+        <div><h3>Reading the frontier</h3><p>A design stays on the frontier when no other passing design matches or improves every goal and improves at least one. Sliders select among simulated designs.</p></div>
+        <div><h3>Comparing designs</h3><p>Stiffness uses peak motion at the same load. A thicker projected wall is one manufacturing preference. Check overhangs, true thickness and tool access separately.</p></div>
+        <div><h3>Starting another branch</h3><p>Pick a design and lock points on its cage. The upper perimeter and existing pins stay fixed. A lower depth limit permits changes to the underside. Each run saves a separate checkpoint.</p></div>
+      </div>
+    </div>
+    <footer><span>Design X3D · Trade-offs</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/pareto.md">Methods &amp; assumptions ↗</a></footer>
+  </main>
+</body>
+</html>

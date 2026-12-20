@@ -1,0 +1,20 @@
+import assert from "node:assert/strict";
+import {metrics,compare,frontier} from "../wwwroot/pareto.mjs";
+
+const row=(index,drag,mass,deflection,wall)=>({index,drag,mass,deflection,wall,compatible:true,failed:[],shift:[index]});
+const a=row(0,5,4,3,2),b=row(1,4,5,4,1),c=row(2,6,6,5,1);
+const e={...row(3,1,1,1,9),failed:["wall"]};
+const f={...e,failed:[],compatible:false};
+const all=[a,b,c,e,f],w=[50,50,50,50];
+assert.deepEqual(compare(all,w).front,[a,b]);
+assert.equal(compare(all,[100,0,0,0]).best,b);
+assert.equal(compare(all,[0,0,0,50]).best,a);
+assert.equal(compare(all,w,{0:2}).best,c);
+assert.equal(compare(all,w,{0:99}).best,null);
+assert.equal(compare([e,f],w).valid.length,0);
+assert.deepEqual(frontier([a,b,c],metrics.slice(1,3)),[a]);
+assert.deepEqual(frontier([a,{...a}]),[a,a]);
+assert.equal(compare([a,{...b,mass:4}],[0,10,0,0]).best,null);
+assert.equal(compare(all,[0,0,0,0]).best,null);
+assert.equal(compare([a,b,c].map(r=>({...r,drag:1000*r.drag})),[100,0,0,0]).best.index,1);
+console.log("Passed Pareto dominance, signed wall preference, unit scaling, ties, projections, lock and empty-set checks.");

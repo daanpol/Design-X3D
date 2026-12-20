@@ -1,4 +1,6 @@
-# Design X3D · v0.9
+# Design X3D · v0.10
+
+**New in v0.10** — [Explore a Pareto frontier](docs/pareto.md) from any completed engineering review. Reweight drag, mass, stiffness and projected wall thickness, pin additional controls and prepare another verified solid. The separate [hatchback study](docs/car.md) compares fixed-size car meshes, shows successive drag improvements and lets you inspect the original and selected wakes.
 
 **New in v0.9** — Open a completed [Shape search](http://127.0.0.1:5230/search.html) and choose **Check engineering limits**. Compare fine-grid drag and lift with protected space, static stress, displacement, mass, projected wall and machine travel. Inspect the 3D fields and use your limits to screen new proposals before CFD. [See the method, example inputs and limitations](docs/engineering.md).
 

@@ -167,6 +167,12 @@ export function viewport(canvas,overlay,handlers) {
   }
   function reset(){
     yaw=handlers.aero?-.18:-.44;tilt=handlers.aero?1.12:.64;zoom=1;
+    // Keep the mapped top visible for vertical and inverted extrusions too.
+    if(!handlers.aero&&dot(camera()[2],doc.direction)<.5){
+      const [x,y,z]=doc.direction;
+      yaw=Math.atan2(-x,-y)+.35;
+      tilt=.72*Math.asin(Math.min(1,Math.max(-1,z)))+.18;
+    }
     axes=camera();
     const bottom=doc.points.map(p=>p.map((x,k)=>x-doc.depth*doc.direction[k]));
     const bounds=[...doc.source.points,...doc.points,...bottom];
@@ -273,6 +279,7 @@ export function viewport(canvas,overlay,handlers) {
       yaw=handle.yaw+x*.008;
       tilt=Math.max(-1.56,Math.min(1.56,handle.tilt+y*.008));request();
     }else{
+      if(handlers.pinOnly)return;
       const k=handlers.axis();
       const pos=handle.p.slice();
       if(k<0){

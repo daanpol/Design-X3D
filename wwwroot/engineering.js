@@ -33,6 +33,7 @@ function settings(){
 function updateForm(){
   $("settings").disabled=$("defaults").disabled=$("run").disabled=working;
   $("prepare").disabled=working||dirty;
+  $("tradeoffs").hidden=!report||dirty||working;
   const cfg=settings();
   $("inputs").textContent=cfg.young+" MPa · ν "+cfg.poisson+" · "+cfg.density+" g/cm³ · "+cfg.machine;
   $("run").textContent=working?"Checking…":dirty?"Apply limits":"Recheck designs";
@@ -136,6 +137,7 @@ function render(index){
       "It needs "+fmt(first.inward-report.settings.allowance,2)+" mm more inward travel.":"It exceeds the "+first.failed.map(k=>names[k].toLowerCase()).join(", ")+" limits."):
     "The highest-ranked design also passes the engineering checks.";
   $("report").href=geo(report.id);
+  $("tradeoffs").href="pareto.html?check="+report.id;
   $("report").hidden=false;
   $("choices").replaceChildren();
   $("rows").replaceChildren();

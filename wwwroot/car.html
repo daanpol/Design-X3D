@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hatchback wind tunnel · Design X3D</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="lab.css">
+  <link rel="stylesheet" href="workspace.css">
+  <link rel="stylesheet" href="search.css">
+  <link rel="stylesheet" href="car.css">
+  <script type="module" src="car.js"></script>
+</head>
+<body>
+  <header><div class="wrap line">
+    <a class="brand" href="./"><img src="mark.svg" width="31" height="31" alt="">Design X3D</a>
+    <nav><a href="./">Pipeline</a><a href="import.html">Recover CAD</a><a href="cage.html">Freeform</a><a href="aero.html">Aero</a><a href="tunnel.html" aria-current="page">Tunnel</a><a href="search.html">Search</a><a href="design.html">Topology</a><a href="lab.html">Study lab</a></nav>
+    <a class="docs" href="https://github.com/daanpol/Design-X3D">GitHub ↗</a>
+  </div></header>
+  <main class="wrap">
+    <div class="intro">
+      <div><div class="kicker">Wind tunnel &nbsp; / &nbsp; Vehicle study</div>
+        <h1>Hatchback drag study</h1>
+        <p id="subtitle">Minimise drag at fixed length, width, height and wheelbase.</p>
+      </div>
+      <div class="actions"><a id="origin" href="tunnel.html">Wind tunnel ↗</a><a id="report" hidden download="hatchback.json">Report ↓</a></div>
+    </div>
+    <p id="loading" role="status">Reading saved simulations…</p>
+    <div id="workspace" hidden>
+      <section id="timeline">
+        <div class="line"><h2>Design progression</h2>
+          <div class="line tools"><button id="prev" aria-label="Previous shape">←</button><button id="play">Play steps</button><button id="next" aria-label="Next shape">→</button></div>
+        </div>
+        <div id="steps"></div>
+        <p id="change" aria-live="polite"></p>
+      </section>
+      <section class="bench">
+        <div class="view">
+          <div class="toolbar line">
+            <div class="switch" aria-label="View">
+              <button data-view="body">3D car</button><button data-view="speed">Air speed</button>
+              <button data-view="pressure">Pressure</button>
+            </div>
+            <div class="line tools">
+              <button id="compare">Show original</button>
+              <button id="style">Raw mesh</button><button id="home">Side view</button>
+              <button id="plane" hidden>Top slice</button>
+            </div>
+          </div>
+          <div id="viewport">
+            <canvas id="surface" aria-label="Drag to rotate, scroll to zoom"></canvas>
+            <canvas id="flow" aria-label="Flow slice from the GPU solver" hidden></canvas>
+            <div class="badges line"><span id="candidate"></span><span id="grid"></span></div>
+            <div id="scale" hidden><span id="low"></span><i></i><span id="high"></span></div>
+          </div>
+          <div class="caption" id="hint"></div>
+          <div id="numbers">
+            <div>Drag force · N<strong id="drag"></strong></div>
+            <div>Drag reduction<strong id="saving"></strong></div>
+            <div>Drag coefficient<strong id="cd"></strong></div>
+          </div>
+          <div id="exports" class="line">
+            <a id="stl" download>Simulated STL ↓</a><a id="inspect">Inspect &amp; voxelise ↗</a><a id="tunnel">Force history ↗</a>
+          </div>
+        </div>
+        <article class="checks">
+          <h2>Size constraints</h2>
+          <div id="checks"></div>
+          <div id="outline">
+            <div class="line"><h3>Body profile</h3><span>Flow →</span></div>
+            <svg id="profile" viewBox="0 0 450 175" role="img" aria-label="Original and selected body outlines"></svg>
+            <div class="keys"><span>Original</span><span>Selected</span><span>Cabin</span></div>
+          </div>
+          <p class="note">Four fixed wheels. The 1,500 × 1,220 × 960 mm cabin box must stay inside the solid.</p>
+        </article>
+      </section>
+      <div id="summary" class="line"><div><h2 id="decision"></h2><p id="sensitivity"></p><p id="warning"></p></div><button id="leader">View leader</button></div>
+      <section class="comparison">
+        <div class="heading line">
+          <h2>Wake comparison</h2>
+          <div class="switch" id="grids" aria-label="Grid resolution">
+            <button data-width="128">4.2M</button><button data-width="192">14.2M</button><button data-width="256">33.6M</button>
+          </div>
+        </div>
+        <div id="pair">
+          <div><canvas id="before"></canvas><span>Original</span></div>
+          <div><canvas id="after"></canvas><span id="afterName"></span></div>
+        </div>
+        <p id="legend" class="note">Centreline air speed · blue is slower, yellow is faster. Both slices share one scale.</p>
+      </section>
+      <div class="line heading"><h2 id="tableTitle">Simulated bodies</h2><button id="all">Show every design</button></div>
+      <div class="tableWrap"><table>
+        <thead><tr><th>Design</th><th>Family</th><th>Volume m³</th><th>Frontal m²</th><th>Drag N</th><th>Reduction</th><th>Cd</th><th>Drift</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+      <section class="proof">
+        <div><h3>What stayed fixed</h3><p>Every exported solid has the same bounding dimensions, axle locations and wheel geometry. The minimum enclosed volume is the original solid’s volume. Compare frontal area on the same CFD grid.</p></div>
+        <div><h3>How to read the result</h3><p>Rank by drag force on the selected grid. Each shape goes through a closed mesh check and a PicoGK mask. The two finer grids repeat shortlisted shapes for twice as many flow cycles.</p></div>
+        <div><h3>Limits</h3><p>Free air with stationary wheels, no road surface or cooling flow. Window, lamp and wheel colours are for display. Grid resolution and the averaging window affect the force estimate.</p></div>
+      </section>
+    </div>
+    <footer><span>Design X3D · Vehicle study</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/car.md">Method &amp; reproduction ↗</a></footer>
+  </main>
+</body>
+</html>

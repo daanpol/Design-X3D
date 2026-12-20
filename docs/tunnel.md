@@ -25,6 +25,8 @@ You can set `DX_FLUIDX3D` instead of passing `--source`. The build script copies
 
 ## Compute and interpretation
 
+For the [vehicle benchmark](car.md), rebuild the local worker with this revision. The 256 grid starts fluid near the model at rest and averages pairs of neighbouring odd and even steps to reduce sampling bias in narrow gaps. It rejects a final-quarter parity difference above 10% and writes a local `sampling.json` diagnostic. The 128 and 192 settings retain the existing startup and force cadence. Older fine-grid results remain on disk. Rerun 256 cases involving tight gaps before relying on them.
+
 One local worker keeps a single lattice allocated across consecutive runs at identical grid size and lattice viscosity. It resets the populations, flags, density, velocity and forces before each shape. Reusing the worker saves setup cost. It does not carry the wake into the next case. A different physical pitch or speed can change lattice viscosity and start a fresh process. Only one run can use the tunnel at a time. Stop aborts the current request. Completed rows remain available. Release GPU, five minutes of inactivity or server shutdown ends the worker. Each case has a six-minute timeout.
 
 | Width n | Cells | Estimated solver buffers | Short / standard / extended steps |
