@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Study lab · Design X3D</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="lab.css">
+  <script defer src="lab.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap line">
+      <a class="brand" href="index.html"><img src="mark.svg" width="31" height="31" alt="">Design X3D</a>
+      <span class="section">Study lab</span>
+      <a class="docs" href="design.html">Generative design ↗</a>
+      <button id="open"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 16V4h6l2 2h7v3M2 16l3-7h14l-3 7z"/></svg>Open report</button>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+    </div>
+  </header>
+  <main class="wrap">
+    <p id="error" role="alert" hidden></p>
+    <div id="study" hidden>
+      <div class="intro">
+        <div>
+          <div class="kicker" id="driver"></div>
+          <h1 id="name"></h1>
+          <p id="goal"></p>
+        </div>
+        <div id="cases" class="switch" aria-label="Operating case" role="group"></div>
+      </div>
+      <div class="layout">
+        <section class="plot">
+          <div class="line plot-head">
+            <h2>Design space</h2>
+            <select id="metric" aria-label="Vertical metric"></select>
+          </div>
+          <svg id="chart" role="group" aria-label="Select a design or use the candidate table"></svg>
+          <div class="legend">
+            <span><i></i>Feasible <b id="pass"></b></span>
+            <span><i class="outside"></i>Outside limits <b id="miss"></b></span>
+            <span><i class="selected"></i>Selected</span>
+            <span id="failed"></span>
+          </div>
+        </section>
+        <aside>
+          <div class="line">
+            <h2 id="candidate"></h2>
+            <span id="status"></span>
+          </div>
+          <div id="detail" aria-live="polite"></div>
+          <div class="actions">
+            <button id="baseline">View baseline</button>
+            <button id="best">Best feasible ↗</button>
+          </div>
+        </aside>
+      </div>
+      <div class="line tabs">
+        <button id="designs" aria-pressed="true">Candidates</button>
+        <button id="measures" aria-pressed="false">Measurements</button>
+        <select id="filter" aria-label="Candidate filter">
+          <option value="all">All candidates</option>
+          <option value="feasible">Feasible only</option>
+          <option value="outside">Outside limits</option>
+          <option value="failed">Solver failures</option>
+        </select>
+      </div>
+      <div class="table" id="results"></div>
+      <footer>
+        <span id="note"></span>
+        <a href="https://github.com/daanpol/Design-X3D/blob/main/docs/studies.md">Run a study ↗</a>
+        <a href="lab.html">Reload example ↺</a>
+      </footer>
+    </div>
+  </main>
+</body>
+</html>

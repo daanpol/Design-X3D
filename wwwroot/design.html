@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Generative design · Design X3D</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="lab.css">
+  <link rel="stylesheet" href="design.css">
+  <script type="module" src="design.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap line">
+      <a class="brand" href="index.html"><img src="mark.svg" width="31" height="31" alt="">Design X3D</a>
+      <span class="section">Design studio</span>
+      <a class="docs" href="lab.html">Study lab ↗</a>
+      <button id="save" disabled>Export STL ↓</button>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <div class="kicker">Topology optimisation</div>
+        <h1>Generative design</h1>
+        <p id="goal">Set the supports, load and material budget. The optimiser searches for a stiff layout.</p>
+      </div>
+      <button id="reset">Reset design ↺</button>
+    </div>
+    <div class="workbench">
+      <section class="workspace">
+        <div class="line toolbar">
+          <div class="switch" role="group" aria-label="View">
+            <button id="three" aria-pressed="true">3D model</button>
+            <button id="two" aria-pressed="false">Density</button>
+          </div>
+          <button id="fit">Fit view ⊙</button>
+        </div>
+        <div id="viewport">
+          <canvas id="model" tabindex="0" aria-label="Drag to rotate. Scroll to zoom. Arrow keys rotate. Home resets the view."></canvas>
+          <canvas id="density" width="1152" height="672" hidden aria-label="Material density. Teal marks fixed supports. Orange marks the load."></canvas>
+          <div role="status" id="status"></div>
+        </div>
+        <p id="hint"></p>
+        <div class="timeline">
+          <div class="line">
+            <button id="replay">▷ Replay</button>
+            <input id="step" type="range" min="0" max="40" value="40" aria-label="Optimisation step">
+            <span id="iteration"></span>
+          </div>
+          <div class="stats">
+            <div><div class="sub">Design volume</div><strong id="volume">—</strong></div>
+            <div><div class="sub">2D compliance</div><strong id="compliance">—</strong></div>
+            <div><div class="sub">2D material</div><strong id="material">—</strong></div>
+          </div>
+        </div>
+      </section>
+      <form id="controls">
+        <h2>Design space</h2>
+        <label class="line">Supports
+          <select id="support">
+            <option value="edge">Fixed left edge</option>
+            <option value="ends">Pin &amp; roller</option>
+          </select>
+        </label>
+        <div id="structure"></div>
+        <h2>3D geometry</h2>
+        <div class="switch" role="group" aria-label="Material layout">
+          <button type="button" id="solid" aria-pressed="false">Solid</button>
+          <button type="button" id="gyroid" aria-pressed="true">Graded gyroid</button>
+        </div>
+        <div id="geometry"></div>
+        <p id="description">Inspect the open faces to see the gyroid. Denser regions get thicker walls.</p>
+      </form>
+    </div>
+    <section class="alternatives" aria-labelledby="alternatives">
+      <h2 id="alternatives">Explore alternative layouts</h2>
+      <p>Each layout uses the same load and supports. Lower compliance means less movement under that load. Select a layout to build it.</p>
+      <div id="variants"></div>
+    </section>
+    <footer>
+      <span>Concept study · 96 × 48 mm. Compliance is in normalised units for the 2D layout. The 3D geometry requires a separate analysis.</span>
+      <a href="lab.html">Compare studies ↗</a>
+    </footer>
+  </main>
+</body>
+</html>

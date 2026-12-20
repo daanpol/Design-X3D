@@ -1,0 +1,16 @@
+{
+  "name": "Axial elasticity check",
+  "variables": {
+    "width": {"unit": "mm", "min": 6, "max": 24, "start": 20}
+  },
+  "cases": {
+    "nominal": {"load_N": 3500},
+    "peak": {"load_N": 7000}
+  },
+  "metrics": {
+    "volume": {"unit": "cm³"},
+    "extension": {"unit": "mm", "min": 0, "max": 0.07},
+    "relative_error": {"unit": "%", "max": 0.01}
+  },
+  "objective": {"metric": "volume", "direction": "min"}
+}

@@ -1,0 +1,28 @@
+{
+  "H2D-single": {
+    "process": "FFF",
+    "travel_mm": [
+      325,
+      320,
+      325
+    ]
+  },
+  "CreatBot-1000-example": {
+    "process": "FFF",
+    "travel_mm": [
+      1000,
+      1000,
+      1000
+    ]
+  },
+  "3-axis-example": {
+    "process": "mill",
+    "travel_mm": [
+      250,
+      150,
+      80
+    ],
+    "tool_diameter_mm": 6,
+    "reach_mm": 20
+  }
+}

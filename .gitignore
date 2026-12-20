@@ -1,0 +1,9 @@
+bin/
+obj/
+out/
+.vs/
+.vscode/
+*.user
+.work/
+wwwroot/geometry/
+__pycache__/

@@ -1,0 +1,277 @@
+{
+  "version": "0.1",
+  "model": "annular-gauge",
+  "spec": {
+    "version": "0.1",
+    "model": "annular-gauge",
+    "units": "mm",
+    "frame": "right-handed Z up",
+    "autonomy": "auto",
+    "dimensions_mm": {
+      "OD": 40,
+      "Bore": 16,
+      "H": 12,
+      "Rim": 2
+    },
+    "locked": [
+      "Bore",
+      "H",
+      "Rim"
+    ],
+    "request_mm": {},
+    "search": {
+      "headroom_pct": 5,
+      "min_OD": 24,
+      "max_OD": 44,
+      "increment": 0.01
+    },
+    "machine": "H2D-single",
+    "min_land_mm": 1.6,
+    "material": {
+      "name": "Reference polymer",
+      "E_MPa": 2500,
+      "nu": 0.35,
+      "density_g_cm3": 1.24
+    },
+    "case": {
+      "load_N": 100,
+      "max_displacement_mm": 0.00075
+    },
+    "voxel_mm": [
+      0.3,
+      0.15
+    ],
+    "mesh_mm": [
+      2,
+      1.1
+    ],
+    "limits": {
+      "mesh_change_pct": 3,
+      "diameter_error_mm": 0.04,
+      "fillet_error_mm": 0.1,
+      "roundness_p95_mm": 0.035
+    }
+  },
+  "machine": {
+    "process": "FFF",
+    "travel_mm": [
+      325,
+      320,
+      325
+    ]
+  },
+  "stages": [
+    "Candidate search",
+    "Source CAD and independent STEP inspection",
+    "New CAD revision and lock check",
+    "PicoGK draft and independent feature fit",
+    "PicoGK fine and independent feature fit",
+    "Separate CAD reconstruction from the fine mesh",
+    "Gmsh and CalculiX coarse",
+    "Gmsh and CalculiX refined",
+    "Blender scene and scale check"
+  ],
+  "status": "passed",
+  "search": {
+    "state": "selected",
+    "backend": "cuda",
+    "screening_limit_mm": 0.0007125,
+    "samples": 2001,
+    "feasible": 1047,
+    "screen_pass": true,
+    "proposed_mm": {
+      "OD": 33.54,
+      "Bore": 16,
+      "H": 12,
+      "Rim": 2
+    },
+    "conflicts_mm": {},
+    "selected_mm": {
+      "OD": 33.54,
+      "Bore": 16,
+      "H": 12,
+      "Rim": 2
+    },
+    "prediction_mm": 0.0007121065608261914,
+    "volume_mm3": 8101.469527616806
+  },
+  "baseline": {
+    "freecad": "1.0.2",
+    "volume_mm3": 12561.440488848686,
+    "dimensions_mm": {
+      "OD": 40.0,
+      "Bore": 16.0,
+      "H": 12.0,
+      "Rim": 2.0
+    }
+  },
+  "selected": {
+    "freecad": "1.0.2",
+    "volume_mm3": 8101.4473918388385,
+    "dimensions_mm": {
+      "OD": 33.54,
+      "Bore": 16.0,
+      "H": 12.000000000000002,
+      "Rim": 2.0
+    }
+  },
+  "mass_g": 10.04579476588016,
+  "reduction_pct": 35.50542711219441,
+  "geometry": [
+    {
+      "name": "draft",
+      "pitch_mm": 0.3,
+      "triangles": 83808,
+      "outer": {
+        "radius_mm": 16.76698171025513,
+        "center_mm": [
+          0.00013013631631298358,
+          0.00010634541340159842
+        ],
+        "radial_p95_mm": 0.003538222769744692,
+        "max_mm": 0.004503816615827105
+      },
+      "bore": {
+        "radius_mm": 7.994860686457773,
+        "center_mm": [
+          8.565991274851523e-05,
+          0.00011057480450915591
+        ],
+        "radial_p95_mm": 0.002806988809799016,
+        "max_mm": 0.005923477555777268
+      },
+      "bottom_mm": -1.0430813546236095e-07,
+      "fillet_p95_mm": 0.015536000407526007,
+      "estimated_mm": {
+        "OD": 33.53396342051026,
+        "Bore": 15.989721372915547,
+        "H": 12.000001057982452,
+        "Rim": 2.016759974589318
+      },
+      "absolute_error_mm": {
+        "OD": 0.006036579489737903,
+        "Bore": 0.010278627084453262,
+        "H": 1.057982451868611e-06,
+        "Rim": 0.016759974589318105
+      },
+      "accepted": true
+    },
+    {
+      "name": "fine",
+      "pitch_mm": 0.15,
+      "triangles": 334764,
+      "outer": {
+        "radius_mm": 16.767449052151502,
+        "center_mm": [
+          0.00011543978796602399,
+          0.00011680831857585616
+        ],
+        "radial_p95_mm": 0.0039135343190750405,
+        "max_mm": 0.005029033897205437
+      },
+      "bore": {
+        "radius_mm": 7.9969534996475025,
+        "center_mm": [
+          0.00021875250875494988,
+          0.00019965593091875178
+        ],
+        "radial_p95_mm": 0.0025465732870697533,
+        "max_mm": 0.0047761941183157575
+      },
+      "bottom_mm": -9.685754065458241e-08,
+      "fillet_p95_mm": 0.004733653490146761,
+      "estimated_mm": {
+        "OD": 33.534898104303004,
+        "Bore": 15.993906999295005,
+        "H": 12.000001050531857,
+        "Rim": 2.003671598659415
+      },
+      "absolute_error_mm": {
+        "OD": 0.005101895696995484,
+        "Bore": 0.006093000704995077,
+        "H": 1.0505318570608324e-06,
+        "Rim": 0.0036715986594151317
+      },
+      "accepted": true
+    }
+  ],
+  "reconstruction": {
+    "freecad": "1.0.2",
+    "volume_mm3": 8099.754823745706,
+    "dimensions_mm": {
+      "OD": 33.5348982,
+      "Bore": 15.993907,
+      "H": 12.000001050500009,
+      "Rim": 2.0036716
+    }
+  },
+  "fem": [
+    {
+      "spacing_mm": 2,
+      "nodes": 1399,
+      "tetrahedra": 5339,
+      "reaction_N": 100.00000030000001,
+      "loaded_area_mm2": 484.19735971632264,
+      "displacement_mm": 0.0006856754508111848
+    },
+    {
+      "spacing_mm": 1.1,
+      "nodes": 6287,
+      "tetrahedra": 29031,
+      "reaction_N": 100.00000097000006,
+      "loaded_area_mm2": 484.2862717716959,
+      "displacement_mm": 0.0007033332691029226
+    }
+  ],
+  "mesh_change_pct": 2.510590507720434,
+  "prediction_error_pct": 1.2473875627209807,
+  "checks": {
+    "screen": true,
+    "fine_mesh_features": true,
+    "mesh_change": true,
+    "displacement": true
+  },
+  "files": {
+    "coarse/mesh.msh": "f28d2d7d47f5e3d73f6d482e6bed552afd0ddb44ce23c88e46bce19b90976df9",
+    "coarse/model.cvg": "7949113325cb32be7bffd2b865928ef5606322c0f7f08d37a302e5063b074593",
+    "coarse/model.dat": "f37e066638216a55956a943f42c24ffae8a2d37149e05cfdf419cfd17b4f30f1",
+    "coarse/model.frd": "6e03231cd0327c606e14fa92b205a9e39f3b0bdfce4ff8c6c5b552d1658f8e49",
+    "coarse/model.inp": "e838acf600517c331166c588134d5a6d22ef27d06a32bf3e64bb57a21849db0a",
+    "coarse/model.sta": "253efd59462bae0a6fce7b06552a063c82349747e482366b56da923c68b7ca9d",
+    "coarse/spooles.out": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "design.blend": "8790eabdafedc04a159084182e215a481e3fbb38452dbb35a212bd7fdee5ab0b",
+    "draft.stl": "1a86f4f5b9a19213974785d67fa7bdc34494eaa7fc21e534732961c12e87e123",
+    "draft.vdb": "380da9d5f0034010fcf86975679e39adeb81c423d41be3809a058e551ad7d1c1",
+    "fine.stl": "877cf8d6c5e2e4b58780c75c877b10e40f471f29158ba49d737c3675853dd47a",
+    "fine.vdb": "803036c1ad3fa5f7382bba28d083cc9655f130416462d0ccb46c59367b9706ba",
+    "intent.json": "7d472bba0a55081e06412c349b3e907fc0f2f552315a3d24e7de7d9a91f863ac",
+    "machine.json": "ea13715a68dd3c6f20d4bace351ee54fa825391ca116733da508f8ad611e7c3a",
+    "measured.audit.json": "7d489556ec05cd5b7c6dbc2e5b3b8d8a4fbe1eae77d3ee00a5af289f504432f1",
+    "measured.json": "b0403bf28e1129d4501067f300ed911083cc91f59e7b1fed3e572b3e0719cc66",
+    "measured.kernel.json": "6eafac3324aea583cea6425920cae4f9977fe892918bd3837a9aa93320e47dec",
+    "measured.sc": "13f3efe3a44b63a3d66765d4ecf349105285b1a5fa12d0771439404d252c594d",
+    "measured.step": "859cfea1e0d6ee058008e19d23fc2c682ffc0b8d32fea87eebfc3cf1591d0ea9",
+    "measured.stl": "4e4f8af106e32018315788693868663f1d31ea24d491679d82bed54751ab1924",
+    "model.audit.json": "b6fd69517f48a43f955ea6c8658dfdcb97f4c9ce83e7da5c6f036f03396c710e",
+    "model.kernel.json": "411121f284934396afe8658a702e18b706590d835710e2b95a9b988e6bb1e91e",
+    "model.sc": "e5bcb35215b8977f8a59b2e47d871c4c98425d8ea7f1b87ffe1ee95e11fbc756",
+    "model.step": "526d832453466e06d58ba47b9f071d5e9d9076de9175f7a5bf67f7c5a4d2ed85",
+    "model.stl": "f54ee077593e1b0083e21e593a6b1903a72727a00d4bafd21a822769fe4acc62",
+    "presentation.json": "c50f872328a7eeacfeb97b2c8c23b806e529c8e44485dd4778995108238ccafa",
+    "preview.png": "bf02cb74d610a0b6f5a3612ae3c7458af22af94147b6d2cc239d4b487340c306",
+    "proposal.json": "055d1a6eecf1e0cf4ac4e8e9cadc2689d7cb087c7d8c294658146a913ca0db4f",
+    "refined/mesh.msh": "7af85c1f9b7d2f210626d0f916f46927103384e4fb08785fb1a0b08227d6d1c4",
+    "refined/model.cvg": "7949113325cb32be7bffd2b865928ef5606322c0f7f08d37a302e5063b074593",
+    "refined/model.dat": "94d8ccc90b21d51cedac1b9a6cc5b87bafa62528799bfe0a7c29aab3d76c88e7",
+    "refined/model.frd": "7816a5eb96b0b40380441fdc1e78fb5f1f9caba3080629166a964fd93f14283c",
+    "refined/model.inp": "748e5ce97d90a77476cb4bb55a41df33be5f6eac933d545e7a944f16649a1023",
+    "refined/model.sta": "253efd59462bae0a6fce7b06552a063c82349747e482366b56da923c68b7ca9d",
+    "refined/spooles.out": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "source.audit.json": "a63ecf205b0adc9c1a052825147d5f99ec2aaa33f3f28c6549c781475a8cd18b",
+    "source.json": "179dd41c83b635720a21592bc831ccd0ad6d4f6e3ae2ca2d44cfe64ab3198d90",
+    "source.kernel.json": "2ec1e224eb9463a31b91a1192ab5b8b0096026c9906f5d629f3a5e893a1aa61f",
+    "source.sc": "06823e882a9e7d946a2ad88bf28ce2032a14bb9a95284911901bb0f933b2cbe1",
+    "source.step": "98517d04ecd2fc053f322b055af933a86b4977297c6c960998ec2fffc2a9861c",
+    "source.stl": "de63c5da943a57e0485347319a1f7d03dc0fbf171426d646e45151b09491dbda"
+  }
+}

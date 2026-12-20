@@ -1,0 +1,82 @@
+body{background:#f6f7f4}
+header{background:#fff}
+nav{display:flex;gap:28px;align-self:stretch}
+nav a{display:flex;align-items:center;font-size:14px;color:var(--muted);border-bottom:3px solid transparent;padding-top:3px}
+nav a[aria-current]{color:var(--ink);border-color:var(--orange)}
+.brand{margin-right:24px}
+.intro{margin:28px 0 24px}
+.intro h1{font-size:clamp(35px,3.8vw,48px)}
+.example,.intro p,.note,.caption,#origin{color:var(--muted)}
+.example{font-size:14px;white-space:nowrap}
+.bench{display:grid;grid-template-columns:minmax(0,1fr) 354px;gap:20px}
+.view,form{min-width:0;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.view{display:flex;flex-direction:column}
+.toolbar{padding:15px 20px;gap:8px}
+.switch{flex-wrap:nowrap}
+.switch button{white-space:nowrap}
+#state{font-size:13px;font-weight:650;color:var(--teal);text-align:right}
+#state.review{color:#a44018}
+#viewport{flex:auto;min-height:320px;aspect-ratio:2.28;position:relative;background:#d6d7d9}
+#viewport img,canvas{position:absolute;width:100%;height:100%;inset:0}
+#viewport img{object-fit:cover}
+canvas{touch-action:none;cursor:grab;background:radial-gradient(#fafafa,#e3e7e5)}
+.caption{padding:12px 24px;font-size:14px;min-height:46px}
+.caption span{display:flex;align-items:center;gap:9px}
+.caption span:before{content:"";width:10px;height:10px;background:#415362;border-radius:50%}
+.caption span:last-child:before{background:#f6844e}
+#numbers{display:grid;grid-template-columns:repeat(3,1fr);padding:19px 0 21px;border-top:1px solid var(--line)}
+#numbers div{padding:0 12%;color:var(--muted);font-size:13px}
+#numbers div+div{border-left:1px solid var(--line)}
+#numbers strong{display:block;color:var(--ink);font-weight:620;font-size:clamp(21px,2vw,29px);letter-spacing:-.9px;white-space:nowrap}
+#numbers #delta{color:var(--teal)}
+form{padding:21px 24px}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+form h2{margin-bottom:13px}
+label,.check{font-size:14px;font-weight:530;gap:8px}
+output{color:var(--teal);font-weight:650}
+input{accent-color:var(--teal)}
+input[type=range]{width:100%;margin:12px 0 5px;cursor:pointer}
+input[type=number],select{width:85px;text-align:right;font:14px var(--mono);padding:6px;border:1px solid var(--line);border-radius:6px;background:#fff}
+input:read-only:not([type=range],[type=checkbox]){background:#f5f6f3}
+select{text-align:left;font:14px "Segoe UI",sans-serif;width:178px}
+#action,#feedback{font-size:13px;color:var(--muted);line-height:1.45}
+#action{min-height:39px;margin:0 0 11px}
+fieldset .line+label,.lock+label{margin-top:11px}
+.lock{font:600 12px var(--mono);letter-spacing:.5px;text-transform:uppercase;border-top:1px solid var(--line);padding-top:17px;margin-top:16px;color:var(--muted)}
+.check{display:flex;align-items:center;margin:15px 0;font-size:13px}
+.check input{margin:0}
+#run{width:100%;border:0;color:white;background:var(--ink);font-weight:640;font-size:15px;padding:12px}
+#run:hover:enabled{background:var(--teal)}
+#feedback:not(:empty){margin-top:13px}
+#feedback.alert{color:#a44018}
+.result{margin-top:30px}
+#origin{font:13px var(--mono)}
+.proof{display:grid;grid-template-columns:repeat(3,1fr);gap:30px;margin:14px 0 22px;padding-top:19px;border-top:1px solid var(--line)}
+h3{margin:0 0 7px;font-size:16px;font-weight:650}
+.proof p,.note{font-size:14px;color:var(--muted)}
+td:nth-child(2){font:14px var(--mono)}
+.downloads{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}
+.downloads a{background:#fff;border:1px solid var(--line);padding:8px 14px;border-radius:7px;font-size:14px}
+.note{max-width:870px}
+footer{margin-top:26px;border-top:1px solid var(--line)}
+@media(max-width:980px){
+  .bench{grid-template-columns:1fr}
+  #viewport{min-height:44vw}
+  .intro{gap:9px}
+  .proof{grid-template-columns:1fr;gap:18px}
+  #action{min-height:0}
+  .brand{margin-right:0}
+}
+@media(max-width:640px){
+  header .line{flex-wrap:wrap;height:auto;gap:0;padding-top:13px}
+  nav{width:100%;order:3;gap:24px;height:44px}
+  .docs{display:block}
+  #numbers div{padding:0 7%;font-size:11px}
+  #numbers strong{font-size:17px}
+  .toolbar,.caption{padding:11px 12px}
+  .caption,#state{font-size:12px}
+  .switch button{padding:6px 9px}
+  .result-head{align-items:flex-start;flex-direction:column;gap:5px}
+  form{padding:17px}
+  .caption{gap:6px}
+}

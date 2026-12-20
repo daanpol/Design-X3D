@@ -1,0 +1,59 @@
+using System.Globalization;
+using GenerativeModeling;
+using PicoGK;
+
+CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+if (args is ["grade", ..]) return GradedGyroid.Export(args);
+if (args is ["voxelise", ..])
+{
+    if (args.Length != 4 || !float.TryParse(args[3], out float pitch) || !(pitch > 0 && float.IsFinite(pitch)))
+        throw new ArgumentException("Usage: voxelise input.stl output-stem pitch-mm");
+    if (File.Exists(args[2]+".stl") || File.Exists(args[2]+".vdb"))
+        throw new ArgumentException("Select a fresh output stem.");
+    using var lib = new Library(pitch);
+    using var triangles = Mesh.mshFromStlFile(args[1], Mesh.EStlUnit.MM, 1, null, lib);
+    var size = triangles.oBoundingBox().vecSize();
+    if (!((size.X/pitch+8)*(size.Y/pitch+8)*(size.Z/pitch+8) <= 150e6))
+        throw new ArgumentException("Choose a coarser pitch for this input.");
+    using var field = new Voxels(triangles);
+    field.SaveToVdbFile(args[2]+".vdb");
+    using var result = field.mshAsMesh();
+    result.SaveToStlFile(args[2]+".stl");
+    Console.WriteLine($"{result.nTriangleCount()} triangles at {pitch} mm");
+    return 0;
+}
+
+var builder = WebApplication.CreateBuilder(args);
+var app = builder.Build();
+app.UseDefaultFiles();
+var types = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+foreach (string extension in new[]{".sc",".step",".stl"}) types.Mappings[extension] = "application/octet-stream";
+app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = types });
+Revisions.Map(app);
+using var gate = new SemaphoreSlim(1);
+app.MapPost("/topology", async Task<IResult> (Topology input, HttpContext ctx) =>
+{
+    if (!await gate.WaitAsync(0)) return Results.Conflict("Generator busy. Try again in a moment.");
+    string path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.stl");
+    bool streaming = false;
+    try
+    {
+        float volume = input.Generate(path);
+        ctx.Response.Headers["X-Volume-Cm3"] = volume.ToString("F2");
+        var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            65536, FileOptions.Asynchronous | FileOptions.DeleteOnClose);
+        streaming = true;
+        return Results.Stream(stream, "model/stl");
+    }
+    catch (ArgumentException e)
+    {
+        return Results.BadRequest(e.Message);
+    }
+    finally
+    {
+        gate.Release();
+        if (!streaming) File.Delete(path);
+    }
+});
+app.Run($"http://127.0.0.1:{builder.Configuration.GetValue("port", 5230)}");
+return 0;

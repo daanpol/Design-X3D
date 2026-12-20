@@ -1,0 +1,51 @@
+{
+  "version": "0.1",
+  "model": "annular-gauge",
+  "units": "mm",
+  "frame": "right-handed Z up",
+  "autonomy": "auto",
+  "dimensions_mm": {
+    "OD": 40,
+    "Bore": 16,
+    "H": 12,
+    "Rim": 2
+  },
+  "locked": [
+    "Bore",
+    "H",
+    "Rim"
+  ],
+  "request_mm": {},
+  "search": {
+    "headroom_pct": 5,
+    "min_OD": 24,
+    "max_OD": 44,
+    "increment": 0.01
+  },
+  "machine": "H2D-single",
+  "min_land_mm": 1.6,
+  "material": {
+    "name": "Reference polymer",
+    "E_MPa": 2500,
+    "nu": 0.35,
+    "density_g_cm3": 1.24
+  },
+  "case": {
+    "load_N": 100,
+    "max_displacement_mm": 0.00075
+  },
+  "voxel_mm": [
+    0.3,
+    0.15
+  ],
+  "mesh_mm": [
+    2,
+    1.1
+  ],
+  "limits": {
+    "mesh_change_pct": 3,
+    "diameter_error_mm": 0.04,
+    "fillet_error_mm": 0.1,
+    "roundness_p95_mm": 0.035
+  }
+}

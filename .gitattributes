@@ -1,0 +1,7 @@
+* text=auto
+*.sc binary
+*.stl binary
+*.png binary
+*.step -text
+*.json text eol=lf
+*.py text eol=lf

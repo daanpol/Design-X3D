@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pipeline · Design X3D</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="lab.css">
+  <link rel="stylesheet" href="workspace.css">
+  <script type="module" src="workspace.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap line">
+      <a class="brand" href="./"><img src="mark.svg" width="31" height="31" alt="">Design X3D</a>
+      <nav><a href="./" aria-current="page">Pipeline</a><a href="design.html">Topology</a><a href="lab.html">Study lab</a></nav>
+      <a class="docs" href="https://github.com/daanpol/Design-X3D">GitHub ↗</a>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <div class="kicker">Design pipeline &nbsp; / &nbsp; v0.1</div>
+        <h1>Annular gauge</h1>
+        <p>Minimise mass by tuning the outside diameter. Keep displacement within limits and preserve locked features.</p>
+      </div>
+      <a class="example" href="./">Reset example ↺</a>
+    </div>
+    <div class="bench">
+      <section class="view">
+        <div class="line toolbar">
+          <div class="switch" role="group" aria-label="Geometry view">
+            <button type="button" aria-pressed="true" id="pair">Compare</button>
+            <button type="button" aria-pressed="false" id="orbit">Orbit 3D</button>
+          </div>
+          <span id="state">Loading example…</span>
+        </div>
+        <div id="viewport">
+          <img id="image" alt="Blender comparison with the original on the left and the evaluated revision on the right">
+          <canvas hidden id="model" tabindex="0" aria-label="3D revision. Drag or use arrow keys to rotate. Scroll to zoom."></canvas>
+        </div>
+        <div class="line caption" id="caption"></div>
+        <div id="numbers">
+          <div>Volume change<strong id="delta">—</strong></div>
+          <div>Estimated mass<strong id="mass">—</strong></div>
+          <div>Displacement<strong id="disp">—</strong></div>
+        </div>
+      </section>
+      <form id="settings">
+        <h2>Next revision</h2>
+        <fieldset id="fields">
+          <label for="autonomy" class="line">Autonomy <output id="mode"></output></label>
+          <input type="range" min="0" max="2" step="1" value="2" id="autonomy">
+          <p id="action"></p>
+          <label class="line">Machine
+            <select id="machine">
+              <option value="H2D-single">H2D · single nozzle</option>
+              <option value="CreatBot-1000-example">CreatBot · 1 m example</option>
+              <option value="3-axis-example">3-axis mill · example</option>
+            </select>
+          </label>
+          <label class="line">Axial load (N)<input id="load" type="number" value="100" min="40" max="200" required></label>
+          <div class="lock">Locked during optimisation</div>
+          <label class="line">Bore diameter (mm)<input type="number" id="bore" step=".1" value="16" min="12" max="20" required></label>
+          <label class="line">Fillet radius (mm)<input type="number" id="rim" step=".1" value="2" min="1" max="3" required></label>
+          <label class="line">Height (mm)<input type="number" value="12" readonly></label>
+          <label class="check"><input id="lock" type="checkbox"> Also lock the 40 mm outside diameter</label>
+          <button type="submit" id="run">Run pipeline →</button>
+        </fieldset>
+        <p id="feedback" role="status"></p>
+      </form>
+    </div>
+    <section class="result" id="result" hidden>
+      <div class="line result-head"><h2>Run evidence</h2><span id="origin"></span></div>
+      <div class="proof">
+        <div><h3>01 &nbsp; Candidate search</h3><p id="screen"></p></div>
+        <div><h3>02 &nbsp; Geometry transfer</h3><p id="fit"></p></div>
+        <div><h3>03 &nbsp; Structural check</h3><p id="solver"></p></div>
+      </div>
+      <div class="table">
+        <table>
+          <thead><tr><th>Feature</th><th>Source</th><th>Selected CAD</th><th>Mesh estimate</th><th>Absolute error</th></tr></thead>
+          <tbody id="comparison"></tbody>
+        </table>
+      </div>
+      <div class="downloads" id="downloads"></div>
+      <p class="note">This benchmark uses a uniform reference polymer and a fixed base. The mesh estimates are independent checks. The editable CAD retains the design dimensions. Manufacturing checks cover size, land width and basic tool access only.</p>
+    </section>
+    <footer><span>Design X3D &nbsp; / &nbsp; Local engineering workspace</span><a href="https://github.com/daanpol/Design-X3D#readme">Setup and methods ↗</a></footer>
+  </main>
+</body>
+</html>

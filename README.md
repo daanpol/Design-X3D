@@ -1,0 +1,87 @@
+# Design X3D · v0.1
+
+A local workspace for testing a generative engineering pipeline. The first benchmark asks a concrete question. How light can an annular gauge be while keeping the bore, fillet and height fixed and meeting an axial displacement limit?
+
+![Original gauge at left and the selected smaller diameter at right, rendered by Blender](wwwroot/sample/preview.png)
+
+The prototype keeps the editable design, analytical surfaces, voxel fields, solver mesh and visualisation separate. One revision records their shared dimensions, coordinate frame, design constraints and measurements. That lets us compare what was preserved with what a different representation can actually recover.
+
+## Start the workspace
+
+Use the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) on Windows x64 and a browser with WebGL 2. Run from the repository root.
+
+```sh
+dotnet restore --locked-mode
+dotnet run -c Release
+```
+
+| Local page | What to try |
+| --- | --- |
+| [Pipeline](http://127.0.0.1:5230/) | Compare the included run, orbit the selection and download editable CAD, STEP, STL or a reconstruction based on the mesh. |
+| [Topology](http://127.0.0.1:5230/design.html) | Optimise a 2D structure, compare three material budgets and generate a solid or graded gyroid in PicoGK. |
+| [Study lab](http://127.0.0.1:5230/lab.html) | Inspect a separate 48-solve elasticity benchmark or open your own study and compare physical measurements. |
+
+The included result and topology tool work without external CAD and FEA programs. **Running new gauge revisions** requires the tools below. The lab accepts reports from `tools/study.py`. Its report format is separate from the gauge pipeline. See [topology, field transfer and study methods](docs/studies.md).
+
+## Run a revision
+
+The browser sets the bore, fillet, load, machine and outside-diameter lock. A value typed by the designer becomes a fixed input to the next revision. The slider controls the search.
+
+- **Manual** evaluates the 40 mm reference at the entered settings.
+- **Suggest** returns a proposed dimension without creating CAD. The browser uses the CPU for this small search to avoid CUDA startup time.
+- **Automatic** selects the lightest eligible diameter on a discrete grid and creates a new revision. A conflict with a lock stops before the CAD build and returns a proposal if available.
+
+For a reproducible conflict, keep the 16 mm bore and 2 mm fillet, lock the 40 mm diameter, select Automatic and set 165 N. The proposed diameter is 41.04 mm. The existing model stays unchanged. Clear the lock and return to 100 N to reproduce the included run.
+
+The local HTTP endpoint accepts only the bounded gauge controls on `127.0.0.1`. Browser runs are stored in `out/browser/<id>/`. Keep the revision URL to reopen a completed run. The server runs one gauge job at a time. Stop it with Ctrl+C. Generated files stay local unless you share them.
+
+### Dependencies for new gauge runs
+
+The pipeline uses Python 3.10+ and NumPy. Install the optional SciPy dependency to run the STL checker. A CUDA-enabled PyTorch installation enables GPU screening. NumPy performs the same calculation on CPU.
+
+```sh
+python -m pip install numpy scipy
+dotnet build -c Release
+python pipeline/run.py --spec pipeline/gauge.json --backend cpu --out out/first
+```
+
+Use a fresh output directory for each run. Omit `--backend` for automatic selection, use `--backend cuda` to require CUDA, or add `--skip-blender` to run the CLI without rendering. A passed run or a suggestion exits with code zero. Conflicts, infeasible searches and revisions marked for review exit nonzero. Read `report.json` and the per-stage logs. Only run trusted local configurations.
+
+| Tool | Tested location or version | Override |
+| --- | --- | --- |
+| Python | `python` on PATH, including NumPy | `DX_PYTHON` for the browser runner |
+| [SolidCraft](https://github.com/tangency-labs/solidcraft) | `SolidCraft/solidcraft-cli.exe` under Program Files | `DX_SOLIDCRAFT` |
+| [FreeCAD](https://www.freecad.org/) | 1.0.2 bundled `bin/python.exe` with the Part module | `DX_FREECAD_PYTHON` |
+| [Gmsh](https://gmsh.info/) | 4.13.1 bundled with FreeCAD 1.0 | `DX_GMSH` |
+| [CalculiX](https://www.calculix.de/) | 2.22, `ccx.exe` bundled with FreeCAD 1.0 | `DX_CCX` |
+| [PicoGK](https://github.com/leap71/PicoGK) | 2.4.1 via locked .NET restore | `DX_DOTNET` for the dotnet executable |
+| [Blender](https://www.blender.org/) | Blender Foundation/Blender 5.2 | `DX_BLENDER` |
+
+Set overrides to absolute executable paths before starting the server. No cloud services or LLM credentials are needed. Autonomy in this version is a deterministic search and edit policy. The Python and JSON interfaces are also usable by an external agent.
+
+## What the benchmark proves
+
+The [reference run](wwwroot/sample/report.json) examined 2,001 diameters from 24 to 44 mm in steps of 0.01 mm. It kept the 16 mm bore, 12 mm height and 2 mm outer fillet. The selected 33.54 mm outside diameter reduced volume by 35.5%. The material is a synthetic isotropic reference polymer.
+
+| Stage | What is measured |
+| --- | --- |
+| Fast screen | Integrate cross-sectional area and axial flexibility through the rounded edge using 128 midpoint samples. At 100 N the selected design predicts 0.7121 µm. A configurable 5% reserve is used during selection. |
+| CAD | SolidCraft rebuilds the parameterised source into a separate .sc file. FreeCAD independently opens the exported AP242 STEP and checks validity, dimensions and analytic cylinders and torus. |
+| Geometry transfer | PicoGK samples the tessellation at 0.30 and 0.15 mm. A separate fit recovers the dimensions from the resulting triangles. The largest fine-mesh error across the four fitted dimensions was 0.0061 mm. |
+| Verification | Gmsh generates two tetrahedral meshes of the selected STEP. CalculiX solves a fixed base under a distributed axial force. Area-weighted mean displacement was 0.7033 µm on the finer 29,031-element mesh, below 0.75 µm. The two meshes differed by 2.51%. |
+| Presentation | Blender imports the source and selected CAD tessellations, verifies scale, and stores a separate scene and comparison image. Display translations apply only in the scene. |
+
+The fitter assumes an upright, centred annulus with two concentric cylinders and one quarter-round. It estimates the dimensions without reading their nominal values. A successful fit creates `measured.sc` for comparison. The CAD used by the solver is `model.step`, which comes directly from the selected editable `model.sc`. The measured reconstruction never drives a locked edit. See [the revision contract](docs/pipeline.md).
+
+The search is limited to this model family. Its geometry transfer test does not reconstruct arbitrary scans or recover unknown CAD history. The search runs on CPU or CUDA. CAD, voxelisation, meshing, structural solves and rendering have separate execution paths. The example uses small-strain linear elasticity, an illustrative material and idealised supports. Mesh agreement alone cannot establish physical performance, strength, fatigue life or printability. No hardware is driven. Live CFD, full 3D topology optimisation, Fusion integration and unrestricted agent modelling remain outside this release.
+
+## Checks
+
+```sh
+python -m unittest discover -s pipeline
+python -m unittest discover -s tools
+node tools/test_topology.cjs
+python tools/check.py out/first/model.stl out/first/fine.stl
+```
+
+The geometry checks require NumPy and SciPy. The topology checks use Node.js without additional packages. The topology studio, study runner and field tools originated in [Generative Modeling](https://github.com/daanpol/Generative-Modeling/tree/305a1c53de47cb2962d7e8c900cd61ed755f4dc5).
