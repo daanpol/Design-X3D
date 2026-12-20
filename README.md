@@ -1,4 +1,6 @@
-# Design X3D · v0.1
+# Design X3D · v0.2
+
+**New in v0.2** — [Recover CAD](http://127.0.0.1:5230/import.html) fits plates and flanges to STEP solids or triangle meshes. Edit a hole, compare the rebuilt solid with the source, then create a PicoGK field from that revision. See [recovery setup, examples and limitations](docs/recovery.md).
 
 A local workspace for testing a generative engineering pipeline. The first benchmark asks a concrete question. How light can an annular gauge be while keeping the bore, fillet and height fixed and meeting an axial displacement limit?
 
@@ -18,6 +20,7 @@ dotnet run -c Release
 | Local page | What to try |
 | --- | --- |
 | [Pipeline](http://127.0.0.1:5230/) | Compare the included run, orbit the selection and download editable CAD, STEP, STL or a reconstruction based on the mesh. |
+| [Recover CAD](http://127.0.0.1:5230/import.html) | Drop a trusted STEP, STL or triangulated PLY, or start with the rotated seven-hole flange. Requires Python, NumPy, SciPy and FreeCAD. |
 | [Topology](http://127.0.0.1:5230/design.html) | Optimise a 2D structure, compare three material budgets and generate a solid or graded gyroid in PicoGK. |
 | [Study lab](http://127.0.0.1:5230/lab.html) | Inspect a separate 48-solve elasticity benchmark or open your own study and compare physical measurements. |
 
@@ -37,7 +40,7 @@ The local HTTP endpoint accepts only the bounded gauge controls on `127.0.0.1`. 
 
 ### Dependencies for new gauge runs
 
-The pipeline uses Python 3.10+ and NumPy. Install the optional SciPy dependency to run the STL checker. A CUDA-enabled PyTorch installation enables GPU screening. NumPy performs the same calculation on CPU.
+The pipeline uses Python 3.10+ and NumPy. Install SciPy for Recover CAD and the STL checker. A CUDA-enabled PyTorch installation enables GPU screening for the gauge. NumPy performs the same calculation on CPU.
 
 ```sh
 python -m pip install numpy scipy

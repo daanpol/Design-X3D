@@ -1,0 +1,129 @@
+"""Headless Open CASCADE handoff. Run with FreeCAD's Python interpreter."""
+import json
+import math
+import sys
+from collections import Counter
+from pathlib import Path
+
+import FreeCAD as App
+import Mesh
+import MeshPart
+import Part
+
+V = App.Vector
+
+
+def tessellate(shape):
+    return MeshPart.meshFromShape(Shape=shape, LinearDeflection=.005,
+                                  AngularDeflection=.06, Relative=False)
+
+
+def inspect(source, folder):
+    info = {}
+    if source.suffix.lower() in (".step", ".stp"):
+        shape = Part.read(str(source))
+        if shape.isNull() or not shape.Faces:
+            raise ValueError("No STEP faces to inspect")
+        faces = Counter(f.Surface.TypeId.split("Geom")[-1] for f in shape.Faces)
+        radii = Counter(round(f.Surface.Radius, 6) for f in shape.Faces
+                        if f.Surface.TypeId == "Part::GeomCylinder")
+        info.update(surfaces=faces, unsupported_surfaces=sorted(set(faces) - {"Plane", "Cylinder"}),
+                    cylinder_radii_mm=[dict(radius=r, faces=n) for r, n in sorted(radii.items())],
+                    components=len(shape.Solids), volume_mm3=abs(shape.Volume),
+                    closed=bool(shape.isValid() and len(shape.Solids) == 1
+                                and len(shape.Faces) == len(shape.Solids[0].Faces)))
+        if not info["unsupported_surfaces"] and len(shape.Faces) <= 150:
+            info["cylinders"] = [dict(center=list(f.Surface.Center), axis=list(f.Surface.Axis),
+                                      radius=f.Surface.Radius) for f in shape.Faces
+                                 if f.Surface.TypeId == "Part::GeomCylinder"]
+            info["planes"] = [dict(point=list(f.CenterOfMass), axis=list(f.Surface.Axis))
+                              for f in shape.Faces if f.Surface.TypeId == "Part::GeomPlane"]
+        mesh = tessellate(shape)
+    else:
+        mesh = Mesh.Mesh(str(source))
+        if not 0 < mesh.CountFacets <= 2500000:
+            raise ValueError("Expected a triangle mesh with at most 2,500,000 facets")
+        info.update(components=mesh.countComponents(), closed=mesh.isSolid(),
+                    volume_mm3=abs(mesh.Volume))
+    if not 0 < mesh.CountFacets <= 2500000:
+        raise ValueError("Preview is empty or exceeds 2,500,000 triangles")
+    mesh.write(str(folder / "preview.stl"))
+    (folder / "metadata.json").write_text(json.dumps(info, allow_nan=False))
+
+
+def frame(model):
+    m = App.Matrix()
+    for j, axis in enumerate(model["axes"], 1):
+        for i, val in enumerate(axis, 1):
+            setattr(m, f"A{i}{j}", val)
+    return V(*model["base_mm"]), App.Rotation(m)
+
+
+def rebuild(folder):
+    model = json.loads((folder / "model.json").read_text())
+    base, rot = frame(model)
+    doc = App.newDocument("Recovery")
+    d = model["dimensions"]
+    if model["kind"] == "plate":
+        blank = doc.addObject("Part::Box", "Blank")
+        blank.Length, blank.Width = d["width"], d["depth"]
+        offset = V(-d["width"]/2, -d["depth"]/2, 0)
+    else:
+        blank = doc.addObject("Part::Cylinder", "Blank")
+        blank.Radius = d["diameter"]/2
+        offset = V()
+    blank.Height = d["height"]
+    blank.Placement = App.Placement(base + rot.multVec(offset), rot)
+    tip = blank
+    for hole in model["holes"]:
+        tool = doc.addObject("Part::Cylinder", "Drill")
+        tool.Label = hole["id"]
+        tool.Radius = d[hole["id"]]/2
+        tool.setExpression("Height", "Blank.Height + 2 mm")
+        tool.Placement = App.Placement(base + rot.multVec(V(*hole["xy_mm"], -1)), rot)
+        cut = doc.addObject("Part::Cut", "Bore")
+        cut.Base, cut.Tool = tip, tool
+        tip.Visibility = tool.Visibility = False
+        tip = cut
+    doc.recompute()
+    shape = tip.Shape
+    if shape.isNull() or not shape.isValid() or len(shape.Solids) != 1:
+        raise ValueError("Rebuilt shape is not one valid solid")
+    doc.saveAs(str(folder / "recovered.FCStd"))
+    path = str(folder / "recovered.step")
+    shape.exportStep(path)
+    check = Part.read(path)
+    if (not check.isValid() or len(check.Solids) != 1 or
+            not math.isclose(check.Volume, model["expected_mm3"], rel_tol=1e-6) or
+            (check.Solids[0].CenterOfMass - shape.Solids[0].CenterOfMass).Length > .0001):
+        raise ValueError("STEP round trip failed the volume or position check")
+    tessellate(check).write(str(folder / "recovered.stl"))
+    (folder / "verification.json").write_text(json.dumps({
+        "step_volume_mm3": check.Volume, "solids": len(check.Solids),
+        "center_mm": list(check.Solids[0].CenterOfMass)}, allow_nan=False))
+
+
+def demo(path):
+    shape = Part.makeCylinder(40, 10)
+    shape = shape.cut(Part.makeCylinder(13, 12, V(0, 0, -1)))
+    for i in range(6):
+        a = i * math.pi / 3
+        shape = shape.cut(Part.makeCylinder(4, 12, V(29*math.cos(a), 29*math.sin(a), -1)))
+    shape.rotate(V(), V(1, 2, 3), 38)
+    shape.translate(V(105, -24, 65))
+    if path.suffix == ".step":
+        shape.exportStep(str(path))
+    else:
+        tessellate(shape).write(str(path))
+
+
+if __name__ == "__main__":
+    action = sys.argv[1]
+    if action == "inspect":
+        inspect(Path(sys.argv[2]), Path(sys.argv[3]))
+    elif action == "rebuild":
+        rebuild(Path(sys.argv[2]))
+    elif action == "demo":
+        demo(Path(sys.argv[2]))
+    else:
+        raise SystemExit("Unknown CAD action")

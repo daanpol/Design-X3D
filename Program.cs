@@ -30,6 +30,7 @@ var types = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvide
 foreach (string extension in new[]{".sc",".step",".stl"}) types.Mappings[extension] = "application/octet-stream";
 app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = types });
 Revisions.Map(app);
+GeometryApi.Map(app);
 using var gate = new SemaphoreSlim(1);
 app.MapPost("/topology", async Task<IResult> (Topology input, HttpContext ctx) =>
 {

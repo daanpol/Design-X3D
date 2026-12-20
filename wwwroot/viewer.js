@@ -12,8 +12,9 @@ export function createViewer(canvas) {
       const { width, height } = canvas;
       const { height: h, inlet, spread, outlets, wall } = design;
       const r = spread + inlet / (2 * Math.sqrt(outlets)) + wall + 2;
-      const layout = view === "Layout";
-      const scale = magnification * (layout ? Math.min(width * .86 / 104, height * .85 / 68)
+      const layout = view === "Layout" || view === "Recovery";
+      const scale = magnification * (view === "Recovery" ? Math.min(width, height) * .0106
+        : layout ? Math.min(width * .86 / 104, height * .85 / 68)
         : Math.min(width * .78 / (2 * r), height * .74 / (h + .57 * r)));
       const c = Math.cos(yaw), s = Math.sin(yaw), a = Math.cos(tilt), b = Math.sin(tilt);
       gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
@@ -40,7 +41,7 @@ export function createViewer(canvas) {
   }
 
   function display(stl, job) {
-    const mesh = readStl(stl,job.view==="Gauge");
+    const mesh = readStl(stl,job.view==="Gauge" || job.view==="Recovery");
     ({ view, design } = job);
     for (const [slot, buffer, data] of [[0, positions, mesh.positions], [1, vectors, mesh.normals]]) {
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -55,8 +56,8 @@ export function createViewer(canvas) {
   }
 
   function reset(mode = view) {
-    yaw = mode === "Layout" ? -.18 : mode === "Section" ? -.15 : .24;
-    tilt = mode === "Layout" ? 1.05 : mode === "Section" ? .19 : .47;
+    yaw = mode === "Layout" || mode === "Recovery" ? -.18 : mode === "Section" ? -.15 : .24;
+    tilt = mode === "Layout" ? 1.05 : mode === "Recovery" ? .88 : mode === "Section" ? .19 : .47;
     magnification = 1;
     draw();
   }

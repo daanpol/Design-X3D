@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recover CAD · Design X3D</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="lab.css">
+  <link rel="stylesheet" href="workspace.css">
+  <link rel="stylesheet" href="import.css">
+  <script type="module" src="import.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap line">
+      <a class="brand" href="./"><img src="mark.svg" width="31" height="31" alt="">Design X3D</a>
+      <nav><a href="./">Pipeline</a><a href="import.html" aria-current="page">Recover CAD</a><a href="design.html">Topology</a><a href="lab.html">Study lab</a></nav>
+      <a class="docs" href="https://github.com/daanpol/Design-X3D">GitHub ↗</a>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <div class="kicker">Feature recovery &nbsp; / &nbsp; v0.2</div>
+        <h1>Recover editable CAD</h1>
+        <p>Inspect a solid or mesh. Rebuild straight plates and discs with circular through-holes.</p>
+      </div>
+      <div class="imports">
+        <label>Fit tolerance (mm)<input type="number" min=".005" max=".5" step="any" value="0.08" id="tol" required></label>
+        <button id="sample">Demo flange</button>
+        <button id="choose">Import file ↑</button>
+        <input hidden type="file" id="file" accept=".stp,.step,.stl,.ply">
+      </div>
+    </div>
+    <div id="feedback" role="status" aria-live="polite"></div>
+    <section class="bench">
+      <div class="view">
+        <div class="toolbar line">
+          <div class="switch" aria-label="Representation">
+            <button data-view="source" disabled>Source</button>
+            <button data-view="cad" disabled>Rebuilt</button>
+            <button data-view="profile" disabled>Profile</button>
+            <button data-view="field" id="fieldTab" hidden>Voxels</button>
+          </div>
+          <button id="home">Reset view</button>
+        </div>
+        <div id="viewport">
+          <canvas id="model" tabindex="0" aria-label="Drag to orbit, scroll to zoom, double click to reset"></canvas>
+          <svg id="profile" hidden aria-label="Recovered profile with selectable bores" role="group"></svg>
+          <div id="loading">Opening example…</div>
+        </div>
+        <div class="caption line"><span id="legend">Drop a STEP, STL or PLY file here</span><small id="hint">Drag to orbit · Scroll to zoom</small></div>
+        <div id="numbers">
+          <div>Source facets<strong id="count">—</strong></div>
+          <div>Initial fit error<strong id="fitError">—</strong></div>
+          <div id="volume"><span>CAD volume</span><strong id="delta">—</strong></div>
+        </div>
+      </div>
+      <form id="edit">
+        <div class="line"><h2 id="family">Inspector</h2><span id="state"></span></div>
+        <p class="note" id="description">Choose a trusted local file up to 128 MiB. Mesh coordinates use millimetres.</p>
+        <div id="inventory"></div>
+        <fieldset id="editor" hidden>
+          <div class="row heading"><b>Feature</b><b>Fit</b><b>Target (mm)</b></div>
+          <div id="fields"></div>
+          <p class="note">Manual changes lock those dimensions. A proposal that touches a lock waits for your decision.</p>
+          <div class="buttons"><button type="button" id="proposal">Try proposal</button><button type="submit" id="build">Apply &amp; lock</button></div>
+          <div id="conflict" role="status"></div>
+        </fieldset>
+        <div class="files" id="files"></div>
+        <a id="parent" hidden>← Open parent revision</a>
+      </form>
+    </section>
+    <section id="voxel" hidden>
+      <div>
+        <h2>PicoGK field</h2>
+        <p class="note" id="fieldNote">Voxelise the saved revision and measure the resulting surface against CAD.</p>
+        <div id="fieldFiles"></div>
+      </div>
+      <div class="imports">
+        <label>Pitch (mm)<input type="number" min=".01" max="10" step="any" value="0.4" id="pitch" required></label>
+        <button id="generate">Create field</button>
+      </div>
+    </section>
+    <footer><span>Drop a trusted STEP, STP, STL or triangulated PLY · 128 MiB · 2.5M facets max</span><span id="audit">Local processing · mm</span></footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,278 @@
+import { createViewer } from "./viewer.js";
+
+const $ = id => document.getElementById(id);
+const tabs = [...document.querySelectorAll("[data-view]")];
+const names = {height:"Thickness", width:"Width", depth:"Depth", diameter:"Outer Ø"};
+const label = key => names[key] || "Hole " + key.slice(-2) + " Ø";
+const fmt = (n, precision=3) => Number(n.toFixed(precision)).toString();
+const url = (id, name) => "/geometry/" + id + "/" + name;
+let report, field, viewer, busy = false, mode, buffers = {};
+const fieldNote = $("fieldNote").textContent;
+
+function controls(working) {
+  busy = working;
+  $("loading").hidden = !working;
+  for (const id of ["editor","sample","choose","tol","generate","pitch"]) $(id).disabled = working;
+  for (const tab of tabs) tab.disabled = working || !report || (tab.dataset.view !== "source" && !report.model);
+  $("home").disabled = working || !report || mode === "profile";
+}
+
+async function task(message, action) {
+  if (busy) return;
+  $("feedback").textContent = "";
+  $("conflict").textContent = "";
+  $("loading").textContent = message;
+  controls(true);
+  try { await action(); }
+  catch (err) { $("feedback").textContent = err.message; }
+  finally { controls(false); }
+}
+
+async function post(path, body, type) {
+  const response = await fetch(path, {method:"POST", body,
+    headers:{"X-Design-Run":"1","Content-Type":type}});
+  const json = await response.json().catch(() => null);
+  if (response.status === 409 && json?.conflicts) {
+    $("conflict").textContent = json.conflicts.map(c =>
+      label(c.dimension) + " is locked at " + fmt(c.locked_mm) + " mm. Proposed " +
+      fmt(c.proposed_mm) + " mm.").join(" ") + " No changes applied. Use Apply & lock to accept the edits yourself.";
+    return;
+  }
+  if (!response.ok || !json) throw Error(typeof json === "string" ? json : "Geometry processing failed. Check the file and local tools.");
+  if (json.status === "field") await openField(json);
+  else await openReport(json);
+}
+
+async function importFile(file) {
+  if (!file || !$("tol").reportValidity()) return;
+  const format = file.name.split(".").pop().toLowerCase();
+  if (!["step","stp","stl","ply"].includes(format) || !file.size || file.size > 128*1024*1024)
+    throw Error("Choose a STEP, STP, STL or triangulated PLY up to 128 MiB.");
+  await post("/geometry/inspect?format=" + format + "&tolerance=" + $("tol").valueAsNumber, file, "application/octet-stream");
+}
+
+async function sample() {
+  const file = await fetch("flange.step");
+  if (!file.ok) throw Error("Demo file is unavailable.");
+  await importFile(new File([await file.blob()], "flange.step"));
+  if (report) localStorage.setItem("dx3d-flange", report.id);
+}
+
+function edit(kind) {
+  if (!$("edit").reportValidity()) return;
+  const changes = {};
+  for (const field of $("fields").querySelectorAll("input")) {
+    if (field.value !== field.defaultValue) changes[field.name] = field.valueAsNumber;
+  }
+  if (!Object.keys(changes).length) {
+    $("feedback").textContent = "Change a dimension to create a revision.";
+    return;
+  }
+  task("Verifying a new CAD solid…", () =>
+    post(url(report.id, "edit"), JSON.stringify({mode:kind,changes}), "application/json"));
+}
+
+function focus(key) {
+  for (const row of $("fields").children) row.classList.toggle("active", row.dataset.key === key);
+  for (const hole of $("profile").querySelectorAll(".bore")) hole.classList.toggle("active",hole.dataset.key === key);
+}
+
+function drawProfile(model) {
+  const svg = $("profile"), d = model.dimensions;
+  const w = d.width || d.diameter, h = d.depth || d.diameter;
+  const margin = Math.max(w,h)*.1;
+  svg.setAttribute("viewBox", [-w/2-margin,-h/2-margin,w+2*margin,h+2*margin].join(" "));
+  svg.replaceChildren();
+  function add(tag, props) {
+    const node = document.createElementNS(svg.namespaceURI,tag);
+    for (const [k,v] of Object.entries(props)) node.setAttribute(k,v);
+    svg.append(node);
+    return node;
+  }
+  const paint = {fill:"#b8d7ce",stroke:"#176d62","stroke-width":.3};
+  if (d.width) add("rect",{x:-w/2,y:-h/2,width:w,height:h,...paint});
+  else add("circle",{r:w/2,...paint});
+  for (const {id,xy_mm:[x,y]} of model.holes) {
+    const r = d[id]/2;
+    const node = add("circle",{cx:x,cy:-y,r,class:"bore","data-key":id,tabindex:0,role:"button",
+      "aria-label":label(id) + " " + fmt(2*r) + " mm"});
+    const choose = () => $("edit").elements.namedItem(id).focus();
+    node.onclick = choose;
+    node.onkeydown = e => { if (["Enter"," "].includes(e.key)) { e.preventDefault(); choose(); } };
+    node.onpointerenter = node.onfocus = () => focus(id);
+    add("text",{x,y:-y,"font-size":Math.min(margin*.48,r*.91)}).textContent = id.slice(-2);
+  }
+}
+
+// Work on a private display copy. Both views use the same local datum and scale.
+// CAD and all downloaded meshes stay in the original world coordinate system.
+function inFrame(bytes, data) {
+  const mesh = new DataView(bytes.slice(0)), m = data.model;
+  const axes = m?.axes || [[1,0,0],[0,1,0],[0,0,1]];
+  const base = m?.base_mm || data.center_mm;
+  const z = m ? Math.max(data.measured.height,m.dimensions.height)/2 : 0;
+  const span = m ? Math.max(...Object.values(m.dimensions),...Object.values(data.measured))
+                 : Math.hypot(...data.size_mm);
+  const factor = 80 / Math.max(span, .001);
+  for (let t=96;t<mesh.byteLength;t+=50) for (let i=t;i<t+36;i+=12) {
+    const x = mesh.getFloat32(i,true)-base[0], y = mesh.getFloat32(i+4,true)-base[1];
+    const h = mesh.getFloat32(i+8,true)-base[2];
+    for (let j=0;j<3;j++) {
+      const row = axes[j];
+      mesh.setFloat32(i+j*4, factor*(row[0]*x + row[1]*y + row[2]*h - (j===2 ? z : 0)),true);
+    }
+  }
+  return mesh.buffer;
+}
+
+async function show(next, reset=false) {
+  const flat = next === "profile";
+  if (!flat) {
+    if (!buffers[next]) {
+      const res = await fetch(next === "source" ? url(report.root,"preview.stl")
+        : next === "field" ? url(field.id,"field.stl") : url(report.id,"recovered.stl"));
+      if (!res.ok) throw Error("The requested preview is unavailable.");
+      buffers[next] = inFrame(await res.arrayBuffer(),report);
+    }
+    viewer ??= createViewer($("model"));
+    viewer.display(buffers[next],{view:"Recovery",design:{height:20}});
+    if (reset) viewer.reset("Recovery");
+  }
+  mode = next;
+  $("profile").toggleAttribute("hidden", !flat);
+  $("model").hidden = flat;
+  for (const tab of tabs) tab.setAttribute("aria-pressed",tab.dataset.view === next);
+  $("legend").textContent = flat ? "Saved profile · mm" : next === "cad" ? "Rebuilt STEP · R" + report.revision
+    : next === "field" ? "PicoGK · " + field.pitch_mm + " mm" : "Original " + report.format.toUpperCase();
+  $("hint").textContent = flat ? "Select a bore to edit its diameter" : "Drag to orbit · Scroll to zoom";
+}
+
+async function openField(data) {
+  if (data.status !== "field" || data.parent !== report.id) throw Error("Field belongs to a different revision.");
+  delete buffers.field;
+  field = data;
+  $("fieldTab").hidden = false;
+  $("pitch").value = field.pitch_mm;
+  $("fieldNote").textContent = "R" + report.revision + " at " + field.pitch_mm + " mm · " +
+    fmt(field.volume_delta_pct,3) + "% volume change · " + fmt(field.peak_error_mm,4) + " mm peak sampled error";
+  $("fieldFiles").replaceChildren();
+  for (const file of ["field.vdb","field.stl","report.json"]) {
+    const link = document.createElement("a");
+    link.href = url(field.id,file);
+    link.download = file;
+    link.textContent = file + " ↓";
+    $("fieldFiles").append(link);
+  }
+  history.replaceState(null,"","?id="+report.id+"&field="+field.id);
+  await show("field");
+}
+
+async function openReport(data) {
+  if (!["ready","inspect"].includes(data.status)) throw Error("Choose a CAD revision.");
+  const reset = data.root !== report?.root;
+  report = data;
+  buffers = {};
+  const m = data.model, source = data.source;
+  field = null;
+  $("voxel").hidden = !m;
+  $("fieldTab").hidden = true;
+  $("fieldNote").textContent = fieldNote;
+  $("fieldFiles").replaceChildren();
+  $("tol").value = data.tolerance_mm;
+  $("family").textContent = !m ? "Source geometry" : m.kind === "disc" ? "Circular blank" : "Plate";
+  $("state").textContent = m ? "Verified STEP · R" + data.revision : "Inspect only";
+  $("state").classList.toggle("review", !m);
+  $("description").textContent = m ? m.holes.length + " through-holes · " + m.sections +
+      " sections · " + fmt(data.tolerance_mm) + " mm tolerance" : data.reason;
+  const summary = source.surfaces ? Object.entries(source.surfaces).map(([k,v]) => v+" × "+k).join(" · ")
+    : (source.closed ? "Closed" : "Open") + " mesh · " + source.components + " component(s)";
+  $("inventory").textContent = m ? (source.surfaces ? "Analytical STEP dimensions" : "Estimated from mesh sections")
+    : summary + " · " + data.size_mm.map(n=>fmt(n,2)).join(" × ") + " mm";
+  $("editor").hidden = !m;
+  $("fields").replaceChildren();
+  $("count").textContent = data.triangles.toLocaleString("en-US");
+  $("fitError").textContent = m ? fmt(m.peak_error_mm,4) + " mm" : "—";
+  $("delta").textContent = m ? fmt(data.verification.step_volume_mm3/1000,3) + " cm³" : "—";
+  $("audit").textContent = "Source fit · SHA-256 " + data.source_sha256.slice(0,12);
+  if (m) {
+    drawProfile(m);
+    for (const [key,value] of Object.entries(m.dimensions)) {
+      const row = document.createElement("label");
+      row.className = "row" + (data.locked.includes(key) ? " locked" : "");
+      row.dataset.key = key;
+      const title = document.createElement("span"), fit = document.createElement("small");
+      title.textContent = label(key);
+      fit.textContent = fmt(data.measured[key]);
+      const input = document.createElement("input");
+      Object.assign(input,{type:"number",required:true,name:key,defaultValue:fmt(value,6),min:".01",max:"100000",step:"any"});
+      input.setAttribute("aria-label",label(key) + " in millimetres");
+      if (data.locked.includes(key)) input.title = "Locked against proposals";
+      input.onfocus = () => focus(key);
+      row.onpointerenter = () => focus(key);
+      row.append(title,fit,input);
+      $("fields").append(row);
+    }
+  }
+  $("files").replaceChildren();
+  const links = m ? {"recovered.FCStd":"FreeCAD","recovered.step":"STEP","recovered.stl":"STL"} : {"preview.stl":"Mesh"};
+  links["report.json"]="Report";
+  for (const [file,text] of Object.entries(links)) {
+    const link = document.createElement("a");
+    link.href = url(data.id,file);
+    link.download = file;
+    link.textContent = text+" ↓";
+    $("files").append(link);
+  }
+  $("parent").hidden = !data.parent;
+  $("parent").href = "?id="+data.parent;
+  history.replaceState(null,"","?id="+data.id);
+  await show(m ? "cad" : "source",reset);
+}
+
+$("edit").onsubmit = e => { e.preventDefault(); edit("manual"); };
+$("proposal").onclick = () => edit("propose");
+$("generate").onclick = () => {
+  if (!$("pitch").reportValidity()) return;
+  task("Creating a PicoGK field…",() => {
+    if ([...$("fields").querySelectorAll("input")].some(input => input.value !== input.defaultValue))
+      throw Error("Apply or revert the pending dimension changes before creating a field.");
+    return post(url(report.id,"edit"), JSON.stringify({mode:"field",pitch:$("pitch").valueAsNumber}), "application/json");
+  });
+  $("viewport").scrollIntoView({block:"center"});
+};
+$("choose").onclick = () => $("file").click();
+$("sample").onclick = () => task("Fitting the demo flange…",sample);
+$("file").onchange = e => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  task("Inspecting geometry…",() => importFile(file));
+};
+$("home").onclick = () => viewer?.reset();
+for (const tab of tabs) tab.onclick = () => task("Loading representation…",() => show(tab.dataset.view));
+window.ondragover = e => { e.preventDefault(); $("viewport").classList.add("over"); };
+window.ondragleave = () => $("viewport").classList.remove("over");
+window.ondrop = e => {
+  e.preventDefault();
+  $("viewport").classList.remove("over");
+  task("Inspecting geometry…",() => importFile(e.dataTransfer.files[0]));
+};
+
+task("Opening geometry…",async () => {
+  const params = new URLSearchParams(location.search);
+  const query = params.get("id"), fieldId = params.get("field");
+  const id = query || localStorage.getItem("dx3d-flange");
+  if (id && /^[a-f0-9]{32}$/.test(id)) {
+    const res = await fetch(url(id,"report.json"));
+    if (res.ok) {
+      await openReport(await res.json());
+      if (query && fieldId && /^[a-f0-9]{32}$/.test(fieldId)) {
+        const saved = await fetch(url(fieldId,"report.json"));
+        if (saved.ok) await openField(await saved.json());
+        else throw Error("This field is unavailable. You can recreate it below.");
+      }
+      return;
+    }
+  }
+  if (query) throw Error("This revision is unavailable locally. Import a file or open the demo flange.");
+  await sample();
+});
