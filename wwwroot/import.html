@@ -21,9 +21,9 @@
   <main class="wrap">
     <div class="intro">
       <div>
-        <div class="kicker">Feature recovery &nbsp; / &nbsp; v0.2</div>
+        <div class="kicker">Feature recovery &nbsp; / &nbsp; v0.3</div>
         <h1>Recover editable CAD</h1>
-        <p>Recover editable plates and discs, or transfer curved STEP solids to SolidCraft.</p>
+        <p>Recover plates, bolt circles and circular lofts from CAD or a mesh.</p>
       </div>
       <div class="imports">
         <label>Fit tolerance (mm)<input type="number" min=".005" max=".5" step="any" value="0.08" id="tol" required></label>
@@ -65,10 +65,12 @@
         <div class="line"><h2 id="family">Inspector</h2><span id="state"></span></div>
         <p class="note" id="description">Choose a trusted local file up to 128 MiB. Mesh coordinates use millimetres.</p>
         <div id="inventory"></div>
+        <button id="refit" type="button" hidden>Check for editable loft sections</button>
         <fieldset id="editor" hidden>
-          <div class="row heading"><b>Feature</b><b>Fit</b><b>Target (mm)</b></div>
+          <div id="relations"></div>
+          <div class="row heading"><b>Feature</b><b>Fit</b><b>Target (mm)</b><b>Pin</b></div>
           <div id="fields"></div>
-          <p class="note">Manual changes lock those dimensions. A proposal that touches a lock waits for your decision.</p>
+          <p class="note" id="pinNote">Manual edits lock dimensions. Pin a feature to protect it before you edit.</p>
           <div class="buttons"><button type="button" id="proposal">Try proposal</button><button type="submit" id="build">Apply &amp; lock</button></div>
           <div id="conflict" role="status"></div>
         </fieldset>

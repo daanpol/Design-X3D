@@ -9,6 +9,7 @@ import FreeCAD as App
 import Mesh
 import MeshPart
 import Part
+import loft_cad
 
 V = App.Vector
 
@@ -38,6 +39,8 @@ def inspect(source, folder):
                                  if f.Surface.TypeId == "Part::GeomCylinder"]
             info["planes"] = [dict(point=list(f.CenterOfMass), axis=list(f.Surface.Axis))
                               for f in shape.Faces if f.Surface.TypeId == "Part::GeomPlane"]
+        if info["closed"] and faces == {"Plane": 2, "BSplineSurface": 1}:
+            info["loft"] = loft_cad.propose(shape)
         mesh = tessellate(shape)
     else:
         mesh = Mesh.Mesh(str(source))
@@ -59,10 +62,7 @@ def frame(model):
     return V(*model["base_mm"]), App.Rotation(m)
 
 
-def rebuild(folder):
-    model = json.loads((folder / "model.json").read_text())
-    base, rot = frame(model)
-    doc = App.newDocument("Recovery")
+def extrusion(doc, model, base, rot):
     d = model["dimensions"]
     if model["kind"] == "plate":
         blank = doc.addObject("Part::Box", "Blank")
@@ -74,6 +74,14 @@ def rebuild(folder):
         offset = V()
     blank.Height = d["height"]
     blank.Placement = App.Placement(base + rot.multVec(offset), rot)
+    membership = {}
+    for group in model.get("patterns", []):
+        key = group["id"]
+        prop = "PitchDiameter"+key[-2:]
+        blank.addProperty("App::PropertyLength", prop, "Patterns")
+        setattr(blank, prop, d[key])
+        for member in group["members"]:
+            membership[member] = (prop, group)
     tip = blank
     for hole in model["holes"]:
         tool = doc.addObject("Part::Cylinder", "Drill")
@@ -81,10 +89,26 @@ def rebuild(folder):
         tool.Radius = d[hole["id"]]/2
         tool.setExpression("Height", "Blank.Height + 2 mm")
         tool.Placement = App.Placement(base + rot.multVec(V(*hole["xy_mm"], -1)), rot)
+        if hole["id"] in membership:
+            prop, group = membership[hole["id"]]
+            vec = rot.multVec(V(*group["source_xy_mm"][hole["id"]], 0))/group["source_pcd_mm"]
+            start = base + rot.multVec(V(0,0,-1))
+            for axis, offset_mm, scale in zip("xyz", start, vec):
+                tool.setExpression("Placement.Base."+axis,
+                                   f"{offset_mm:.12f} mm + Blank.{prop} * ({scale:.12f})")
         cut = doc.addObject("Part::Cut", "Bore")
         cut.Base, cut.Tool = tip, tool
         tip.Visibility = tool.Visibility = False
         tip = cut
+    return tip
+
+
+def rebuild(folder):
+    model = json.loads((folder / "model.json").read_text())
+    base, rot = frame(model)
+    doc = App.newDocument("Recovery")
+    loft = model["kind"] == "loft"
+    tip = (loft_cad.build if loft else extrusion)(doc, model, base, rot)
     doc.recompute()
     shape = tip.Shape
     if shape.isNull() or not shape.isValid() or len(shape.Solids) != 1:
@@ -94,12 +118,13 @@ def rebuild(folder):
     shape.exportStep(path)
     check = Part.read(path)
     if (not check.isValid() or len(check.Solids) != 1 or
-            not math.isclose(check.Volume, model["expected_mm3"], rel_tol=1e-6) or
+            not math.isclose(check.Volume, shape.Volume if loft else model["expected_mm3"], rel_tol=1e-6) or
             (check.Solids[0].CenterOfMass - shape.Solids[0].CenterOfMass).Length > .0001):
         raise ValueError("STEP round trip failed the volume or position check")
+    deviation, rings = loft_cad.verify(check, model) if loft else (None, None)
     tessellate(check).write(str(folder / "recovered.stl"))
     (folder / "verification.json").write_text(json.dumps({
-        "step_volume_mm3": check.Volume, "solids": len(check.Solids),
+        "step_volume_mm3": check.Volume, "solids": len(check.Solids), "loft_delta_mm": deviation, "rings": rings,
         "center_mm": list(check.Solids[0].CenterOfMass)}, allow_nan=False))
 
 

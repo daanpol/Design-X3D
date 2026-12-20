@@ -85,7 +85,7 @@ class ExportTests(unittest.TestCase):
             with self.subTest(surface=surface):
                 parent = self.root/surface
                 data = inspect(ROOT/("wwwroot/"+stem+".step"), parent, .08)
-                self.assertEqual(data["status"], "inspect")
+                self.assertEqual(data["status"], "ready" if stem == "loft" else "inspect")
                 result = solidcraft(parent, self.out/surface)
                 self.assertEqual(result["kind"], "imported")
                 self.assertEqual(result["parameters"], {})

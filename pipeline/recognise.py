@@ -8,6 +8,7 @@ import math
 from pathlib import Path
 
 import numpy as np
+from scipy.interpolate import CubicSpline
 from scipy.optimize import linear_sum_assignment
 from scipy.spatial import ConvexHull, QhullError
 
@@ -184,6 +185,12 @@ def profile(loops,tol):
 
 def validate_profile(model):
     dims = model["dimensions"]
+    if model["kind"] == "loft":
+        for key, value in dims.items():
+            low = -100000 if key.endswith(("_x","_y")) else .01
+            if not math.isfinite(value) or not low <= value <= 100000:
+                raise ValueError("Check loft diameters, offsets and height.")
+        return None  # The volume of a loft is measured by the CAD kernel.
     if not all(type(v) in (float,int) and math.isfinite(v) and .01<=v<=100000 for v in dims.values()):
         raise ValueError("Dimensions must be finite values from 0.01 to 100000 mm.")
     centered = []
@@ -204,15 +211,22 @@ def validate_profile(model):
     return (area-sum(math.pi*r*r for p,r in centered))*dims["height"]
 
 
-def residual(local,model):
+def residual(local,model,rings=None):
     """Boundary discrepancy at all original vertices and triangle centroids."""
     dims = model["dimensions"]
     peak = 0.
+    if model["kind"] == "loft":
+        xy_centers = (np.array([r["center"] for r in rings])-model["base_mm"])@np.array(model["axes"][:2]).T
+        curve = CubicSpline(np.linspace(0,dims["height"],len(rings)),
+                            np.column_stack((xy_centers,[r["radius"] for r in rings])))
     for start in range(0,len(local),65536):
         tri = local[start:start+65536]
         points = np.vstack((tri.reshape(-1,3),tri.mean(axis=1)))
         xy = points[:,:2]
-        if model["kind"]=="plate":
+        if model["kind"] == "loft":
+            profiles = curve(np.clip(points[:,2],0,dims["height"]))
+            side = np.linalg.norm(xy-profiles[:,:2],axis=1)-profiles[:,2]
+        elif model["kind"]=="plate":
             side = (abs(xy)-np.array([dims["width"],dims["depth"]])/2).max(1)
         else:
             side = np.hypot(*xy.T)-dims["diameter"]/2
@@ -324,6 +338,57 @@ def fit_axis(mesh,origin,axis,tol,info):
     return model
 
 
+def loft_candidate(sections, tol):
+    rings = sections["rings"]
+    if max(r["deviation"] for r in rings) > tol:
+        return None
+    base = np.array(rings[0]["center"])
+    axes = np.array(sections["axes"])
+    dims = {"height":round(sections["height"], 6)}
+    for name,i in [("lower",0),("middle",len(rings)//2),("upper",-1)]:
+        ring = rings[i]
+        dims[name+"_diameter"] = round(ring["radius"]*2, 6)
+        if i:
+            x,y = axes[:2]@(ring["center"]-base)
+            dims[name+"_x"] = round(float(x), 6)
+            dims[name+"_y"] = round(float(y), 6)
+    return dict(kind="loft", base_mm=base.tolist(), axes=axes.tolist(), dimensions=dims,
+                holes=[], sections=len(rings), source_rings=rings)
+
+
+def mesh_loft(mesh, origin, axis, tol):
+    """Require two circular planar ends and 15 complete intermediate rings."""
+    axes = basis(axis)
+    tri = (mesh-origin)@axes.T
+    z = tri[:,:,2]
+    bottom, top = float(z.min()), float(z.max())
+    if top-bottom < 6*tol:
+        return None
+    # Reject axes without a substantial planar cap at both extremes before
+    # intersecting the full mesh. Interior triangulation vertices are ignored.
+    ends = {}
+    for i, level in [(0,bottom),(16,top)]:
+        cap = tri[np.all(abs(z-level)<tol*.1, axis=1),:,:2].reshape(-1,2)
+        if len(cap)<12:
+            return None
+        ends[i] = cap[ConvexHull(cap).vertices]
+        circle(ends[i],tol)
+    rings = []
+    for i,level in enumerate(np.linspace(bottom,top,17)):
+        if i in ends:
+            loop = ends[i]
+        else:
+            loops = section(tri,level)
+            if len(loops)!=1:
+                return None
+            loop = loops[0]
+        pos,radius = circle(loop,tol)
+        center = origin+np.r_[pos,level]@axes
+        error = abs(np.linalg.norm(loop-pos,axis=1)-radius).max()
+        rings.append(dict(center=center.tolist(),radius=float(radius),deviation=float(error)))
+    return loft_candidate(dict(height=top-bottom,axes=axes.tolist(),rings=rings),tol)
+
+
 def recognise(mesh,info,tol=.08):
     if not math.isfinite(tol) or not .005<=tol<=.5:
         raise ValueError("Choose a tolerance from 0.005 to 0.5 mm")
@@ -336,8 +401,12 @@ def recognise(mesh,info,tol=.08):
     if not info["closed"] or info["components"]!=1:
         result["reason"]="Reconstruction needs one closed, connected mesh."
         return result
+    if info.get("loft"):
+        candidate = loft_candidate(info["loft"], tol)
+        if candidate:
+            return dict(result, status="ready",model=candidate)
     if info.get("unsupported_surfaces"):
-        result["reason"]="This STEP has curved features beyond straight cylinders. The original surfaces are retained."
+        result["reason"]="The curved faces do not match a supported profile. The original surfaces are retained."
         return result
     rejected = Counter()
     for axis in axes:
@@ -347,6 +416,14 @@ def recognise(mesh,info,tol=.08):
             return result
         except (ValueError,QhullError,np.linalg.LinAlgError) as error:
             rejected[type(error).__name__ if isinstance(error,QhullError) else str(error)]+=1
-    result["reason"]="No constant plate or disc profile passed all checks. "+next(iter(rejected),"No reliable section.")
+    if "surfaces" not in info:
+        for axis in axes[:3]:
+            try:
+                candidate = mesh_loft(mesh,origin,axis,tol)
+                if candidate:
+                    return dict(result,status="ready",model=candidate)
+            except (ValueError,QhullError,np.linalg.LinAlgError):
+                continue
+    result["reason"]="No supported plate, disc or circular loft passed all checks. "+next(iter(rejected),"No reliable section.")
     result["diagnostics"]=dict(rejected)
     return result

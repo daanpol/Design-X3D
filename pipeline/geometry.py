@@ -2,7 +2,6 @@
 import argparse
 import hashlib
 import json
-import math
 import os
 from pathlib import Path
 import shutil
@@ -13,6 +12,7 @@ import numpy as np
 
 from recognise import read_mesh, recognise, residual, validate_profile
 from solidcraft_export import write_document
+from relationships import apply_edits, describe
 
 CAD = Path(__file__).with_name("geometry_cad.py").resolve()
 FORMATS = {".step", ".stp", ".stl", ".ply"}
@@ -41,6 +41,19 @@ def rebuild(out, report):
     save(out / "model.json", model)
     cad("rebuild", out)
     report["verification"] = load(out / "verification.json")
+    if model["kind"] == "loft":
+        check = report["verification"]
+        model["expected_mm3"] = check["step_volume_mm3"]
+        if report["revision"] == 0:
+            model["volume_error_pct"] = abs(1-model["expected_mm3"]/report["source"]["volume_mm3"])*100
+            model["peak_error_mm"] = check["loft_delta_mm"]
+            if report["format"] in ("stl","ply"):
+                points = read_mesh(out/"preview.stl") - model["base_mm"]
+                measured = residual(points@np.array(model["axes"]).T,model,check["rings"])
+                model["peak_error_mm"] = max(model["peak_error_mm"], measured)
+            if model["peak_error_mm"] > report["tolerance_mm"] or model["volume_error_pct"] > 1:
+                raise ValueError("The reconstructed loft exceeds the source fit tolerance.")
+        save(out / "model.json", model)
 
 
 def inspect(path, out, tolerance):
@@ -59,42 +72,30 @@ def inspect(path, out, tolerance):
     cad("inspect", source, out)
     info = load(out / "metadata.json")
     report = recognise(read_mesh(out / "preview.stl"), info, tolerance)
-    report.update(version=2, id=out.name, root=out.name, parent=None, revision=0,
+    report.update(version=3, id=out.name, root=out.name, parent=None, revision=0,
                   format=ext[1:], source_sha256=digest.hexdigest(), source=info, locked=[])
     if report["status"] == "ready":
         report["measured"] = report["model"]["dimensions"].copy()
+        describe(report)
         try:
             rebuild(out, report)
         except ValueError as exc:
+            report.pop("verification", None)
+            (out/"verification.json").unlink(missing_ok=True)
             report.update(status="inspect", model=None, reason="CAD verification failed. " + str(exc))
     save(out / "report.json", report)
     return report
 
 
-def revise(parent, out, changes, mode):
-    report = load(parent / "report.json")
+def revise(parent, out, changes, mode, protected=None):
+    report = describe(load(parent / "report.json"))
     if report["status"] != "ready":
         raise ValueError("This source is for inspection only")
-    if mode not in ("manual", "propose") or not isinstance(changes, dict) or not changes:
-        raise ValueError("Specify a non-empty set of manual or proposed dimension changes")
-    dims = report["model"]["dimensions"]
-    for key, value in changes.items():
-        if key not in dims or type(value) not in (int, float) or not math.isfinite(value):
-            raise ValueError("Use finite numbers for known dimensions")
-    changed = {k: v for k, v in changes.items() if v != dims[k]}
-    if not changed:
-        raise ValueError("No dimensions changed")
-    if mode == "propose":
-        conflicts = [{"dimension": k, "locked_mm": dims[k], "proposed_mm": v}
-                     for k, v in changed.items() if k in report["locked"]]
-        if conflicts:
-            return dict(status="conflict", parent=report["id"], conflicts=conflicts, proposed=changed)
-    else:
-        report["locked"] = sorted(set(report["locked"]) | set(changed))
-    dims.update(changed)
+    conflict = apply_edits(report, changes, mode, protected)
+    if conflict:
+        return conflict
     validate_profile(report["model"])
-    report.update(id=out.name, parent=report["id"], revision=report["revision"]+1,
-                  changes=changed, mode=mode)
+    report.update(id=out.name, parent=report["id"], revision=report["revision"]+1, mode=mode)
     out.mkdir(parents=True)
     rebuild(out, report)
     save(out / "report.json", report)
@@ -103,7 +104,7 @@ def revise(parent, out, changes, mode):
 
 def field(parent, out, pitch):
     """Voxelise the saved rebuild or a closed source that has no fitted profile."""
-    data = load(parent / "report.json")
+    data = describe(load(parent / "report.json"))
     if data["status"] == "ready":
         model = data["model"]
         source = parent / "recovered.stl"
@@ -123,7 +124,7 @@ def field(parent, out, pitch):
         raise ValueError("Choose a coarser pitch for the 12 million cell preview budget")
     if max(abs(low).max(),abs(high).max())/pitch > 1e6:
         raise ValueError("Move the part closer to the origin before voxelising")
-    smallest = min(model["dimensions"].values()) if model else min(high-low)
+    smallest = min(v for k,v in model["dimensions"].items() if not k.endswith(("_x","_y"))) if model else min(high-low)
     if smallest < 4*pitch:
         raise ValueError("Choose a finer pitch to resolve the smallest dimension with four cells")
     default = CAD.parents[1] / "bin/Release/net10.0/DesignX3D.dll"
@@ -136,14 +137,16 @@ def field(parent, out, pitch):
         raise ValueError("PicoGK conversion failed. Check the Release build and pitch.")
     triangles = read_mesh(out / "field.stl")
     origin = model["base_mm"] if model else data["center_mm"]
-    signed_volume, peak = 0., 0. if model else None
+    has_profile = model and (model["kind"] != "loft" or data["verification"].get("rings"))
+    signed_volume, peak = 0., 0. if has_profile else None
     for i in range(0,len(triangles),65536):
         points = triangles[i:i+65536] - origin
         signed_volume += np.einsum("ij,ij->",points[:,0],np.cross(points[:,1],points[:,2]))/6
-        if model:
-            peak = max(peak,residual(points@np.array(model["axes"]).T,model))
+        if peak is not None:
+            peak = max(peak,residual(points@np.array(model["axes"]).T,model,data["verification"].get("rings")))
     report = dict(id=out.name, parent=data["id"], status="field", source_sha256=data["source_sha256"],
                   locked=data["locked"], dimensions=model["dimensions"] if model else {}, pitch_mm=pitch,
+                  protected=data.get("protected",[]), feature_ids=model["feature_ids"] if model else {},
                   reference="rebuild" if model else "source", reference_volume_mm3=reference,
                   triangles=len(triangles), peak_error_mm=peak, volume_mm3=abs(signed_volume),
                   volume_delta_pct=100*(abs(signed_volume)/reference-1))
@@ -153,12 +156,13 @@ def field(parent, out, pitch):
 
 def solidcraft(parent, out):
     """Export a new, checked derivative. Never update the selected CAD revision."""
-    data = load(parent/"report.json")
+    data = describe(load(parent/"report.json"))
     source, kind, parameters = write_document(parent, out, data)
     cad("check_solidcraft", source, out)
     result = dict(status="solidcraft", id=out.name, parent=data["id"], kind=kind,
                   revision=data["revision"], source_sha256=data["source_sha256"],
                   locked=data["locked"], parameters=parameters,
+                  protected=data.get("protected",[]),feature_ids=(data.get("model") or {}).get("feature_ids",{}),
                   verification=load(out/"verification.json"))
     save(out/"report.json", result)
     return result
@@ -186,12 +190,19 @@ def main():
         edits = load(args.edits)
         if not isinstance(edits, dict):
             raise ValueError("Expected an object with a mode and dimension changes")
-        if edits.get("mode") == "field":
+        if edits.get("mode") == "describe":
+            result = describe(load(args.input.resolve()/"report.json"))
+        elif edits.get("mode") == "refit":
+            prior = load(args.input/"report.json")
+            if prior["status"] != "inspect" or "."+prior["format"] not in FORMATS:
+                raise ValueError("Select an inspection-only import")
+            result = inspect(args.input.resolve()/("source."+prior["format"]),out,prior["tolerance_mm"])
+        elif edits.get("mode") == "field":
             result = field(args.input.resolve(), out, edits.get("pitch"))
         elif edits.get("mode") == "solidcraft":
             result = solidcraft(args.input.resolve(), out)
         else:
-            result = revise(args.input.resolve(), out, edits.get("changes"), edits.get("mode"))
+            result = revise(args.input.resolve(), out, edits.get("changes"), edits.get("mode"), edits.get("protected"))
     print(json.dumps(result, allow_nan=False))
 
 

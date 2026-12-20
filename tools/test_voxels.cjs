@@ -84,8 +84,8 @@ async function test(page) {
   await click("curved");
   await click("fieldTab");
   const loft = await activeField();
-  assert.equal(loft.reference,"source");
-  assert.equal(loft.peak_error_mm,null);
+  assert.equal(loft.reference,"rebuild");
+  assert.ok(loft.peak_error_mm > 0 && loft.peak_error_mm < loft.pitch_mm);
   assert.ok(Math.abs(loft.volume_delta_pct)<1);
   assert.deepEqual(errors,[]);
   console.log("Passed voxel creation, reuse, multiple pitches, revision isolation and curved STEP checks.");

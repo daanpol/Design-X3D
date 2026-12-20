@@ -43,12 +43,19 @@ def script(model):
             center=[0, 0, "Thickness/2"], height=height)
     else:
         raise ValueError("Unsupported profile for SolidCraft")
+    positions = {}
+    for group in model.get("patterns", []):
+        pitch = dimension(group["id"], "PitchDiameter"+group["id"][-2:])
+        for key in group["members"]:
+            positions[key] = [f"{pitch} * ({c/group['source_pcd_mm']:.14f})"
+                              for c in group["source_xy_mm"][key]]
     for n, hole in enumerate(model["holes"], 1):
         key = hole["id"]
         prefix = f"Bore{n:02}"
         x, y = hole["xy_mm"]
+        coords = positions.get(key) or [parameter(prefix+"X", x), parameter(prefix+"Y", y)]
         add("solid.hole", name=f"Through hole {n:02}",
-            position=[parameter(prefix+"X", x), parameter(prefix+"Y", y), height],
+            position=[*coords, height],
             diameter=dimension(key, prefix))
     # Stored axes are world-space rows. SolidCraft uses column vectors.
     matrix = [[*column, offset] for column, offset in zip(zip(*model["axes"]), model["base_mm"])]
@@ -60,7 +67,10 @@ def script(model):
 
 def write_document(parent, out, data):
     cli = executable()
-    if data["status"] == "ready":
+    if data["status"] == "ready" and data["model"]["kind"] == "loft":
+        source = parent/"recovered.step"
+        kind, parameters = "imported", {}
+    elif data["status"] == "ready":
         commands, parameters = script(data["model"])
         source = parent/"recovered.step"
         kind = "parametric"

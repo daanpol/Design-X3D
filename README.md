@@ -1,6 +1,6 @@
-# Design X3D · v0.2
+# Design X3D · v0.3
 
-**New in v0.2** — [Recover CAD](http://127.0.0.1:5230/import.html) fits plates and flanges to STEP solids or triangle meshes. Edit a hole, export a parametric SolidCraft document and compare a PicoGK field with the saved revision. Try the [curved loft](http://127.0.0.1:5230/import.html?example=curved) to transfer a B-spline STEP solid as an imported body. See [recovery setup, examples and limitations](docs/recovery.md).
+**New in v0.3** — [Recover CAD](http://127.0.0.1:5230/import.html) recognises concentric bolt circles and three-section circular lofts. Pin a feature against proposed changes, adjust the pitch diameter or reshape the [curved loft](http://127.0.0.1:5230/import.html?example=curved). Compare the unedited rebuild, saved changes and PicoGK field. See [setup, geometry checks and export limits](docs/recovery.md).
 
 A local workspace for testing a generative engineering pipeline. The first benchmark asks a concrete question. How light can an annular gauge be while keeping the bore, fillet and height fixed and meeting an axial displacement limit?
 

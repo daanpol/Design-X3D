@@ -29,12 +29,25 @@
 #edit h2{margin-bottom:0}
 #edit .note,#inventory{font-size:13px;margin:10px 0}
 #inventory{color:var(--muted);font:13px/1.5 var(--mono);white-space:pre-line}
-.row{display:grid;grid-template-columns:minmax(0,1fr) 77px 94px;align-items:center;padding:3px 4px;gap:7px;border-radius:6px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 67px 89px 26px;align-items:center;padding:3px 4px;gap:7px;border-radius:6px}
+.row label{font-size:13px;cursor:pointer}
+.row input[type=checkbox]{justify-self:center;cursor:pointer;width:16px;height:16px}
+.row:has(input:checked){background:#e2f2ed}
+.row b:last-child{text-align:center}
+.pattern{display:flex;justify-content:space-between;align-items:center;background:#edf6f1;border-radius:8px;gap:8px;padding:7px 8px;flex-wrap:wrap}
+.pattern button{background:none;border:none;color:#00665f;font-size:13px;padding:4px 0}
+.pattern button:hover{text-decoration:underline}
+.pattern label{font-size:12px;display:flex;align-items:center}
+.pattern input[type=number]{width:68px;height:28px}
+#profile .pitchCircle{cursor:pointer;fill:none;stroke:#248d80;stroke-width:2;stroke-dasharray:6 5;vector-effect:non-scaling-stroke}
+#profile .station{fill:#007b73;stroke:transparent;stroke-width:16;vector-effect:non-scaling-stroke;cursor:pointer}
+#profile .station:hover,#profile .station.active{fill:var(--orange)}
+#profile .pitchCircle.active{stroke:var(--orange)}
 .row input[type=number]{width:100%;height:30px}
-#fields{max-height:342px;overflow:auto;scrollbar-width:thin}
+#fields{max-height:376px;overflow:auto;scrollbar-width:thin}
 .row small,.row b:not(:first-child){color:var(--muted);text-align:right;font-size:12px}
 .row small{font:13px var(--mono)}
-.row.locked span::after{content:"🔒";font-size:11px;margin-left:4px}
+.row.locked label::after{content:"🔒";font-size:11px;margin-left:4px}
 .row.active,.row:focus-within{background:#e8f4ee}
 .heading{font-size:12px;color:var(--muted);margin:10px 0 5px}
 .buttons button{flex:1;padding:9px 5px}
@@ -69,7 +82,7 @@
   .imports{gap:5px}
   .imports label{width:100px;font-size:11px}
   .imports input[type=number]{height:37px}
-  .row{grid-template-columns:minmax(0,1fr) 62px 82px;gap:4px}
+  .row{grid-template-columns:minmax(0,1fr) 53px 77px 24px;gap:4px}
 }
 @media(max-width:375px){
   nav a,.row,#home,.switch button{font-size:12px}

@@ -132,9 +132,9 @@ class NativeTests(unittest.TestCase):
         self.assertEqual(before,(source/"report.json").read_bytes())
 
     @unittest.skipUnless((ROOT/"bin/Release/net10.0/DesignX3D.dll").exists(),"Build Release for PicoGK")
-    def test_curved_step_field_uses_original(self):
+    def test_unfitted_step_field_uses_original(self):
         source = self.dir/"loft"
-        report = inspect(ROOT/"wwwroot/loft.step",source,.08)
+        report = inspect(ROOT/"wwwroot/sample/model.step",source,.08)
         self.assertEqual(report["status"],"inspect")
         before = (source/"report.json").read_bytes()
         result = field(source,self.dir/"voxel",.4)

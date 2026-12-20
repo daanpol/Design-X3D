@@ -1,9 +1,9 @@
 import { createViewer } from "./viewer.js";
+import { draft, featureName, loftProfile, relations } from "./features.js";
 
 const $ = id => document.getElementById(id);
 const tabs = [...document.querySelectorAll("[data-view]")];
-const names = {height:"Thickness", width:"Width", depth:"Depth", diameter:"Outer Ø"};
-const label = key => names[key] || "Hole " + key.slice(-2) + " Ø";
+const label = key => featureName(key,report?.model);
 const fmt = (n, precision=3) => Number(n.toFixed(precision)).toString();
 const url = (id, name) => "/geometry/" + id + "/" + name;
 let report, field, viewer, busy = false, mode, buffers = {}, savedFields = [];
@@ -16,7 +16,7 @@ function canVoxelise(data) {
 function controls(working) {
   busy = working;
   $("loading").hidden = !working;
-  for (const id of ["editor","sample","curved","choose","tol","generate","pitch","exportSc"]) $(id).disabled = working;
+  for (const id of ["editor","sample","curved","choose","tol","generate","pitch","exportSc","refit"]) $(id).disabled = working;
   $("savedFields").disabled = working;
   for (const tab of tabs) {
     const view = tab.dataset.view;
@@ -43,7 +43,8 @@ async function post(path, body, type) {
   if (response.status === 409 && json?.conflicts) {
     $("conflict").textContent = json.conflicts.map(c =>
       label(c.dimension) + " is locked at " + fmt(c.locked_mm) + " mm. Proposed " +
-      fmt(c.proposed_mm) + " mm.").join(" ") + " No changes applied. Use Apply & lock to accept the edits yourself.";
+      fmt(c.proposed_mm) + " mm." + (c.protected_by?.length ?
+      " Protected by " + c.protected_by.map(label).join(", ") + "." : "")).join(" ") + " No changes applied.";
     return;
   }
   if (!response.ok || !json) throw Error(typeof json === "string" ? json : "Geometry processing failed. Check the file and local tools.");
@@ -69,21 +70,24 @@ async function sample(curved=false) {
 
 function edit(kind) {
   if (!$("edit").reportValidity()) return;
-  const changes = {};
-  for (const field of $("fields").querySelectorAll("input")) {
-    if (field.value !== field.defaultValue) changes[field.name] = field.valueAsNumber;
+  const {changes,protectedKeys,pinsChanged} = draft();
+  if (pinsChanged && kind !== "manual") {
+    $("feedback").textContent = "Save your pin choices with Apply & lock before trying a proposal.";
+    return;
   }
-  if (!Object.keys(changes).length) {
-    $("feedback").textContent = "Change a dimension to create a revision.";
+  if (!Object.keys(changes).length && !pinsChanged) {
+    $("feedback").textContent = "Change a dimension or pin a feature to create a revision.";
     return;
   }
   task("Verifying a new CAD solid…", () =>
-    post(url(report.id, "edit"), JSON.stringify({mode:kind,changes}), "application/json"));
+    post(url(report.id, "edit"), JSON.stringify({mode:kind,changes,protected:pinsChanged?protectedKeys:undefined}), "application/json"));
 }
 
 function focus(key) {
   for (const row of $("fields").children) row.classList.toggle("active", row.dataset.key === key);
-  for (const hole of $("profile").querySelectorAll(".bore")) hole.classList.toggle("active",hole.dataset.key === key);
+  const group = report.model.patterns.find(p => p.id === key);
+  for (const hole of $("profile").querySelectorAll("[data-key]"))
+    hole.classList.toggle("active",hole.dataset.key === key || !!group?.members.includes(hole.dataset.key));
 }
 
 function drawProfile(model) {
@@ -98,9 +102,14 @@ function drawProfile(model) {
     svg.append(node);
     return node;
   }
+  if (model.kind === "loft") return loftProfile(svg,add,report,key => $("edit").elements.namedItem(key).focus());
   const paint = {fill:"#b8d7ce",stroke:"#176d62","stroke-width":.3};
   if (d.width) add("rect",{x:-w/2,y:-h/2,width:w,height:h,...paint});
   else add("circle",{r:w/2,...paint});
+  for (const group of model.patterns) {
+    const circle = add("circle",{r:d[group.id]/2,class:"pitchCircle","data-key":group.id});
+    circle.onclick = () => $("edit").elements.namedItem(group.id).focus();
+  }
   for (const {id,xy_mm:[x,y]} of model.holes) {
     const r = d[id]/2;
     const node = add("circle",{cx:x,cy:-y,r,class:"bore","data-key":id,tabindex:0,role:"button",
@@ -120,7 +129,13 @@ function inFrame(bytes, data) {
   const axes = m?.axes || [[1,0,0],[0,1,0],[0,0,1]];
   const base = m?.base_mm || data.center_mm;
   const z = m ? Math.max(data.measured.height,m.dimensions.height)/2 : 0;
-  const span = m ? Math.max(...Object.values(m.dimensions),...Object.values(data.measured))
+  const loftSpan = rings => Math.max(...rings.map(r => {
+    const delta = r.center.map((c,i) => c-base[i]);
+    const [x,y,h] = axes.map(axis => axis.reduce((s,v,i) => s+v*delta[i],0));
+    return 2*Math.hypot(Math.hypot(x,y)+r.radius,h-z);
+  }));
+  const span = m?.kind === "loft" ? Math.max(loftSpan(data.verification.rings),loftSpan(m.source_rings))
+                 : m ? Math.max(...Object.values(m.dimensions),...Object.values(data.measured))
                  : Math.hypot(...data.size_mm);
   const factor = 80 / Math.max(span, .001);
   for (let t=96;t<mesh.byteLength;t+=50) for (let i=t;i<t+36;i+=12) {
@@ -145,7 +160,7 @@ async function show(next, reset=false) {
       buffers[next] = inFrame(await res.arrayBuffer(),report);
     }
     viewer ??= createViewer($("model"));
-    viewer.display(buffers[next],{view:"Recovery",design:{height:20}});
+    viewer.display(buffers[next],{view:"Recovery",design:{height:20,loft:report.model?.kind === "loft"}});
     if (reset) viewer.reset("Recovery");
   }
   mode = next;
@@ -156,7 +171,8 @@ async function show(next, reset=false) {
     : next === "baseline" ? "Rebuilt STEP · Unedited R0"
     : next === "cad" ? (report.revision ? "Edited STEP · R" + report.revision : "Rebuilt STEP · Unedited R0")
     : next === "field" ? "PicoGK · R" + report.revision + " · " + field.pitch_mm + " mm" : "Original " + report.format.toUpperCase();
-  $("hint").textContent = flat ? "Select a bore to edit its diameter" : "Drag to orbit · Scroll to zoom";
+  $("hint").textContent = flat ? (report.model.kind === "loft" ? "Select a section line to edit its diameter" :
+    "Select a bore to edit its diameter") : "Drag to orbit · Scroll to zoom";
 }
 
 async function openField(data, display=true) {
@@ -173,7 +189,7 @@ async function openField(data, display=true) {
   $("pitch").value = field.pitch_mm;
   $("fieldNote").textContent = "R" + report.revision + " at " + field.pitch_mm + " mm · " +
     fmt(field.volume_delta_pct,3) + "% volume change" + (field.peak_error_mm == null
-      ? " from source" : " · " + fmt(field.peak_error_mm,4) + " mm peak sampled error");
+      ? (field.reference === "source" ? " from source" : " from loft CAD") : " · " + fmt(field.peak_error_mm,4) + " mm peak sampled error");
   $("fieldFiles").replaceChildren();
   for (const file of ["field.vdb","field.stl","report.json"]) {
     const link = document.createElement("a");
@@ -201,8 +217,9 @@ async function restoreFields(requested) {
 }
 
 function requireSavedDimensions() {
-  if ([...$("fields").querySelectorAll("input")].some(input => input.value !== input.defaultValue))
-    throw Error("Apply or revert the pending dimension changes first.");
+  const {changes,pinsChanged} = draft();
+  if (Object.keys(changes).length || pinsChanged)
+    throw Error("Apply or revert the pending dimension or pin changes first.");
 }
 
 function downloadSolidCraft(data) {
@@ -219,10 +236,14 @@ function downloadSolidCraft(data) {
 
 async function openReport(data) {
   if (!["ready","inspect"].includes(data.status)) throw Error("Choose a CAD revision.");
+  if (data.model && !data.model.feature_ids)
+    return post(url(data.id,"edit"), JSON.stringify({mode:"describe"}), "application/json");
   const reset = data.root !== report?.root;
   report = data;
   buffers = {};
   const m = data.model, source = data.source;
+  const loft = m?.kind === "loft";
+  $("refit").hidden = !(data.version < 3 && !m && canVoxelise(data));
   const canImport = ["step","stp"].includes(data.format) && source.closed && source.components === 1;
   const edited = !!m && data.revision > 0;
   const revision = "R" + data.revision;
@@ -241,7 +262,8 @@ async function openReport(data) {
   $("scBox").hidden = !m && !canImport;
   $("exportSc").hidden = false;
   $("scLinks").hidden = true;
-  $("scNote").textContent = m ? "Editable blank and holes. Locks stay in Design X3D."
+  $("scNote").textContent = loft ? "SolidCraft receives the saved loft as an imported body. FreeCAD retains editable sections."
+    : m ? "Editable blank and holes. Locks stay in Design X3D."
     : "Preserve the STEP geometry as an imported body. Original feature history unavailable.";
   field = null;
   savedFields = [];
@@ -253,43 +275,56 @@ async function openReport(data) {
   if (reset) $("pitch").value = $("pitch").defaultValue;
   $("fieldFiles").replaceChildren();
   $("tol").value = data.tolerance_mm;
-  $("family").textContent = !m ? "Source geometry" : m.kind === "disc" ? "Circular blank" : "Plate";
+  $("family").textContent = !m ? "Source geometry" : loft ? "Circular loft" : m.kind === "disc" ? "Circular blank" : "Plate";
   $("state").textContent = m ? "Verified STEP · R" + data.revision : canImport ? "Original STEP" : "Inspect only";
   $("state").classList.toggle("review", !m);
-  $("description").textContent = m ? m.holes.length + " through-holes · " + m.sections +
+  $("description").textContent = loft ? "3 editable sections · " + m.sections + " measured profiles"
+    : m ? m.holes.length + " through-holes · " + m.sections +
       " sections · " + fmt(data.tolerance_mm) + " mm tolerance" : data.reason;
   const summary = source.surfaces ? Object.entries(source.surfaces).map(([k,v]) =>
     v+" × "+(k === "BSplineSurface" ? "B-spline surface" : k)).join(" · ")
     : (source.closed ? "Closed" : "Open") + " mesh · " + source.components + " component(s)";
-  $("inventory").textContent = m ? (source.surfaces ? "Analytical STEP dimensions" : "Estimated from mesh sections")
+  $("inventory").textContent = loft ? (source.surfaces ? "B-spline" : "Mesh fit") + " · Middle at half height" : m ? (source.surfaces ? "Analytical STEP dimensions" : "Estimated from mesh sections")
     : summary + "\n" + data.size_mm.map(n=>fmt(n,2)).join(" × ") + " mm";
   $("editor").hidden = !m;
   $("fields").replaceChildren();
   $("count").textContent = data.triangles.toLocaleString("en-US");
   $("fitLabel").textContent = !m && source.surfaces ? "STEP faces" : "Initial fit error";
-  $("fitError").textContent = m ? fmt(m.peak_error_mm,4) + " mm"
+  $("fitError").textContent = m ? (m.peak_error_mm < .0001 ? "<0.0001" : fmt(m.peak_error_mm,4)) + " mm"
     : source.surfaces ? Object.values(source.surfaces).reduce((a,b) => a+b,0) : "—";
   const volume = m ? data.verification.step_volume_mm3 : canImport ? source.volume_mm3 : null;
   $("delta").textContent = volume ? fmt(volume/1000,3) + " cm³" : "—";
   $("audit").textContent = "Source fit · SHA-256 " + data.source_sha256.slice(0,12);
   if (m) {
     drawProfile(m);
-    for (const [key,value] of Object.entries(m.dimensions)) {
-      const row = document.createElement("label");
+    const keys = Object.keys(m.dimensions).sort((a,b) => Number(a.startsWith("hole_"))-Number(b.startsWith("hole_")));
+    for (const key of keys) {
+      const value = m.dimensions[key];
+      const row = document.createElement("div");
       row.className = "row" + (data.locked.includes(key) ? " locked" : "");
       row.dataset.key = key;
-      const title = document.createElement("span"), fit = document.createElement("small");
+      const title = document.createElement("label"), fit = document.createElement("small");
       title.textContent = label(key);
+      title.htmlFor = "dim_"+key;
+      title.title = m.feature_ids[key];
       fit.textContent = fmt(data.measured[key]);
       const input = document.createElement("input");
-      Object.assign(input,{type:"number",required:true,name:key,defaultValue:fmt(value,6),min:".01",max:"100000",step:"any"});
+      Object.assign(input,{type:"number",required:true,id:title.htmlFor,name:key,defaultValue:fmt(value,6),
+        min:/_[xy]$/.test(key)?"-100000":".01",max:"100000",step:"any"});
       input.setAttribute("aria-label",label(key) + " in millimetres");
       if (data.locked.includes(key)) input.title = "Locked against proposals";
       input.onfocus = () => focus(key);
       row.onpointerenter = () => focus(key);
-      row.append(title,fit,input);
+      const pin = document.createElement("input");
+      pin.type = "checkbox";
+      pin.dataset.pin = key;
+      pin.defaultChecked = data.protected.includes(key);
+      pin.setAttribute("aria-label","Pin "+label(key));
+      pin.title = "Protect " + label(key) + " from proposed changes";
+      row.append(title,fit,input,pin);
       $("fields").append(row);
     }
+    relations(m,focus);
   }
   $("files").replaceChildren();
   const links = m ? {"recovered.FCStd":"FreeCAD","recovered.step":"STEP","recovered.stl":"STL"} : {"preview.stl":"Mesh"};
@@ -309,6 +344,8 @@ async function openReport(data) {
 
 $("edit").onsubmit = e => { e.preventDefault(); edit("manual"); };
 $("proposal").onclick = () => edit("propose");
+$("refit").onclick = () => task("Checking loft sections…",() =>
+  post(url(report.id,"edit"),JSON.stringify({mode:"refit"}),"application/json"));
 $("exportSc").onclick = () => task("Building and verifying SolidCraft geometry…",() => {
   requireSavedDimensions();
   return post(url(report.id,"edit"), JSON.stringify({mode:"solidcraft"}), "application/json");

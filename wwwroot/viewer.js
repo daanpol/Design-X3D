@@ -57,7 +57,7 @@ export function createViewer(canvas) {
 
   function reset(mode = view) {
     yaw = mode === "Layout" || mode === "Recovery" ? -.18 : mode === "Section" ? -.15 : .24;
-    tilt = mode === "Layout" ? 1.05 : mode === "Recovery" ? .88 : mode === "Section" ? .19 : .47;
+    tilt = mode === "Layout" ? 1.05 : mode === "Recovery" ? (design?.loft ? .38 : .88) : mode === "Section" ? .19 : .47;
     magnification = 1;
     draw();
   }
