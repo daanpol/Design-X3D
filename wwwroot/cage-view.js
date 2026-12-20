@@ -117,6 +117,24 @@ function renderer(canvas) {
   return {upload,draw};
 }
 
+// Draw a family at one scale, sharing a single WebGL context across thumbnails.
+export function thumbnails(){
+  const buffer=document.createElement("canvas");
+  buffer.width=480;buffer.height=260;
+  const scene=renderer(buffer);
+  return (canvas,doc,domain)=>{
+    const yaw=-.32,tilt=.43;
+    const a=Math.sin(yaw),b=Math.cos(yaw),s=Math.sin(tilt),c=Math.cos(tilt);
+    const axes=[[b,-a,0],[a*s,b*s,c],[-a*c,-b*c,s]];
+    const [w,h]=axes.map(axis=>dot(axis.map(Math.abs),domain.size));
+    const zoom=.98*Math.min(buffer.width/w,buffer.height/h);
+    scene.upload(evaluate(doc,65,41),doc,null,false);
+    scene.draw("surface",domain.center,axes,zoom,buffer.width,buffer.height,Math.hypot(...domain.size));
+    canvas.width=buffer.width;canvas.height=buffer.height;
+    canvas.getContext("2d").drawImage(buffer,0,0);
+  };
+}
+
 export function viewport(canvas,overlay,handlers) {
   const scene=renderer(canvas), ctx=overlay.getContext("2d");
   let doc,view,selected,origin,span,w,h,scale,axes,handle,screen=[],queued=false;

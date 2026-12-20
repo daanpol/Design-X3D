@@ -1,4 +1,6 @@
-# Design X3D · v0.7
+# Design X3D · v0.8
+
+**New in v0.8** — [Shape search](http://127.0.0.1:5230/search.html) can use a Gaussian process to select CFD trials. Compare simulated drag and departure from the original in a 3D gallery, inspect the predictions against actual solver results and extend a completed study with three additional simulations. [Read about the two methods, objectives and grid checks](docs/search.md).
 
 **New in v0.7** — [Shape search](http://127.0.0.1:5230/search.html) generates Freeform cage revisions, verifies their STEP solids and uses measured GPU drag to choose the next pair of shapes. Pause after one case or round, or let the search run through a second grid. Pinned controls, perimeter, extrusion and material volume stay fixed. See the [walkthrough, constraints and limitations](docs/search.md).
 

@@ -1,6 +1,7 @@
 import {searchExample,evaluate} from "./surface.mjs";
 import {viewport} from "./cage-view.js";
 import {fieldDisplay} from "./tunnel-view.js";
+import {review,describeMethod} from "./search-review.js";
 
 const $=id=>document.getElementById(id);
 const query=new URLSearchParams(location.search);
@@ -8,7 +9,7 @@ const storeKey="dx3d-search-v7";
 const valid=id=>/^[a-f0-9]{32}$/.test(id);
 const geo=(id,file="report.json")=>"/geometry/"+id+"/"+file;
 const modes=[...document.querySelectorAll("[data-view]")];
-const options=["axis","speed","limit","machine","cycles","rounds"];
+const options=["axis","speed","limit","machine","cycles","rounds","method","penalty"];
 const signed=x=>(x>0?"+":"")+x.toFixed(2)+"%";
 const trialName=r=>r?.index?"R"+r.generation+" · "+r.name:"Original";
 const flowHint="Move over the slice to sample the final field.";
@@ -18,8 +19,9 @@ let working=false,controller,pause=false,installed=false,waitingRun;
 const cache=new Map();
 const cases=()=>state?[...state.rows,...state.fine]:[];
 const reduction=r=>100*(1-r.drag/(r.flow.width===128?state.rows:state.fine)[0].drag);
-const count=()=>4+2*Number($("rounds").value);
+const count=()=>state?.extension?state.extension.inherited+3:4+2*Number($("rounds").value);
 const displayIndex=()=>compare?(cases()[selected]?.flow.width===192?state.rows.length:0):selected;
+const analysis=review(choose,trialName);
 
 function note(text="",error=false){
   $("feedback").textContent=text;
@@ -59,6 +61,7 @@ function locationForStudy(){
 }
 
 function controls(){
+  describeMethod();
   const level=+$("level").value;
   const done=!!state?.verdict;
   const n=cases().length;
@@ -80,6 +83,10 @@ function controls(){
   $("restart").hidden=!state||working;
   $("restart").href=state?"?restart="+state.id+"&level="+level:"?id="+base;
   $("guide").hidden=installed;
+  $("prior").hidden=!state?.extension;
+  if(state?.extension)$("prior").href="?study="+state.extension.parent;
+  $("more").hidden=!done||state.config.rounds>=4;
+  $("extend").disabled=working;
   $("count").textContent=n+" / "+count();
   $("progress").max=count();
   $("progress").value=n;
@@ -117,11 +124,12 @@ async function paint(){
   const job=++paintId;
   const trial=cases()[displayIndex()];
   const geometry=trial?.geometry||base;
+  analysis.select(trial);
   const fluid=mode==="pressure"||mode==="speed";
   $("compare").disabled=!cases()[selected]?.index;
   $("compare").setAttribute("aria-pressed",compare);
   $("compare").textContent=compare?"Show candidate":"Show original";
-  $("candidate").textContent=trialName(trial);
+  $("candidate").textContent=(trial?.index?"D"+trial.index+" · ":"")+trialName(trial);
   $("grid").textContent=trial?trial.flow.width===192?"Fine · 14.2M":"Coarse · 4.2M":original.source.name;
   $("drag").textContent=trial?Number(trial.drag.toPrecision(4)):"—";
   $("saving").textContent=trial?signed(reduction(trial)):"—";
@@ -202,7 +210,7 @@ function comparison(){
     row.classList.toggle("gridBreak",index===state.rows.length);
     btn.textContent=trialName(r);
     row.insertCell().append(btn);
-    row.insertCell().textContent=r.origin==null?"—":trialName(state.rows[r.origin]);
+    row.insertCell().textContent=r.origin==null?(state.rows[r.index]?.forecast?"Model":"—"):trialName(state.rows[r.origin]);
     row.insertCell().textContent=fine?"Fine":"Coarse";
     const cell=row.insertCell(),bar=document.createElement("span"),fill=document.createElement("i");
     bar.className="bar";fill.style.width=100*r.drag/max+"%";bar.append(fill);
@@ -210,17 +218,17 @@ function comparison(){
     const delta=row.insertCell();
     delta.textContent=r.index?signed(reduction(r)):"—";
     if(reduction(r)>0)delta.className="good";
-    for(const text of [r.drift.toFixed(2)+"%",signed(r.volume_error),r.seconds.toFixed(1)+" s"])
+    for(const text of [r.movement_mm?.toFixed(2)??"—",r.drift.toFixed(2)+"%",signed(r.volume_error),r.seconds.toFixed(1)+" s"])
       row.insertCell().textContent=text;
     row.onclick=()=>choose(index);
   });
   const result=state?.verdict;
   $("summary").hidden=!result;
   if(result){
-    const who=trialName(state.rows[result.leader]);
+    const who="D"+result.leader+" · "+trialName(state.rows[result.leader]);
     $("summary").classList.toggle("review",!!result.warnings.length);
     $("decision").textContent=result.leader?who+" · "+result.saving_pct.toFixed(2)+"% less drag on the finer grid":
-      "The original has the lowest drag on the finer grid";
+      "The original ranks first on the finer grid";
     $("warning").textContent=result.warnings.join(" ")||"The same design leads on both grids. Confirm with independent simulation or testing.";
   }
 }
@@ -229,9 +237,14 @@ function leaderIndex(){
   return cases().findIndex(r=>r.flow.width===192&&r.index===state.verdict.leader);
 }
 
+function configure(cfg){
+  const config={method:"pattern",penalty:0,...cfg};
+  for(const id of options)$(id).value=config[id];
+}
+
 function refresh(index){
-  if(state)for(const id of options)$(id).value=state.config[id];
-  intro();controls();comparison();choose(index);
+  if(state)configure(state.config);
+  intro();controls();comparison();analysis.update(state,original);choose(index);
 }
 
 function setStage(text,fraction=0){
@@ -271,7 +284,7 @@ async function run(){
     }
     if(!state){
       setStage("Checking geometry and limits…");
-      const config=Object.fromEntries(options.map(id=>[id,["axis","machine"].includes(id)?$(id).value:+$(id).value]));
+      const config=Object.fromEntries(options.map(id=>[id,["axis","machine","method"].includes(id)?$(id).value:+$(id).value]));
       state=await advance({config});
       refresh(0);
     }
@@ -281,7 +294,7 @@ async function run(){
       setStage("Saving case and checking STEP…",.99);
       state=await advance({previous:state.id,run:waitingRun.id});
       waitingRun=null;
-      refresh(state.verdict?leaderIndex():cases().length-1);
+      refresh(state.verdict?leaderIndex():task.flow.width===128?task.index:cases().length-1);
       const boundary=task.flow.width===128&&task.index>0&&task.index%2===0;
       if(pause||level===0||level===1&&boundary)break;
     }
@@ -293,9 +306,22 @@ async function run(){
   }
 }
 
+async function extend(){
+  if(working||!state?.verdict)return;
+  working=true;
+  controls();note("Checking the next proposal in FreeCAD…");
+  try{
+    state=await request(geo(base,"edit"),{mode:"evolve",previous:state.id,extend:true});
+    note("The next panel is ready. Choose an autonomy level to continue.");
+    refresh(0);
+  }catch(e){note(e.message,true);}
+  finally{working=false;controls();}
+}
+
+$("extend").onclick=extend;
 document.querySelector("form").onsubmit=e=>{e.preventDefault();if(!working&&installed&&!state?.verdict)run();};
 $("level").oninput=()=>{controls();locationForStudy();};
-$("rounds").onchange=controls;
+$("rounds").onchange=$("method").onchange=$("penalty").onchange=controls;
 $("pause").onclick=()=>{pause=true;controls();};
 $("cancel").onclick=()=>controller?.abort();
 $("compare").onclick=()=>{compare=!compare;paint();};
@@ -315,7 +341,7 @@ async function load(){
     if(previous.status!=="evolution"||previous.id!==id)throw Error("Choose a saved shape search.");
     base=previous.parent;
     if(q.has("study"))state=previous;
-    else for(const key of options)$(key).value=previous.config[key];
+    else configure(previous.config);
   }else if(q.has("id"))base=q.get("id");
   if(base!=null){
     if(!valid(base))throw Error("Invalid panel revision.");

@@ -1,4 +1,4 @@
-"""Bounded pattern search on saved Freeform panels, one measured case per step."""
+"""Bounded shape searches on saved Freeform panels, one measured case per step."""
 import hashlib
 import json
 from pathlib import Path
@@ -7,6 +7,7 @@ import uuid
 
 import numpy as np
 from panel_fit import grid, validate
+from surrogate import cost, features, suggest
 
 
 def read(path):
@@ -22,8 +23,12 @@ def key(value):
 
 
 def checked(config):
-    if not isinstance(config, dict) or set(config) != {"axis", "speed", "cycles", "rounds", "limit", "machine"}:
+    if not isinstance(config, dict) or set(config) - {"method", "penalty"} != {"axis", "speed", "cycles", "rounds", "limit", "machine"}:
         raise ValueError("Choose flow, move limit, rounds and machine.")
+    if (config.get("method", "pattern") not in ("pattern", "guided")
+            or type(config.get("penalty", 0)) not in (int, float)
+            or not 0 <= config.get("penalty", 0) <= 100):
+        raise ValueError("Choose a search method and a shape penalty from 0 to 100%.")
     if (config["axis"] not in ("X", "Y", "Z") or type(config["cycles"]) is not int
             or config["cycles"] not in (1, 2, 4)
             or type(config["speed"]) not in (int, float) or not 3 <= config["speed"] <= 60
@@ -66,14 +71,17 @@ def envelope(doc, config):
     return dict(center=((low + high) / 2).tolist(), size=size.tolist(), pitch=float(pitch))
 
 
-def proposal(doc, config, rows):
+def score(row):
+    return row.get("score_n", row["drag"])
+
+
+def pattern(doc, config, rows, free):
     """Probe opposite changes from the same incumbent before moving on."""
-    free = free_controls(doc)
     rows_count, cols = free.shape
     index = len(rows)
     generation = (index + 1) // 2
     sign = 1 if index % 2 else -1
-    incumbent = min(rows[:2*generation-1], key=lambda r: r["drag"])
+    incumbent = min(rows[:2*generation-1], key=score)
     shift = np.array(incumbent["shift"]).reshape(free.shape)
     v, u = np.mgrid[0:rows_count, 0:cols]
     weight = np.sin(np.pi * u / (cols-1)) * np.sin(np.pi * v / (rows_count-1))
@@ -100,12 +108,24 @@ def proposal(doc, config, rows):
                 break
         else:
             raise ValueError("No new direction within the remaining move budget.")
+    return changes.ravel(), dict(name=mode + (" +" if sign > 0 else " −"), origin=incumbent["index"])
+
+
+def proposal(doc, config, rows, fine=()):
+    free = free_controls(doc)
+    if config.get("method") == "guided" and len(rows) >= 3:
+        changes, forecast, name = suggest(doc, config, rows, free, fine)
+        info = dict(name=name, origin=None, forecast=forecast)
+    else:
+        changes, info = pattern(doc, config, rows, free)
+    if (not np.isfinite(changes).all() or np.max(np.abs(changes)) > config["limit"]
+            or np.any(changes[~free.ravel()] != 0)):
+        raise ValueError("The proposed controls violate a lock or move limit.")
     points = [p if not move else (np.array(p) + move * np.array(doc["direction"])).tolist()
-              for p, move in zip(doc["points"], changes.ravel())]
-    candidate = dict(doc, points=points)
-    trial = dict(index=index, generation=generation, name=mode + (" +" if sign > 0 else " −"),
-                 origin=incumbent["index"], shift=changes.ravel().tolist())
-    return candidate, trial
+              for p, move in zip(doc["points"], changes)]
+    trial = dict(index=len(rows), generation=(len(rows)+1)//2, shift=changes.tolist(),
+                 movement_mm=float(np.linalg.norm(features(changes, free.shape))), **info)
+    return dict(doc, points=points), trial
 
 
 def task(state, trial, width):
@@ -132,15 +152,15 @@ def measured(state, run):
 
 
 def verdict(rows, fine):
-    coarse = min(rows, key=lambda x: x["drag"])
-    ranked = sorted(fine, key=lambda x: x["drag"])
+    coarse = min(rows, key=score)
+    ranked = sorted(fine, key=score)
     best, second = ranked[:2]
     base = next(r for r in fine if r["index"] == 0)
-    gap = 100 * (second["drag"] / best["drag"] - 1)
+    gap = 100 * (score(second) / score(best) - 1)
     reasons = []
     if coarse["index"] != best["index"]:
         reasons.append("The ranking changed on the finer grid.")
-    if gap <= max(best["drift"], second["drift"]):
+    if score(second) - score(best) <= max(r["drag"]*r["drift"]/100 for r in (best, second)):
         reasons.append("The gap between the two leaders falls within the observed force drift.")
     if max(r["drift"] for r in fine) > 5:
         reasons.append("Fine-grid force drift exceeds 5%. Extend the averaging time.")
@@ -150,6 +170,30 @@ def verdict(rows, fine):
                 saving_pct=100*(1-best["drag"]/base["drag"]), warnings=reasons)
 
 
+def extend(state, doc, previous):
+    """Fork a completed checkpoint with exactly two new probes and one fine check."""
+    cfg = state["config"]
+    if not state["verdict"] or state["next"] or cfg["rounds"] >= 4:
+        raise ValueError("Extend a completed study with fewer than four rounds.")
+    rows, fine = state["rows"], state["fine"]
+    for row in rows + fine:
+        if "movement_mm" not in row:
+            row["movement_mm"] = float(np.linalg.norm(features(row["shift"], (doc["rows"], doc["cols"]))))
+    state["extension"] = dict(parent=previous, inherited=len(rows)+len(fine),
+                              method=cfg.get("method", "pattern"), pairs=len(fine))
+    state["config"] = checked(dict(cfg, method="guided", rounds=cfg["rounds"]+1))
+    state.update(version=8, verdict=None)
+
+
+def finalist(rows, fine, config):
+    # The second GP models the discrepancy on the previously measured pairs.
+    # Replace the coarse prediction with the new observation before promoting.
+    def estimate(r):
+        return (r["drag"] + r["forecast"]["correction_n"]
+                + cost(r["movement_mm"], config, fine[0]["drag"]))
+    return min(rows[-2:], key=estimate)
+
+
 def evolve(parent, out, edits, build_panel):
     """Append an immutable checkpoint. Never accept client-provided forces or control nets."""
     base = read(parent/"report.json")
@@ -157,32 +201,45 @@ def evolve(parent, out, edits, build_panel):
         raise ValueError("Start from a verified Freeform solid.")
     doc = read(parent/"panel.json")
     digest = hashlib.sha256((parent/"panel.json").read_bytes()).hexdigest()
+    extending = edits.get("extend") is True
+    if extending and ("previous" not in edits or "run" in edits):
+        raise ValueError("Extend a completed checkpoint without supplying a new measurement.")
     if "previous" not in edits:
         config = checked(edits.get("config"))
         domain = envelope(doc, config)
-        state = dict(status="evolution", version=7, study=out.name, parent=parent.name,
+        state = dict(status="evolution", version=8, study=out.name, parent=parent.name,
                      panel_sha256=digest, previous=None, config=config, domain=domain,
                      pins=doc["pins"], free=int(free_controls(doc).sum()), rows=[], fine=[],
                      volume=base["panel"]["volume_mm3"], depth=doc["depth"], verdict=None)
         baseline = dict(index=0, generation=0, name="Original", origin=None,
-                        geometry=parent.name, shift=[0.0]*len(doc["points"]))
+                        geometry=parent.name, shift=[0.0]*len(doc["points"]), movement_mm=0.)
         state["next"] = task(state, baseline, 128)
     else:
         previous = key(edits["previous"])
         state = read(parent.parent/previous/"report.json")
         if (state.get("status") != "evolution" or state["id"] != previous
-                or state["parent"] != parent.name or state["panel_sha256"] != digest or not state["next"]):
-            raise ValueError("Select an unfinished study for this exact revision.")
+                or state["parent"] != parent.name or state["panel_sha256"] != digest):
+            raise ValueError("Select a study for this exact revision.")
         state["previous"] = previous
-        run_id = key(edits.get("run"))
-        run = read(parent.parent.parent/"tunnel"/run_id/"report.json")
-        if run.get("id") != run_id:
-            raise ValueError("Invalid tunnel result.")
-        trial = measured(state, run)
+        if extending:
+            extend(state, doc, previous)
+        elif not state["next"]:
+            raise ValueError("This study has finished.")
         rows, fine, config = state["rows"], state["fine"], state["config"]
-        (rows if trial["flow"]["width"] == 128 else fine).append(trial)
+        if not extending:
+            run_id = key(edits.get("run"))
+            run = read(parent.parent.parent/"tunnel"/run_id/"report.json")
+            if run.get("id") != run_id:
+                raise ValueError("Invalid tunnel result.")
+            trial = measured(state, run)
+            group = rows if trial["flow"]["width"] == 128 else fine
+            if "movement_mm" not in trial:
+                trial["movement_mm"] = float(np.linalg.norm(features(trial["shift"], (doc["rows"], doc["cols"]))))
+            base_force = group[0]["drag"] if group else trial["drag"]
+            trial["score_n"] = trial["drag"] + cost(trial["movement_mm"], config, base_force)
+            group.append(trial)
         if len(rows) < 1 + 2 * config["rounds"]:
-            candidate, next_case = proposal(doc, config, rows)
+            candidate, next_case = proposal(doc, config, rows, fine)
             check = validate(candidate, doc)
             if abs(check["expected_volume_mm3"] / state["volume"] - 1) > 1e-6:
                 raise ValueError("The proposed panel changed the material volume.")
@@ -191,15 +248,22 @@ def evolve(parent, out, edits, build_panel):
                         checkpoint=out.name, index=next_case["index"]))
             state["next"] = task(state, dict(**next_case, geometry=path.name), 128)
         else:
-            finalists = sorted(rows[1:], key=lambda r: r["drag"])[:2]
-            queue = [rows[0], *finalists]
-            if len(fine) == len(queue):
+            if state.get("extension"):
+                done = len(fine) > state["extension"]["pairs"]
+                if not done:
+                    target = finalist(rows, fine, config)
+            else:
+                queue = [rows[0], *sorted(rows[1:], key=score)[:2]]
+                done = len(fine) == len(queue)
+                if not done:
+                    target = queue[len(fine)]
+            if done:
                 state["next"] = None
                 state["verdict"] = verdict(rows, fine)
             else:
-                target = queue[len(fine)]
                 state["next"] = task(state, {k: target[k] for k in (
-                    "index", "generation", "name", "origin", "shift", "geometry")}, 192)
+                    "index", "generation", "name", "origin", "shift", "geometry", "movement_mm")
+                    if k in target}, 192)
     state["id"] = out.name
     out.mkdir(parents=True)
     (out/"report.json").write_text(json.dumps(state, allow_nan=False), encoding="utf-8")

@@ -21,7 +21,7 @@
   <main class="wrap">
     <div class="intro">
       <div>
-        <div class="kicker">Generative design &nbsp; / &nbsp; v0.7</div>
+        <div class="kicker">Generative design &nbsp; / &nbsp; v0.8</div>
         <h1>Shape search</h1>
         <p>Reduce drag while keeping the perimeter, pins and material volume fixed.</p>
       </div>
@@ -65,8 +65,26 @@
         </div>
       </div>
       <form>
-        <div class="line"><h2>Search settings</h2><a id="restart" hidden>New search ↗</a></div>
+        <div class="line"><h2 id="formTitle">Search settings</h2><a id="restart" hidden>New search ↗</a></div>
+        <div id="recap" hidden>
+          <div class="kicker" id="methodLabel"></div>
+          <div id="metrics"></div>
+          <div id="conditions"></div>
+          <div id="takeaway"></div>
+          <div id="more" hidden>
+            <button type="button" id="extend">Prepare another round</button>
+            <p class="formNote">Reuse this study. Review the next proposal before starting three more GPU runs.</p>
+          </div>
+          <a href="#designs">Compare designs ↓</a>
+        </div>
+        <div id="setup">
         <fieldset id="settings" disabled>
+          <label class="line">Method<select id="method"><option value="guided">Surrogate guided</option><option value="pattern">Pattern search</option></select></label>
+          <label class="line">Shape penalty<select id="penalty">
+            <option value="0">0% · Drag only</option><option value="10">10% · Light</option>
+            <option value="25">25% · Moderate</option><option value="50">50% · Strong</option><option value="100">100% · Highest</option>
+          </select></label>
+          <p class="formNote" id="objective"></p>
           <label class="line">Flow along<select id="axis"><option>X</option><option>Y</option><option>Z</option></select></label>
           <label class="line">Airspeed (m/s)<input id="speed" type="number" value="20" min="3" max="60" step="any" required></label>
           <label class="line">Max control move (mm)<input id="limit" type="number" min=".1" max="50" step=".1" value="16" required></label>
@@ -90,6 +108,9 @@
         </div>
         <div class="line" id="tracker"><span id="stage">Loading panel…</span><b id="count"></b></div>
         <progress id="progress" value="0"></progress>
+        <div id="pending" hidden></div>
+        </div>
+        <a id="prior" hidden>Previous study ↗</a>
         <p id="feedback" aria-live="polite"></p>
         <a id="guide" hidden href="https://github.com/daanpol/Design-X3D/blob/main/docs/tunnel.md">Install local GPU solver ↗</a>
       </form>
@@ -99,10 +120,36 @@
       <button id="leader">View leader</button>
     </div>
     <section id="results" hidden>
+      <section id="designs">
+        <div class="line heading">
+          <h2>Design gallery</h2>
+          <div id="resolution" class="switch" aria-label="Gallery grid">
+            <button type="button" data-width="128">Coarse</button>
+            <button type="button" data-width="192">Fine</button>
+          </div>
+        </div>
+        <div id="gallery"></div>
+        <div id="analytics">
+          <article id="trade">
+            <div class="line"><h3>Drag vs. shape change</h3><span id="plotGrid"></span></div>
+            <svg id="frontier" viewBox="0 0 540 235" role="group" aria-label="Simulated drag versus RMS movement"></svg>
+            <div class="line preference">
+              <label for="weight">Shape penalty</label><input id="weight" type="range" min="0" max="100" step="1" value="0">
+              <output id="weightValue"></output><button type="button" id="prefer"></button>
+            </div>
+            <p class="note">Slide to re-rank the displayed CFD results without running new cases. The line joins designs that trade less drag for more movement.</p>
+          </article>
+          <article id="predictions">
+            <div class="line"><h3>Prediction check</h3><span>Coarse grid</span></div>
+            <div id="predictionRows"></div>
+            <p id="predictionNote" class="note"></p>
+          </article>
+        </div>
+      </section>
       <div class="line heading"><h2>Candidate comparison</h2><a id="report" download="search.json">Study JSON ↓</a></div>
       <div class="tableWrap">
         <table>
-          <thead><tr><th>Design</th><th>From</th><th>Grid</th><th>Mean drag (N)</th><th>Reduction</th><th>Drift</th><th>Mask ΔV</th><th>Tunnel time</th></tr></thead>
+          <thead><tr><th>Design</th><th>From</th><th>Grid</th><th>Mean drag (N)</th><th>Reduction</th><th>RMS (mm)</th><th>Drift</th><th>Mask ΔV</th><th>Tunnel time</th></tr></thead>
           <tbody id="rows"></tbody>
         </table>
       </div>
@@ -110,8 +157,8 @@
     </section>
     <section class="proof">
       <div><h3>Fixed geometry</h3><p id="fixed"></p></div>
-      <div><h3>Search method</h3><p>Each round tests opposite changes in crown height or bias along the flow. The next pair starts from the lowest drag measured so far.</p></div>
-      <div><h3>Grid check</h3><p>Screen at 4.2 million cells. Repeat the original and two leading alternatives at 14.2 million. Treat changes as estimates until independently validated.</p></div>
+      <div><h3>Search method</h3><p id="methodNote"></p></div>
+      <div><h3>Grid check</h3><p>Screen at 4.2 million cells. Repeat the original and two leading alternatives at 14.2 million. Each extension checks one additional design. Treat changes as estimates until independently validated.</p></div>
     </section>
     <footer><span>Design X3D · Shape search</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/search.md">Method &amp; limits ↗</a></footer>
   </main>
