@@ -13,7 +13,7 @@
 <body>
   <header><div class="wrap line">
     <a class="brand" href="./"><img src="mark.svg" width="31" height="31" alt="">Design X3D</a>
-    <nav><a href="./">Pipeline</a><a href="import.html">Recover CAD</a><a href="cage.html">Freeform</a><a href="aero.html">Aero</a><a href="tunnel.html">Tunnel</a><a href="search.html">Search</a><a href="structure.html" aria-current="page">Topology</a><a href="lab.html">Study lab</a></nav>
+    <nav><a href="studio.html">Workspace</a><a href="./">Pipeline</a><a href="import.html">Recover CAD</a><a href="cage.html">Freeform</a><a href="aero.html">Aero</a><a href="tunnel.html">Tunnel</a><a href="search.html">Search</a><a href="structure.html" aria-current="page">Topology</a><a href="lab.html">Study lab</a></nav>
     <a class="docs" href="design.html">2D studio ↗</a>
   </div></header>
   <main class="wrap">
@@ -25,6 +25,7 @@
       </div>
       <div class="line actions">
         <button id="sample">Example arm</button>
+        <button id="workspace" disabled>Open in workspace ↗</button>
         <a href="import.html">PLY or STEP ↗</a>
         <button id="upload">Open STL ↑</button><input id="file" type="file" accept=".stl" hidden>
       </div>
@@ -96,15 +97,12 @@
       </form>
     </div>
     <section id="surfacePanel" hidden>
-      <div class="line"><div><div class="kicker">PicoGK &nbsp; / &nbsp; Implicit geometry</div><h2>Surface &amp; infill</h2></div>
-      <div class="line"><button id="smooth">Smooth solid</button><button id="gyroid">Graded gyroid</button></div></div>
+      <div class="line"><div><div class="kicker">PicoGK &nbsp; / &nbsp; Implicit geometry</div><h2>Solid reconstruction</h2></div>
+      <div class="line"><button id="smooth">Smooth solid</button></div></div>
       <div class="surfaceInputs">
         <label>Pitch (mm)<input type="number" id="pitch" step=".01" min=".02" value=".36"></label>
-        <label>Period (mm)<input type="number" id="period" step=".1" min="1" value="10"></label>
-        <label>Min wall (mm)<input type="number" id="thin" step=".01" min=".04" value="1.6"></label>
-        <label>Max wall (mm)<input type="number" id="thick" step=".01" min=".04" value="2.8"></label>
       </div>
-      <p class="note" id="finishStatus" role="status">Grade wall thickness using the maximum stress across load cases. Protected volumes stay solid.</p>
+      <p class="note" id="finishStatus" role="status">Retained members are fully dense. Protected regions stay solid.</p>
     </section>
     <section id="progress" hidden>
       <div class="line"><h2>Material evolution</h2><span id="device"></span></div>

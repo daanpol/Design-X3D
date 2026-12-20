@@ -3,6 +3,7 @@ import {structureView} from "./structure-view.js";
 import {protection,recognised,armFeatures} from "./interfaces.mjs";
 import {finishBody} from "./structure-finish.mjs";
 import {readStl} from "./mesh.js";
+import {create} from "./projects.mjs";
 const $=id=>document.getElementById(id);
 const put=(id,t)=>$(id).textContent=t;
 const fmt=(x,n=1)=>Number(x).toFixed(n);
@@ -72,7 +73,7 @@ function clear(){
   pause();result=original=null;frames=[];mode="original";
   finished=null;$("surfacePanel").hidden=$("finishBar").hidden=true;
   $("finishStatus").classList.remove("alert");
-  put("finishStatus","Grade the walls by peak stress across all cases. Protected volumes stay solid.");
+  put("finishStatus","Smooth the topology while keeping all retained members fully dense.");
   $("comparison").hidden=$("progress").hidden=true;
   $("frame").max=$("frame").value=1;
   $("display").value="zones";brush=0;
@@ -92,11 +93,12 @@ function buttons(){
   $("sample").disabled=$("upload").disabled=!!worker||!!marks.length;
   $("run").hidden=!!worker;$("stop").hidden=!worker;
   $("run").disabled=!g;
+  $("workspace").disabled=!g||!!worker||finishing;
   $("play").disabled=!!worker;$("frame").disabled=!!worker;
   $("display").disabled=mode==="density"||mode==="surface";
   for(const option of $("display").options)if(["stress","motion"].includes(option.value))option.disabled=!original;
   $("part").style.cursor=brush?"crosshair":"grab";
-  $("smooth").disabled=$("gyroid").disabled=finishing||!!worker;
+  $("smooth").disabled=finishing||!!worker;
   $("verify").disabled=finishing||!!worker;
   if(finishing)$("inputs").disabled=$("upload").disabled=$("run").disabled=$("sample").disabled=true;
   if(finishing||worker?.checking){
@@ -237,11 +239,10 @@ function generate(){
       put("device",platform+" · "+fmt(elapsed,2)+" s");
       const risk=$("verdict").classList.contains("risk");
       tell((warning?warning+" ":"")+platform+" · "+fmt(elapsed,2)+" s · "+(risk?"High flexibility. Review the solid comparison.":s.steps+" steps · "+(s.extra.length+1)*(s.steps+2)+" FEA solves."),risk);
-      if(["gyroid","smooth"].includes(demoFinish)){
-        const auto=demoFinish;demoFinish=null;
-        makeSurface(auto).then(()=>{
+      if(demoFinish){
+        demoFinish=null;
+        makeSurface().then(()=>{
           if(!finished||mode!=="surface")return;
-          if(auto==="gyroid"){$("cut").value=46;$("cut").oninput();}
           verify();
         });
       }
@@ -291,10 +292,9 @@ function report(){
     original:solid(original),final:solid(result.final),complianceHistory:result.history};
   download("structure.json",new Blob([JSON.stringify(d)],{type:"application/json"}));
 }
-async function makeSurface(modeName){
+async function makeSurface(){
   if(finishing||worker||!result)return;
-  const baseline=result,options={mode:modeName};
-  for(const name of ["pitch","thin","thick","period"])options[name]=+$(name).value;
+  const baseline=result,options={mode:"smooth",pitch:+$("pitch").value};
   const status=$("finishStatus");
   status.classList.remove("alert");
   pause();finishing=true;buttons();
@@ -306,15 +306,15 @@ async function makeSurface(modeName){
     const bytes=await response.arrayBuffer();
     if(result!==baseline)return;
     const mesh=readStl(bytes);
-    const summary={...options,reference:+response.headers.get("X-Reference-MPa"),
+    const summary={...options,
       volume:+response.headers.get("X-Volume-Cm3"),fragments:+response.headers.get("X-Fragments-Mm3"),
       faces:+response.headers.get("X-Faces")};
     finished={bytes,summary};pause();brush=0;mode="surface";
     $("key").hidden=$("scale").hidden=$("pairLabels").hidden=true;$("finishBar").hidden=false;
     $("display").value="plain";
     $("cut").value=0;$("cut").oninput();
-    view.surface(g,mesh,modeName==="gyroid");
-    const name=modeName==="gyroid"?"Stress-graded gyroid":"Smooth solid";
+    view.surface(g,mesh,false);
+    const name="Smooth solid";
     put("name",name);put("finishName",name+" · "+num(summary.faces)+" triangles");
     put("size",options.pitch+" mm · PicoGK");
     put("mass",fmt(summary.volume*settings().density)+" g");put("stiffness","Unsolved");put("motion","Unsolved");
@@ -322,7 +322,6 @@ async function makeSurface(modeName){
     put("verification","");
     put("tip","Rotate to inspect · choose a load tool to return to the original grid.");
     put("finishStatus",name+" · "+fmt(summary.volume,2)+" cm³"+
-      (summary.reference?" · "+options.thin+"–"+options.thick+" mm nominal walls · P95 "+fmt(summary.reference,2)+" MPa":"")+
       " · "+fmt(summary.fragments,3)+" mm³ of detached fragments removed. Check hole dimensions and drainage.");
     $("viewport").scrollIntoView({block:"center"});
   }catch(e){if(result===baseline){status.classList.add("alert");put("finishStatus",e.message);}}
@@ -343,8 +342,7 @@ function verify(){
     $("display").disabled=mode==="surface";
     if(m.error)return put("verification",m.error);
     const v=job.summary.verification=m.verification;
-    const wall=job.summary.thin/v.pitch;
-    const note=job.summary.mode==="gyroid"&&wall<3?" Under-resolved walls ("+fmt(wall)+" cells). Treat as exploratory.":" Check mesh convergence.";
+    const note=" Check mesh convergence.";
     const movement=Math.max(...v.checks.map(c=>c.maxMove));
     const work=v.checks.reduce((sum,c,i)=>sum+c.work*result.final.checks[i].weight,0)/
       result.final.checks.reduce((sum,c)=>sum+c.weight,0);
@@ -362,12 +360,21 @@ async function start(){
   view=structureView($("part"),mark);
   $("verify").onclick=verify;
   $("addCase").onclick=addCase;
-  $("smooth").onclick=()=>makeSurface("smooth");
-  $("gyroid").onclick=()=>makeSurface("gyroid");
+  $("smooth").onclick=makeSurface;
   $("saveFinish").onclick=()=>download(finished.summary.mode+".stl",new Blob([finished.bytes],{type:"model/stl"}));
   $("cut").oninput=()=>{view.cut(+$("cut").value/100);put("cutLabel",$("cut").value+"%");};
   $("setup").onsubmit=e=>{e.preventDefault();generate();};
   $("fit").onclick=()=>view.reset();
+  $("workspace").onclick=async()=>{
+    if(!$("setup").reportValidity())return;
+    $("workspace").disabled=true;
+    try{
+      const s=settings();
+      delete s.protected;
+      const p=await create({g,s,features,sourceName,sourceUrl:location.pathname+location.search,source});
+      location.assign("studio.html?project="+p.id);
+    }catch(e){tell(e.message,true);buttons();}
+  };
   $("undo").onclick=()=>{marks.pop();clear();info();redraw();tell("Mark removed. Generate to check the revision.");};
   $("stop").onclick=()=>{
     if(worker?.checking){

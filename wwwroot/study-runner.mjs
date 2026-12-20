@@ -1,0 +1,67 @@
+import {finishBody} from "./structure-finish.mjs";
+import {score,finishOptions,millAccess} from "./studio.mjs";
+import {read} from "./projects.mjs";
+
+function solve(data,signal,progress){
+  signal.throwIfAborted();
+  const worker=new Worker("structural-worker.js",{type:"module"});
+  let stop;
+  return new Promise((resolve,reject)=>{
+    stop=()=>reject(signal.reason);
+    signal.addEventListener("abort",stop,{once:true});
+    let engine;
+    worker.onerror=e=>reject(Error(e.message));
+    worker.onmessage=({data:m})=>{
+      if(m.error)reject(Error(m.error));
+      if(m.engine){engine=m.engine;progress("Solving the source · "+engine);}
+      if(m.step)progress("Iteration "+m.step+" / "+data.s.steps+" · "+engine);
+      if(m.result||m.verification)resolve({...m,engine});
+    };
+    worker.onmessageerror=()=>reject(Error("Solver data transfer failed."));
+    worker.postMessage(data);
+  }).finally(()=>{signal.removeEventListener("abort",stop);worker.terminate();});
+}
+export async function post(url,body,signal,type="application/json"){
+  const response=await fetch(url,{method:"POST",body,signal,headers:{"X-Design-Run":"1","Content-Type":type}});
+  if(!response.ok)throw Error(await response.json().catch(()=>"Local generator unavailable."));
+  return response;
+}
+export async function trial(m,run,step,signal,progress){
+  const {g,s,zones,features}=m;
+  const b=run.brief,mill=b.machine==="mill";
+  const item={...step,id:crypto.randomUUID()},start=performance.now();
+  let payload;
+  if(step.kind==="voxel"){
+    const {result,engine}=await solve({s:{...s,fraction:step.keep/100},g},signal,progress);
+    const {original,final,history}=result;
+    if(zones.some((v,i)=>v&&!final.mask[i]))throw Error("A locked voxel is missing. Rejecting this candidate.");
+    Object.assign(item,{engine,mass:final.mass,checks:final.checks,original:original.checks,history,
+      span:g.dims.map(v=>v*g.h),hidden:mill?millAccess(g,final.mask):0});
+    payload={original,final};
+  }else if(step.kind==="smooth"){
+    progress("Building the "+step.kind+" surface in PicoGK…");
+    const {final}=await read(step.parent,true);
+    const options=finishOptions(g);
+    const body=finishBody(g,zones,final,options,features);
+    const res=await post("/structure/finish",body,signal);
+    const bytes=await res.arrayBuffer();
+    const volume=Number(res.headers.get("X-Volume-Cm3"));
+    Object.assign(item,{mass:volume*s.density,options,volume,faces:Number(res.headers.get("X-Faces")),
+      fragments:Number(res.headers.get("X-Fragments-Mm3"))});
+    progress("Rechecking the new mesh on a fresh WebGPU grid…");
+    // Reserve room for the full envelope even on nearly cubic inputs.
+    const scale=Math.min(Math.cbrt(1120000*g.h**3/volume),Math.cbrt(2260000/g.cells.length));
+    const resFine=Math.min(240,Math.floor(scale*Math.max(...g.dims)));
+    const {verification:v,fields}=await solve({s,g,bytes,verify:true,res:resFine,overlay:true,mill},signal,progress);
+    Object.assign(item,{engine:v.engine,checks:v.checks,span:v.span,hidden:v.hidden,
+      verification:v,checked:true,unmapped:fields.misses});
+    if(v.missing)throw Error(v.missing+" protected cell centres missing. Keep the voxel design or refine the mesh.");
+    payload={bytes,fields};
+  }else throw Error("Generative studies require solid geometry.");
+  signal.throwIfAborted();
+  item.peak=Math.max(...item.checks.map(c=>c.peak));
+  item.move=Math.max(...item.checks.map(c=>c.maxMove));
+  item.reasons=score(b,run.baseline,item);
+  item.seconds=(performance.now()-start)/1000;
+  return {item,payload};
+}

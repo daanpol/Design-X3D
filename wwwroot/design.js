@@ -2,7 +2,8 @@ import {createViewer} from "./viewer.js";
 const $ = id => document.getElementById(id);
 const value = id => Number($(id).value);
 let viewer, solver, frames, problem, timer, replay, mesh, busy = false, revision = 0;
-let mode = "gyroid", want3D = true, dirty = false;
+const mode = "solid";
+let want3D = true, dirty = false;
 let alternatives = [];
 
 function control(group, id, name, min, max, step, start, unit) {
@@ -15,11 +16,6 @@ function control(group, id, name, min, max, step, start, unit) {
   input.update = () => box.querySelector("output").value = input.value + unit;
   input.update();
   input.oninput = () => {
-    if (value("thin")>value("thick")) {
-      const other = $(id==="thin" ? "thick" : "thin");
-      other.value = input.value;
-      other.update();
-    }
     input.update();
     if (group==="structure") schedule();
     else rebuild();
@@ -30,9 +26,6 @@ control("structure","fraction","Material budget",25,70,1,44,"%");
 control("structure","radius","Filter radius",1.5,4,.25,2.25," cells");
 control("structure","hole","Central opening",0,20,4,0," mm");
 control("geometry","depth","Depth",6,18,1,12," mm");
-control("geometry","cell","Cell size",6,16,1,9," mm");
-control("geometry","thin","Minimum wall",.7,1.6,.1,.8," mm");
-control("geometry","thick","Maximum wall",.8,2,.1,1.7," mm");
 
 function density(frame, canvas = $("density")) {
   const ctx = canvas.getContext("2d");
@@ -115,8 +108,7 @@ async function generate() {
   busy = true;
   const job = revision;
   try {
-    const body = {density:frames[value("step")].rho, mode, cell:value("cell"),
-      minWall:value("thin"),maxWall:value("thick"),depth:value("depth")};
+    const body = {density:frames[value("step")].rho, mode, depth:value("depth")};
     const res = await fetch("/topology",{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify(body)});
     if (res.status===400) throw Error(await res.json());
@@ -234,14 +226,6 @@ function compareLayouts() {
   }
 }
 
-function material(next) {
-  mode = next;
-  for (const key of ["gyroid","solid"]) $(key).setAttribute("aria-pressed",mode===key);
-  for (const id of ["thin","thick","cell"]) $(id).parentElement.hidden = mode==="solid";
-  $("description").textContent = mode==="solid" ? "Extrude the region above 50% density to the selected depth." :
-    "Inspect the open faces to see the gyroid. Denser regions get thicker walls.";
-  rebuild();
-}
 
 $("step").oninput = () => { stopReplay(); selectFrame(value("step")); rebuild(); };
 $("replay").onclick = () => {
@@ -256,8 +240,6 @@ $("replay").onclick = () => {
   },110);
 };
 $("support").onchange = schedule;
-$("solid").onclick = () => material("solid");
-$("gyroid").onclick = () => material("gyroid");
 $("two").onclick = () => { want3D = false; show(false); $("status").textContent=""; };
 $("three").onclick = () => {
   stopReplay();
@@ -272,7 +254,6 @@ $("reset").onclick = () => {
   viewer?.reset("Layout");
   want3D = true;
   schedule();
-  material("gyroid");
 };
 $("save").onclick = () => {
   if (!mesh) return;

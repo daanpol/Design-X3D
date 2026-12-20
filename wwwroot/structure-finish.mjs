@@ -3,26 +3,24 @@ import {dirs,lookup} from "./volume.mjs";
 // stresses to the local PicoGK process. Never send a relaxed iteration.
 export function finishBody(g,zones,final,settings,features=[]){
   const {dims:size,origin,h}=g;
-  const {mode,pitch,thin,thick,period}=settings;
+  const {mode,pitch}=settings;
+  if(mode!=="smooth")throw Error("Generative studies require a solid finish.");
   if(!(pitch>=.02&&pitch<=h/2))throw Error("Choose a pitch between 0.02 and "+(h/2).toFixed(3)+" mm.");
   if(size.reduce((v,n)=>v*(n*h/pitch+10),1)>32e6)
     throw Error("Increase pitch to stay under 32 million padded samples.");
-  if(mode==="gyroid"&&!(thin>=pitch*2&&thick>=thin&&thick<period*.45))
-    throw Error("Use walls at least two pitches thick and below 45% of the period.");
-  const flags=new Uint8Array(g.cells.length),stress=new Array(flags.length).fill(0);
+  const flags=new Uint8Array(g.cells.length);
   for(let j=0;j<flags.length;j++){
     const i=g.cells[j];
     if(i<0)continue;
     if(zones[i]&&!final.mask[i])throw Error("Protected volume missing from result.");
     if(final.mask[i]){
       flags[j]=zones[i]?2:1;
-      stress[j]=Number(final.stress[i].toPrecision(6));
     }
   }
   let binary="";
   for(let k=0;k<flags.length;k+=16384)binary+=String.fromCharCode(...flags.subarray(k,k+16384));
   const bores=features.filter(f=>f.on&&f.type==="bore"&&f.through);
-  return JSON.stringify({size,origin,h,mode,pitch,thin,thick,period,flags:btoa(binary),stress,bores});
+  return JSON.stringify({size,origin,h,mode,pitch,flags:btoa(binary),bores});
 }
 
 // Project fine exposed faces back onto their original world-space patches.

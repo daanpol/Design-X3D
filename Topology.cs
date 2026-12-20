@@ -4,31 +4,25 @@ using static System.MathF;
 
 namespace GenerativeModeling;
 
-// Map a plane-stress density solution to a constant-depth, solid or open lattice concept.
+// Map a plane-stress density solution to a constant-depth, solid concept.
 // Density samples are located at element centres in a 96 × 48 mm design rectangle.
-sealed record Topology(float[] Density, string Mode, float Cell, float MinWall, float MaxWall, float Depth)
+sealed record Topology(float[] Density, string Mode, float Depth)
 {
     sealed class Layout(FieldGrid grid, Topology design) : IImplicit
     {
-        readonly GradedGyroid sheet = new(grid, design.Cell, design.MinWall, design.MaxWall, 1, 1);
         public float fSignedDistance(in Vector3 p)
         {
             float density = grid.Sample(p);
-            // Approximate distance in the transition band. Preserve a connected
-            // contour around openings and keep the two large faces exposed.
             float outer = Max(Abs(p.X)-48, Abs(p.Y)-24);
             float edge = Max(outer, (.5f-density)*4);
-            float profile = design.Mode == "solid" ? edge :
-                Max(edge, Min(sheet.Sheet(p, density), -edge-design.MinWall));
-            return Max(profile, Abs(p.Z)-design.Depth/2);
+            return Max(edge, Abs(p.Z)-design.Depth/2);
         }
     }
 
     public float Generate(string path)
     {
         if (Density is not {Length: 48*24} || Density.Any(x => !float.IsFinite(x) || x < 0 || x > 1) ||
-            Mode is not ("solid" or "gyroid") || !(Cell >= 6 && Cell <= 16 && MinWall >= .7f &&
-            MinWall <= MaxWall && MaxWall <= 2 && Depth >= 6 && Depth <= 18))
+            Mode != "solid" || !(Depth >= 6 && Depth <= 18))
             throw new ArgumentException("Invalid topology parameters.");
         var grid = new FieldGrid("density", "1", [-47,-23,-Depth/2], [2,2,Depth],
             [48,24,2], [..Density, ..Density]);
@@ -76,7 +70,7 @@ sealed record Topology(float[] Density, string Mode, float Cell, float MinWall, 
         var outer = volumes.MaxBy(pair => pair.Value);
         double fragments = volumes.Where(pair=>pair.Key!=outer.Key && pair.Value>0).Sum(pair=>pair.Value);
         if (outer.Value<=0 || fragments > (recordFragments is null ? 0 : .001*outer.Value))
-            throw new ArgumentException($"Separate bodies ({fragments:F3} mm³). Try a larger material budget or smaller period.");
+            throw new ArgumentException($"Separate bodies ({fragments:F3} mm³). Try a larger material budget.");
         recordFragments?.Invoke(fragments);
         if (volumes.Count == 1) mesh.SaveToStlFile(path);
         else

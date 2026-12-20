@@ -1,4 +1,5 @@
 import {boundary,dirs,lookup} from "./volume.mjs";
+import {heat} from "./surface-field.mjs";
 
 const vertex=`#version 300 es
 layout(location=0) in vec3 position;
@@ -8,6 +9,8 @@ layout(location=3) in float code;
 layout(location=4) in float ao;
 uniform mat3 R;
 uniform vec3 scale;
+uniform bool cap;
+uniform float section;
 out vec3 N;
 out vec3 ink;
 out float depthY;
@@ -19,6 +22,15 @@ void main(){
   ink=base*ao;
   depthY=position.y;
   tag=int(code);
+  if(cap){
+    vec2 quad[4]=vec2[](vec2(-1.,-1.),vec2(1.,-1.),vec2(-1.,1.),vec2(1.,1.));
+    vec2 q=quad[gl_VertexID];
+    gl_Position=vec4((R*vec3(q.x,section,q.y))*scale,1.);
+    depthY=section;
+    ink=vec3(1.,.51,.19);
+    N=vec3(0.,1.,0.);
+    tag=0;
+  }
 }`;
 const fragment=`#version 300 es
 precision highp float;
@@ -40,13 +52,8 @@ void main(){
     color=vec4(ink*light+.09*pow(max(0.,dot(N,normalize(vec3(.24,.67,.71)))),16.),1.);
   }
 }`;
-const ramp=[[.12,.22,.52],[.04,.61,.86],[.1,.84,.71],[1,.85,.23],[.97,.23,.08]];
-function heat(t){
-  const u=Math.max(0,Math.min(3.999,t*4)),i=Math.floor(u);
-  return ramp[i].map((x,j)=>x+(ramp[i+1][j]-x)*(u-i));
-}
 export function structureView(canvas,mark){
-  const gl=canvas.getContext("webgl2",{alpha:true,antialias:true});
+  const gl=canvas.getContext("webgl2",{alpha:true,antialias:true,stencil:true});
   if(!gl)throw Error("3D inspection requires WebGL 2.");
   const pr=gl.createProgram();
   for(const [kind,text] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
@@ -80,7 +87,34 @@ export function structureView(canvas,mark){
     gl.uniform1i(uni("pick"),pick?1:0);
     gl.uniform1f(uni("section"),indexed?(section-.5)*bounds[1]-.00001:-1);
     if(indexed){
-      gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,0);
+      function surfacePart(start,length){
+        const triangles=()=>gl.drawElements(gl.TRIANGLES,length,gl.UNSIGNED_INT,start*4);
+        triangles();
+        if(!section||pick)return;
+        // A ray has odd crossing parity precisely inside the cut. Invert
+        // once per clipped triangle, including back faces and cavity walls.
+        gl.enable(gl.STENCIL_TEST);
+        gl.clear(gl.STENCIL_BUFFER_BIT);
+        gl.colorMask(false,false,false,false);
+        gl.disable(gl.DEPTH_TEST);
+        gl.stencilFunc(gl.ALWAYS,0,1);
+        gl.stencilOp(gl.KEEP,gl.KEEP,gl.INVERT);
+        triangles();
+        gl.enable(gl.DEPTH_TEST);
+        gl.colorMask(true,true,true,true);
+        gl.stencilFunc(gl.EQUAL,1,1);
+        gl.stencilOp(gl.KEEP,gl.KEEP,gl.KEEP);
+        gl.uniform1i(uni("cap"),1);
+        gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+        gl.uniform1i(uni("cap"),0);
+        gl.disable(gl.STENCIL_TEST);
+      }
+      if(split){
+        gl.viewport(0,0,pane,h);
+        surfacePart(0,split);
+        gl.viewport(pane,0,pane,h);
+      }
+      surfacePart(split,count-split);
       return;
     }
     if(split){
@@ -124,21 +158,33 @@ export function structureView(canvas,mark){
     gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,used),gl.DYNAMIC_DRAW);
     paint();
   }
-  function surface(g,mesh,lattice){
-    const {positions:p,normals:n,indices}=mesh;
+  function surface(g,mesh,lattice,field=null,peak=1,original=null){
     const span=Math.max(...g.dims);
     bounds=g.dims.map(v=>v/span);
-    const data=new Float32Array(p.length/3*11);
-    for(let i=0,k=0;i<p.length;i+=3,k+=11){
-      const length=Math.hypot(n[i],n[i+1],n[i+2])||1;
-      for(let j=0;j<3;j++){
-        data[k+j]=((p[i+j]-g.origin[j])/g.h-.5*g.dims[j])/span;
-        data[k+3+j]=n[i+j]/length;
+    const offset=(original?.mesh.positions.length??0)/3;
+    const data=new Float32Array((offset+mesh.positions.length/3)*11);
+    function append({positions:p,normals:n},values,base,color){
+      for(let i=0,k=base*11;i<p.length;i+=3,k+=11){
+        const length=Math.hypot(n[i],n[i+1],n[i+2])||1;
+        for(let j=0;j<3;j++){
+          data[k+j]=((p[i+j]-g.origin[j])/g.h-.5*g.dims[j])/span;
+          data[k+3+j]=n[i+j]/length;
+        }
+        data.set(!values?color:Number.isFinite(values[i/3])?heat(values[i/3]/(peak||1)):[.51,.51,.51],k+6);
+        data[k+10]=1;
       }
-      data[k+6]=lattice?.94:.19;data[k+7]=lattice?.63:.74;
-      data[k+8]=lattice?.32:.73;data[k+10]=1;
     }
-    indexed=true;count=indices.length;split=0;
+    append(mesh,field,offset,lattice?[.94,.63,.32]:[.19,.74,.73]);
+    let indices=mesh.indices;
+    split=0;
+    if(original){
+      append(original.mesh,original.field,0,[.67,.76,.8]);
+      split=original.mesh.indices.length;
+      indices=new Uint32Array(split+mesh.indices.length);
+      indices.set(original.mesh.indices);
+      for(let i=0;i<mesh.indices.length;i++)indices[split+i]=offset+mesh.indices[i];
+    }
+    indexed=true;count=indices.length;
     gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexBuffer);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);

@@ -1,6 +1,8 @@
-# Design X3D · v0.14
+# Design X3D · v0.15
 
-**New in v0.14** — [Run the multi-load arm](http://127.0.0.1:5230/structure.html?demo=1&multi=1&view=compare&steps=16&precondition=mg) or [generate and recheck its gyroid](http://127.0.0.1:5230/structure.html?demo=1&multi=1&view=compare&steps=16&precondition=mg&finish=gyroid). Structural studio includes geometric multigrid on WebGPU, interface recognition, up to four load cases, implicit PicoGK reconstruction and stress-driven lattice walls. See [settings and limitations](docs/structure.md).
+**New in v0.15** — [Open the engineering workspace](http://127.0.0.1:5230/studio.html) or [run the two-load example](http://127.0.0.1:5230/studio.html?demo=1). Save a design brief, lock patches, add material and switch between Manual, Guided and Auto. Inspect remeshed PicoGK alternatives against the source with linked cameras and common field scales. [Workspace guide and limits](docs/studio.md).
+
+**New in v0.14** — [Run the multi-load arm](http://127.0.0.1:5230/structure.html?demo=1&multi=1&view=compare&steps=16&precondition=mg) or [recheck a smooth solid](http://127.0.0.1:5230/structure.html?demo=1&multi=1&view=compare&steps=16&precondition=mg&finish=smooth). Structural studio includes geometric multigrid on WebGPU, interface recognition, up to four load cases, and implicit PicoGK reconstruction. See [settings and limitations](docs/structure.md).
 
 **New in v0.13** — [Structural studio](http://127.0.0.1:5230/structure.html?demo=1&view=compare) runs 3D finite element analysis and topology optimisation locally in the browser. Open a closed mesh, mark protected regions, solve with WebGPU and compare the original with the exported solid. See the [method, tests and scope](docs/structure.md).
 
@@ -45,6 +47,8 @@ dotnet run -c Release
 
 | Local page | What to try |
 | --- | --- |
+| [Workspace](http://127.0.0.1:5230/studio.html) | Compare solid designs with a saved engineering brief and locked interfaces. |
+| [Fixed shape infill](http://127.0.0.1:5230/infill.html) | Separate FFF experiment for an existing STL. Preserve the outside triangles and vary the internal gyroid. |
 | [Pipeline](http://127.0.0.1:5230/) | Compare the included run, orbit the selection and download editable CAD, STEP, STL or a reconstruction based on the mesh. |
 | [Recover CAD](http://127.0.0.1:5230/import.html) | Drop a trusted STEP, STL or triangulated PLY, or start with the flange or loft. Requires Python, NumPy, SciPy and FreeCAD. SolidCraft CLI is optional for .sc export. |
 | [Freeform](http://127.0.0.1:5230/cage.html) | Fit and refine a quad panel locally in WebGL 2. Saving STEP revisions uses the same CAD dependencies as Recover CAD. |
@@ -52,7 +56,7 @@ dotnet run -c Release
 | [Wind tunnel](http://127.0.0.1:5230/tunnel.html) | Screen closed bodies in air. The [optional worker](docs/tunnel.md) uses PicoGK and an OpenCL GPU. Saved runs can be inspected with the worker offline. |
 | [Shape search](http://127.0.0.1:5230/search.html?demo=1) | Search a Freeform solid for lower drag. Uses the Freeform dependencies and the optional wind tunnel. |
 | [3D topology](http://127.0.0.1:5230/structure.html) | Inspect a closed triangle mesh or use Recover CAD. Paint supports, loads and protected areas. Compare displacement and stress, then export STL and JSON. |
-| [2D topology](http://127.0.0.1:5230/design.html) | Optimise a 2D structure, compare three material budgets and generate a solid or graded gyroid in PicoGK. |
+| [2D topology](http://127.0.0.1:5230/design.html) | Optimise a 2D structure, compare three material budgets and generate a solid extrusion in PicoGK. |
 | [Study lab](http://127.0.0.1:5230/lab.html) | Inspect a separate 48-solve elasticity benchmark or open your own study and compare physical measurements. |
 
 The included result and topology tool work without external CAD and FEA programs. **Running new gauge revisions** requires the tools below. The lab accepts reports from `tools/study.py`. Its report format is separate from the gauge pipeline. See [topology, field transfer and study methods](docs/studies.md).

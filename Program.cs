@@ -34,6 +34,24 @@ Revisions.Map(app);
 GeometryApi.Map(app);
 TunnelApi.Map(app);
 using var gate = new SemaphoreSlim(1);
+app.MapPost("/infill", async Task<IResult> (HttpContext ctx, float pitch, float shell, float period, float wall) =>
+{
+    if (!GeometryApi.Local(ctx.Request)) return Results.StatusCode(403);
+    if (ctx.Request.ContentLength is not (>= 134 and <= 25_000_084))
+        return Results.BadRequest("Choose a binary STL under 500,000 triangles.");
+    if (!await gate.WaitAsync(0)) return Results.Conflict("Generator busy. Try again in a moment.");
+    string path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.stl");
+    try
+    {
+        await using (var stream = File.Create(path))
+            await ctx.Request.Body.CopyToAsync(stream, ctx.RequestAborted);
+        var result = FixedInfill.Build(path,pitch,shell,period,wall);
+        ctx.Response.Headers["X-Solid-Fraction"] = result.Fraction.ToString("G9");
+        return Results.File(result.Bytes,"model/stl");
+    }
+    catch (ArgumentException e) { return Results.BadRequest(e.Message); }
+    finally { gate.Release(); File.Delete(path); }
+});
 app.MapPost("/structure/finish", async Task<IResult> (HttpContext ctx) =>
 {
     if (!GeometryApi.Local(ctx.Request)) return Results.StatusCode(403);
@@ -48,7 +66,6 @@ app.MapPost("/structure/finish", async Task<IResult> (HttpContext ctx) =>
         if (input is null) return Results.BadRequest("Missing structural field.");
         var result = input.Generate(path);
         ctx.Response.Headers["X-Volume-Cm3"] = result.Volume.ToString("G9");
-        ctx.Response.Headers["X-Reference-MPa"] = result.Reference.ToString("G9");
         ctx.Response.Headers["X-Faces"] = result.Faces.ToString();
         ctx.Response.Headers["X-Fragments-Mm3"] = result.Fragments.ToString("G9");
         var stream = new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,

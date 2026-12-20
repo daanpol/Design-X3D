@@ -9,7 +9,7 @@ Start the local server with `dotnet run -c Release`. If another server occupies 
 1. Switch to **Density**. The design region spans 96 × 48 mm. The orange arrow is a unit downward load. With a fixed left edge, the position runs up the right edge. With a pin and roller on the lower corners, the position runs along the top from left to right. The load snaps to a node.
 2. Set the area budget, optional central exclusion diameter and sensitivity filter radius. The exclusion holds element centres inside that circle at zero density. The filter averages sensitivities across nearby cells. Larger radii usually give broader features.
 3. Pick one of three independently optimised alternatives. Compare compliance only under the same load, supports and normalisation. A lower value means a stiffer calculated layout. Replay the density updates or scrub to an intermediate step.
-4. Switch to **3D model**. Choose a solid extrusion or a graded gyroid, set the depth and adjust cell and wall dimensions. Rotate the model, then export the displayed mesh as STL in millimetres. Run mesh checks before slicing.
+4. Switch to **3D model**. Set the depth of the solid extrusion. Rotate the model, then export the displayed mesh as STL in millimetres. Run mesh checks before slicing.
 
 ### What changes the shape
 
@@ -17,11 +17,13 @@ Start the local server with `dotnet run -c Release`. If another server occupies 
 
 The SIMP interpolation is `E = 10⁻⁶ + (1 − 10⁻⁶)ρ³`. Compliance is `Fᵀu`. A cone filter smooths its sensitivities, then an optimality-criteria update redistributes material under the volume constraint. The loaded nodes and pin and roller have local solid pads. Optimisation stops at 40 updates or a maximum change below 0.008. The budget counts the sum of densities, including pads. Convergence to a global optimum is not guaranteed. See [Andreassen et al. on density-based topology optimisation](https://www.topopt.mek.dtu.dk/-/media/subsites/topopt/apps/dokumenter-og-filer-til-apps/topopt88.pdf).
 
-[The PicoGK generator](../Topology.cs) interpolates the density grid, takes the 0.5 contour and extrudes it. In gyroid mode it retains the perimeter and varies the nominal sheet thickness with local density, leaving the two large faces open. It samples at 0.25 mm, fills sealed internal cavities by retaining the outer mesh surface and rejects separate positive-volume bodies. Reported 3D volume comes from the exported triangles. At early steps, the layout may not yet span the design region. An isolated load pad can be a closed mesh.
+[The PicoGK generator](../Topology.cs) interpolates the density grid, takes the 0.5 contour and extrudes it. It samples at 0.25 mm, fills sealed internal cavities by retaining the outer mesh surface and rejects separate positive-volume bodies. Reported 3D volume comes from the exported triangles. At early steps, the layout may not yet span the design region. An isolated load pad can be a closed mesh.
 
-**Interpret the result as a concept.** The solver sees the 2D density distribution. The threshold, depth, rim, gyroid and cavity filling change the structure. Changing a 3D control does not update 2D compliance. The 2D budget does not specify the final infill percentage, and the analysis supplies no stress allowable, buckling check, layer anisotropy or printed strength. Check that supports and loads remain connected, refine the mesh and reanalyse the actual exported design before testing it.
+**Interpret the result as a concept.** The solver sees the 2D density distribution. The threshold, depth and cavity filling change the structure. Changing a 3D control does not update 2D compliance. The 2D budget does not specify the final mass, and the analysis supplies no stress allowable, buckling check, layer anisotropy or printed strength. Check that supports and loads remain connected, refine the mesh and reanalyse the actual exported design before testing it.
 
 ## Send a scalar field to PicoGK
+
+[Fixed shape infill](http://127.0.0.1:5230/infill.html) is a separate FFF experiment. Supply a closed, consistently wound binary STL in mm, under 500,000 triangles, without self-intersections. PicoGK offsets the mesh inward, intersects it with the spaces between gyroid walls and appends the internal triangles with reversed winding. The source triangle records are copied unchanged. Use a shell of at least four pitches. Verify slicer interpretation, shell continuity and trapped volumes. No FEA result transfers to this model.
 
 [GradedGyroid.cs](../GradedGyroid.cs) also works independently of the browser. A solver can emit a regular 3D grid of finite nonnegative samples. Use `shape` in X, Y, Z order, millimetres for coordinates and X varying fastest in the flat array. The grid spans `origin_mm` to `origin_mm + (shape − 1) × step_mm`. Use at least two samples per axis.
 

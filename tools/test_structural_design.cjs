@@ -25,32 +25,25 @@ const fs=require("node:fs");
     console.log(await p.innerText("#results"),await p.innerText("#caseReview"));
     await capture("comparison",".bench");
     await save("#export","binary.stl");
-    for(const mode of ["smooth","gyroid"]){
-      await p.click("#"+mode);
-      await p.waitForFunction(()=>!document.querySelector("#smooth").disabled);
-      console.log(await p.innerText("#finishStatus"));
-      assert.ok(!await p.locator("#finishStatus.alert").count());
-      assert.ok(await p.isVisible("#finishBar"));
-      await save("#saveFinish",mode+".stl");
-      await capture(mode);
-      await p.click("#verify");
-      await p.waitForFunction(()=>!document.querySelector("#verify").disabled,null,{timeout:100000});
-      console.log(mode,await p.innerText("#verification"));
-      await save("#report",mode+".json");
-      if(mode==="gyroid"){
-        await p.locator("#cut").evaluate(el=>{el.value=46;el.dispatchEvent(new Event("input"));});
-        await capture("section");
-        await capture("studio",".bench");
-        await save("#report","study.json");
-      }
-    }
+    assert.equal(await p.locator("#gyroid").count(),0);
+    await p.click("#smooth");
+    await p.waitForFunction(()=>!document.querySelector("#smooth").disabled);
+    assert.ok(!await p.locator("#finishStatus.alert").count(),await p.innerText("#finishStatus"));
+    assert.ok(await p.isVisible("#finishBar"));
+    await save("#saveFinish","smooth.stl");
+    await capture("smooth");
+    await p.click("#verify");
+    await p.waitForFunction(()=>!document.querySelector("#verify").disabled,null,{timeout:100000});
+    console.log("smooth",await p.innerText("#verification"));
+    await p.locator("#cut").evaluate(el=>{el.value=46;el.dispatchEvent(new Event("input"));});
+    await capture("section");
+    await capture("studio",".bench");
+    await save("#report","study.json");
     const data=JSON.parse(fs.readFileSync(stem+"-study.json"));
     assert.equal(data.final.checks.length,2);
-    for(const mode of ["smooth","gyroid"]){
-      const {finish}=JSON.parse(fs.readFileSync(stem+"-"+mode+".json"));
-      assert.equal(finish.verification?.checks?.length,2);
-      assert.ok(finish.verification.checks.every(c=>c.relative<.001));
-    }
+    assert.equal(data.finish.mode,"smooth");
+    assert.equal(data.finish.verification?.checks?.length,2);
+    assert.ok(data.finish.verification.checks.every(c=>c.relative<.001));
     assert.ok(data.final.checks.every(r=>r.relative<.001));
     assert.ok(data.zones.every((z,i)=>!z||data.final.mask[i]));
     assert.equal(data.features.filter(f=>f.on).length,3);
