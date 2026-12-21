@@ -150,6 +150,7 @@ export function regions(g,settings){
     if(onEnd(p,fixed)){supports.push([i,fixed]);zones[i]|=1;}
     if(onEnd(p,loaded)){loads.push([i,loaded]);zones[i]|=2;}
     if(settings.protected?.[i])zones[i]|=4;
+    if(settings.frozen?.[i])zones[i]|=8;
     for(const m of marks){
       const offset=p.map((v,k)=>g.origin[k]+g.h*(v+.5)-m.at[k]);
       if(Math.hypot(...offset)>m.radius)continue;

@@ -2,12 +2,14 @@ import {sample,stl} from "./volume.mjs";
 import {structureView} from "./structure-view.js";
 import {readStl} from "./mesh.js";
 import {projectField,ply} from "./surface-field.mjs";
-import {arm,model,edit,machines,preflight,winner,nextStep,refinement} from "./studio.mjs";
+import {arm,model,edit,machines,preflight,winner,nextStep,refinement,interfaceIssues} from "./studio.mjs";
 import {turning} from "./fairness.mjs";
 import {create,read,save} from "./projects.mjs";
 import {post,trial} from "./study-runner.mjs";
 import {alignParent,buildRoute} from "./families.mjs";
 import {galleryView,thumbnail} from "./gallery.js";
+import {workbench} from "./workbench.js";
+import {cageObj} from "./wrap.mjs";
 
 const $=id=>document.getElementById(id);
 const put=(id,t)=>$(id).textContent=t;
@@ -16,13 +18,14 @@ const displacement=(x,limit)=>Math.abs(x-limit)<.0001?fmt(x,7):fmt(x,4);
 const num=v=>v.toLocaleString("en-US");
 const direction=["−X","+X","−Y","+Y","−Z","+Z"];
 const labels={voxel:"Topology",smooth:"Solid"};
-const title=row=>row.recipe&&!row.reference?row.recipe.name+(row.parent?" · solid":""):row.radius?"Blend "+Number(row.radius.toFixed(4))+" mm":labels[row.kind]+" · "+row.keep+"%";
+const title=row=>row.wrap?"Wrap · "+row.wrap.offset+" mm":row.recipe&&!row.reference?row.recipe.name+(row.parent?" · solid":""):row.radius?"Blend "+Number(row.radius.toFixed(4))+" mm":labels[row.kind]+" · "+row.keep+"%";
 const uuid=()=>crypto.randomUUID();
 const tag=(name,value)=>{const el=document.createElement(name);el.textContent=value;return el;};
 const children=(id,...els)=>$(id).replaceChildren(...els);
 const log=(msg,warn=false)=>{put("feedback",msg);$("feedback").classList.toggle("warn",warn);};
 let p,seed,m,view,run,row,file,mesh,controller,tool="orbit",pair=false;
 let browsing=false;
+let editing=false;
 const gallery=galleryView(id=>guard(async()=>{
   await select(run.id,id);
   $("workspace").scrollIntoView({block:"start"});
@@ -47,7 +50,7 @@ const sameBrief=()=>run&&JSON.stringify({...run.brief,autonomy:p.brief.autonomy}
 const current=()=>sameBrief()&&run.edits===p.edits.length;
 const minKeep=()=>Math.ceil(100*(m.locks+.01*(m.g.xyz.length-m.locks))/m.g.xyz.length);
 const step=()=>current()?nextStep(run,minKeep(),m.g.h):null;
-const busy=()=>!!controller;
+const busy=()=>!!controller||editing;
 function controls(){
   const locked=busy();
   for(const id of ["inputs","loadInputs","new","projects","send","report","stl","ply"])$(id).disabled=locked;
@@ -56,7 +59,7 @@ function controls(){
   $("refine").disabled=$("blend").disabled=locked||!current();
   if(file?.bytes)put("ply","Blender · "+($("field").value==="plain"?"solid":$("field").value)+" PLY ↓");
   for(const btn of document.querySelectorAll("#tree button,#results button,[data-tool]"))btn.disabled=locked;
-  $("stop").hidden=!locked;
+  $("stop").hidden=!controller;
   $("run").hidden=locked;
   $("run").disabled=false;
   const good=row&&current()&&row.kind==="smooth"&&row.checked&&!row.reasons.length;
@@ -75,6 +78,13 @@ function controls(){
     $("refiner").hidden=browsing||!file?.bytes;
     $("finishes").hidden||=!!row?.duplicate||run.items.some(i=>i.parent===row?.id&&i.checked);
   }
+  const canEdit=!locked&&current()&&file?.bytes&&!browsing&&!row.wrap;
+  $("wrap").hidden=$("sculpt").hidden=!canEdit;
+  $("cageFile").hidden=locked||!file?.cage||browsing;
+  if(file?.cage)$("refiner").hidden=true;
+  if(editing){
+    for(const id of ["galleryBar","gallery","refiner","section","legend","tools","field","against","compare"])$(id).hidden=true;
+  }else $("field").hidden=$("compare").hidden=false;
 }
 function describe(){
   const b=p.brief,v=b.autonomy;
@@ -162,11 +172,12 @@ function tree(){
     list.append(btn);
   }
   entry(0,"◇","Design volume",!run,()=>select(null));
-  p.edits.forEach((e,i)=>entry(1,"▣",(e.cells?"Pad":"Patch")+" "+(i+1)+" · locked",false,
-    async()=>{await select(null);log("Lock "+(i+1)+" at ["+e.mark.at.map(x=>fmt(x)).join(", ")+"] mm · radius "+fmt(e.mark.radius)+" mm.");}));
+  p.edits.forEach((e,i)=>entry(1,"▣",e.paint?"Sculpt "+(i+1)+" · "+e.strokes.length+" strokes":(e.cells?"Pad":"Patch")+" "+(i+1)+" · locked",false,
+    async()=>{await select(null);log(e.paint?e.strokes.map(s=>s.type+" "+fmt(s.radius)+" mm").join("  /  "):
+      "Lock "+(i+1)+" at ["+e.mark.at.map(x=>fmt(x)).join(", ")+"] mm · radius "+fmt(e.mark.radius)+" mm.");}));
   for(const [i,r] of [...p.runs.entries()].reverse()){
     const exploring=r.brief.goal==="gallery";
-    entry(1,"R"+(i+1),(exploring?r.from?.recipe.name||"Gallery":r.brief.goal==="surface"?"Surface":"Study")+" · "+r.brief.material.toUpperCase(),r.id===run?.id&&!row,()=>select(r.id));
+    entry(1,"R"+(i+1),(r.paint?"Sculpt":exploring?r.from?.recipe.name||"Gallery":r.brief.goal==="surface"?"Surface":"Study")+" · "+r.brief.material.toUpperCase(),r.id===run?.id&&!row,()=>select(r.id));
     if(exploring&&r.id!==run?.id)continue;
     const best=winner(r);
     for(const base of r.items.filter(x=>x.kind==="voxel")){
@@ -289,6 +300,7 @@ function draw(){
   put("stat",fine?"PicoGK · "+num(row.faces)+" faces":g.dims.join(" × ")+" · "+fmt(g.h,2)+" mm");
   put("title",file?(row.radius?"Refined solid · "+Number(row.radius.toFixed(4))+" mm":row.kind==="smooth"?"Smooth solid":"Optimised topology"):seed.sourceName);
   if(row?.recipe)put("title",row.recipe.name+(row.checked?" · "+Number(row.radius.toFixed(4))+" mm blend":" · topology"));
+  if(row?.wrap)put("title","Subdivision · "+row.wrap.quads.toLocaleString("en-US")+" quads");
   put("crumb",run?"STUDY "+(p.runs.indexOf(run)+1)+" / "+(row?row.keep+"% KEEP · ":"")+run.brief.material.toUpperCase():"SOURCE / "+p.edits.length+" MANUAL EDITS");
   metrics();
 }
@@ -354,6 +366,8 @@ async function mark(i,face){
   if(busy()||run||tool==="orbit"||!$("radius").reportValidity())return;
   await task(async()=>{
     const e=edit(m,i,face,+$("radius").value,tool==="pad");
+    const next=model(seed,[...p.edits,e],p.brief);
+    if(e.cells?.some(k=>next.s.voids?.[next.g.cells[k]]))throw Error("Pad would fill a protected void.");
     await update(d=>{d.edits.push(e);d.selected=null;});
     await select(null,null,false);
     log((e.cells?e.cells.length+" cells added. ":"")+"Patch locked in future studies. Earlier studies remain available for review.");
@@ -379,12 +393,12 @@ async function generate(signal,finish,from){
     const reference=anchor?{id:anchor.id,verification:{
       frame:anchor.verification.frame,areaRatios:anchor.verification.areaRatios
     }}:undefined;
-    await update(d=>d.runs.push({id,baseline,brief:d.brief,edits:d.edits.length,items:[],from,anchor:reference}));
+    await update(d=>d.runs.push({id,baseline,brief:d.brief,edits:d.edits.length,items:[],from,anchor:reference,quick:p.demo==="sculpt"&&!p.runs.length}));
     await select(id);
     next=step();
   }
   const masks=new Map();
-  const browse=exploring&&mode===2&&!finish;
+  const browse=exploring&&mode===2&&!finish&&!run.quick;
   if(run.from&&!finish){
     const parent=p.runs.find(r=>r.id===run.from.run);
     if(parent.edits!==run.edits){
@@ -459,8 +473,47 @@ async function handoff(signal){
   $("cad").hidden=$("cfd").hidden=false;
   log("STL inspected. Open the CAD or CFD link in Selected revision. Freeform geometry may remain a mesh.");
 }
+async function openTool(mode,verify=false){
+  if(busy()||!current()||!file?.bytes||row.wrap)return;
+  editing=true;controls();
+  const parentRun=run.id,parentItem=row.id;
+  async function close(){
+    editing=false;await select(parentRun,parentItem,false);
+  }
+  async function saveDraft(solid,preview,stop){
+    const item=solid.item;
+    const issues=interfaceIssues(item);
+    if(issues.length)throw Error("Cannot keep this draft · "+issues.join(" · "));
+    if(run.brief.goal==="gallery")item.preview=thumbnail(m.g,solid.payload);
+    const writes=[[item.id,solid.payload]];
+    if(preview){
+      const {coarse,branch}=preview;
+      if(run.brief.goal==="gallery")coarse.item.preview=thumbnail(m.g,coarse.payload);
+      writes.push([coarse.item.id,coarse.payload]);
+    }
+    const id=preview?.branch.id||parentRun;
+    await update(d=>{
+      if(preview){
+        d.edits.push(preview.layer);
+        d.runs.push({...preview.branch,items:[preview.coarse.item,item]});
+      }else d.runs.find(a=>a.id===id).items.push(item);
+      d.selected={id,itemId:item.id};
+    },writes);
+    stop();editing=false;
+    await select(id,item.id,false);
+  }
+  try{
+    const raw=await read(row.parent,true);
+    $("cut").value=0;view.cut(0);
+    $("labels").hidden=true;
+    workbench(mode,{m,seed,run,row,mesh,raw,brief:p.brief},{view,log,download,close,save:saveDraft});
+    if(verify)$("verify").click();
+  }catch(e){await close();log(e.message,true);}
+}
+
 async function start(){
-  const url=new URL(location.href),id=url.searchParams.get("project"),demo=url.searchParams.get("gallery")==="1"?"gallery":url.searchParams.get("refine")==="1"?"surface":url.searchParams.get("demo")==="1";
+  const url=new URL(location.href),id=url.searchParams.get("project"),toolDemo=["wrap","sculpt"].find(k=>url.searchParams.get(k)==="1");
+  const demo=toolDemo?"sculpt":url.searchParams.get("gallery")==="1"?"gallery":url.searchParams.get("refine")==="1"?"surface":url.searchParams.get("demo")==="1";
   const list=(await read()).sort((a,b)=>b.updated-a.updated);
   p=id?list.find(x=>x.id===id):demo?list.find(x=>x.demo===demo):url.searchParams.has("new")?null:list[0];
   if(id&&!p)throw Error("Project not found in this browser. Open Workspace to see local projects.");
@@ -469,6 +522,7 @@ async function start(){
     const example=arm(sample(48));
     if(demo==="surface")example.sourceName="Arm · surface study";
     if(demo==="gallery")example.sourceName="Arm · design families";
+    if(demo==="sculpt")example.sourceName="Arm · surface tools";
     p=await create(example,demo);
     list.unshift(p);
   }
@@ -491,6 +545,9 @@ async function start(){
   const s=seed.s;
   put("contacts","Fixed "+(direction[s.fixed]||"brush")+" · load "+(direction[s.loaded]||"brush")+" · "+seed.features.filter(f=>f.on).length+" protected features · "+s.marks.length+" input marks.");
   view=structureView($("part"),mark);
+  $("wrap").onclick=()=>openTool("wrap");
+  $("sculpt").onclick=()=>openTool("sculpt");
+  $("cageFile").onclick=()=>download("design-x3d-cage.obj",cageObj(file.cage),"text/plain");
   $("field").onchange=()=>{draw();controls();};
   $("against").onchange=()=>{pair=true;draw();};
   $("cut").oninput=()=>{view.cut(+$("cut").value/100);put("pct",$("cut").value+"%");};
@@ -547,7 +604,7 @@ async function start(){
   $("report").onclick=guard(()=>{
     const {g,s,features}=seed;
     const source={name:seed.sourceName,url:seed.sourceUrl,dims:g.dims,origin:g.origin,pitch:g.h,features,s};
-    download("design-review.json",JSON.stringify({version:"0.17",source,project:p},(k,v)=>k==="preview"?undefined:v,2),"application/json");
+    download("design-review.json",JSON.stringify({version:"0.18",source,project:p},(k,v)=>k==="preview"||k==="flags"?undefined:v,2),"application/json");
   });
   $("send").onclick=()=>task(handoff);
   await select(p.selected?.id,p.selected?.itemId,false,!!(demo==="gallery"||p.selected?.browse));
@@ -555,6 +612,10 @@ async function start(){
   if(auto)await task(signal=>generate(signal));
   else if(demo===true&&row?.checked){
     $("field").value="motion";pair=true;draw();controls();
+  }
+  if(toolDemo==="sculpt"&&row?.wrap)await select(run.id,row.reference);
+  if(toolDemo&&current()&&row?.checked&&!row.wrap){
+    browsing=false;controls();await openTool(toolDemo,toolDemo==="wrap");
   }
 }
 start().catch(e=>log(e.message,true));

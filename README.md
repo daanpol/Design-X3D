@@ -1,4 +1,6 @@
-# Design X3D · v0.17
+# Design X3D · v0.18
+
+**New in v0.18** — [Try subdivision wrap](http://127.0.0.1:5230/studio.html?wrap=1) on a generated arm. Inspect the quad cage, adjust the outset in millimetres and compare the rebuilt PicoGK solid under the same loads. To guide the next design, [paint directly on the solid](http://127.0.0.1:5230/studio.html?sculpt=1). See the [surface tools guide](docs/surface-tools.md) for the Blender workflow, measurements and limits.
 
 **New in v0.17** — [Explore 20 structural layouts](http://127.0.0.1:5230/studio.html?gallery=1) under one engineering brief. Browse five design families, sort the verified solids by weight or deflection, then develop four variations from a chosen layout. The [gallery guide](docs/families.md) covers the search, manual edits, contact checks and limitations. The example runs locally and can take several minutes on first use.
 

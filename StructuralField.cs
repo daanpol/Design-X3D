@@ -6,11 +6,13 @@ using static System.MathF;
 namespace GenerativeModeling;
 
 sealed record ThroughBore(float[] Center, float[] Axis, float Radius, float Low, float High);
+sealed record FrozenPatch(byte[] Flags, float Radius, float[] Area, float[]? Round, float[]? Cuts);
 
 // Cell-centred, X-fastest in the scan's world frame. 0 = empty, 1 = material,
 // 2 = fully dense contact or protected cell.
 sealed record StructuralField(int[] Size, float[] Origin, float H, byte[] Flags,
-    string Mode, float Pitch, ThroughBore[]? Bores, float Radius = 0)
+    string Mode, float Pitch, ThroughBore[]? Bores, float Radius = 0,
+    float[]? Round = null, float[]? Cuts = null, FrozenPatch[]? Pins = null, SubdivisionShell? Wrap = null)
 {
     sealed class Skin(StructuralField source) : IImplicit
     {
@@ -81,6 +83,52 @@ sealed record StructuralField(int[] Size, float[] Origin, float H, byte[] Flags,
         }
     }
 
+    // Distances are in the same world frame as the picked STL surface.
+    // A brush is the union of balls sampled along one or more drags.
+    sealed class Sculpted(StructuralField source, SubdivisionEnvelope? wrap = null) : IImplicit
+    {
+        readonly Skin initial = new(source);
+        readonly Skin? smoother = source.Round is { Length: >0 } ?
+            new Skin(source with { Radius = Max(1.75f*source.H, source.Radius+source.H) }) : null;
+        readonly (float[] area, Sculpted field)[] patches = (source.Pins ?? []).Select(pin =>
+            (pin.Area, new Sculpted(source with { Flags=pin.Flags, Radius=pin.Radius,
+                Round=pin.Round, Cuts=pin.Cuts, Pins=null }))).ToArray();
+
+        static float Distance(Vector3 p, float[] balls)
+        {
+            float closest = float.PositiveInfinity;
+            for (int i=0;i<balls.Length;i+=4)
+                closest=Min(closest,Vector3.Distance(p,new Vector3(balls.AsSpan(i,3)))-balls[i+3]);
+            return closest;
+        }
+        static float Fade(float t)
+        {
+            t = Math.Clamp(t,0,1);
+            return t*t*(3-2*t);
+        }
+        public float fSignedDistance(in Vector3 p)
+        {
+            float value=initial.fSignedDistance(p);
+            if (smoother is not null)
+            {
+                float t=Fade(.5f-Distance(p,source.Round!)/(2*source.H));
+                if (t>0) value=float.Lerp(value,smoother.fSignedDistance(p),t);
+            }
+            if (wrap!=null)value=wrap.Sample(p,value);
+            if (source.Cuts is {Length: >0}) value=Max(value,-Distance(p,source.Cuts));
+            // Restore the actual parent field, including its original blend.
+            // Retain a halo outside the lock to cover surface extraction.
+            for (int i=patches.Length-1;i>=0;i--)
+            {
+                var (area,field)=patches[i];
+                float u=(Distance(p,area)-3*source.Pitch)/source.H;
+                if (u<=0) value=field.fSignedDistance(p);
+                else if (u<1) value=float.Lerp(field.fSignedDistance(p),value,Fade(u));
+            }
+            return value;
+        }
+    }
+
     public (float Volume, int Faces, double Fragments) Generate(string path)
     {
         if (Size is not {Length:3} || Size.Any(v=>v<2 || v>240) ||
@@ -100,9 +148,18 @@ sealed record StructuralField(int[] Size, float[] Origin, float H, byte[] Flags,
         var bounds = (end-start)/Pitch+new Vector3(10);
         if (bounds.X*bounds.Y*bounds.Z>32_000_000)
             throw new ArgumentException("Increase the PicoGK pitch. The padded field limit is 32 million samples.");
+        static bool Invalid(float[]? a) => a!=null && (a.Length%4!=0 || a.Length>1024 ||
+            a.Where((x,i)=>!float.IsFinite(x)||Abs(x)>1e8f||(i%4==3&&x<=0)).Any());
+        if (Invalid(Cuts)||Invalid(Round)||Pins is {Length:>8} ||
+            Pins?.Any(b=>b==null||b.Flags?.Length!=Flags.Length||b.Flags.Any(x=>x>3)||
+                !(b.Radius>=0&&b.Radius<=3*H)||b.Area is not {Length:>0}||
+                Invalid(b.Area)||Invalid(b.Round)||Invalid(b.Cuts))==true)
+            throw new ArgumentException("Check brush geometry, lock fields and stroke limits.");
         using var lib = new Library(Pitch);
         var pad = new Vector3(3*Pitch);
-        using var voxels = new Voxels(lib,new Skin(this),new BBox3(start-pad,end+pad));
+        using var wrap=Wrap is null ? null : new SubdivisionEnvelope(lib,this,Wrap);
+        IImplicit shape = Round!=null||Cuts!=null||Pins!=null||wrap!=null ? new Sculpted(this,wrap) : new Skin(this);
+        using var voxels = new Voxels(lib,shape,new BBox3(start-pad,end+pad));
         using var mesh = voxels.mshAsMesh();
         if (mesh.nTriangleCount()>1800000)
             throw new ArgumentException("Surface too large. Increase the pitch.");

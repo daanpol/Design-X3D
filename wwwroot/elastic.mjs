@@ -161,7 +161,7 @@ export function filter(g){
   }
   return {weights,ids};
 }
-function update(rho,energy,zones,nb,target,preference){
+function update(rho,energy,zones,nb,target,preference,voids){
   const grad=rho.map((v,i)=>{
     let a=0,b=0;
     for(let k=0;k<nb.weights.length;k++){
@@ -179,7 +179,7 @@ function update(rho,energy,zones,nb,target,preference){
     let vol=0;
     for(let i=0;i<rho.length;i++){
       const v=rho[i];
-      result[i]=zones[i]?1:Math.max(.01,v-.18,Math.min(1,v+.18,v*grad[i]/mid));
+      result[i]=zones[i]?1:voids?.[i]?0:Math.max(.01,v-.18,Math.min(1,v+.18,v*grad[i]/mid));
       vol+=result[i];
     }
     if(vol>target)lo=mid;else hi=mid;
@@ -280,7 +280,26 @@ export function conform(g){
 
 // Keep the densest connected component, then add face neighbours in density
 // order to reach the requested count. Never bridge through excluded space.
-export function binary(g,rho,zones,target){
+export function binary(g,rho,zones,target,voids){
+  if(voids?.some(Boolean)){
+    // Make a compact subgrid so even connectivity repair and final
+    // volume trimming cannot bridge an intentionally empty cell.
+    const ids=[],cells=g.cells.slice(),xyz=[];
+    for(let k=0;k<cells.length;k++){
+      const i=cells[k];
+      if(i<0)continue;
+      if(voids[i]){
+        if(zones[i])throw Error("A cut overlaps locked material.");
+        cells[k]=-1;continue;
+      }
+      cells[k]=ids.length;ids.push(i);xyz.push(g.xyz[i]);
+    }
+    if(target>ids.length)throw Error("Not enough available cells. Reduce the cut or keep less material.");
+    const compact=binary({...g,cells,xyz},Float64Array.from(ids,i=>rho[i]),Uint8Array.from(ids,i=>zones[i]),target);
+    const expanded=new Uint8Array(rho.length);
+    ids.forEach((v,i)=>expanded[v]=compact[i]);
+    return expanded;
+  }
   const order=Array.from(rho.keys()).sort((a,b)=>(!!zones[b])-(!!zones[a])||rho[b]-rho[a]);
   const adj=neighbours(g),mask=new Uint8Array(rho.length);
   for(let i=0;i<target;i++)mask[order[i]]=1;
@@ -309,6 +328,8 @@ export function binary(g,rho,zones,target){
 export async function optimise(g,p,s,solve,progress){
   const {zones,n}=p,locked=zones.reduce((v,x)=>v+(x?1:0),0);
   const target=Math.round(n*s.fraction);
+  const available=n-(s.voids?.reduce((a,b)=>a+b,0)||0);
+  if(target>available)throw Error("Cut or frozen void exceeds this budget. Reduce the cut or keep less material.");
   if(!Number.isInteger(target)||target>=n||target<locked+.01*(n-locked))
     throw Error("Protected volume conflicts with the target. Raise the material budget above "+Math.ceil(100*(locked+.01*(n-locked))/n)+"%.");
   const full=new Uint8Array(n).fill(1);
@@ -334,8 +355,18 @@ export async function optimise(g,p,s,solve,progress){
   };
   const original=await check(full);
   progress({original});
+  if(s.reuseMask)return {original,final:await check(s.startMask),history:[]};
   const nb=filter(g);
-  let rho=Float64Array.from(zones,x=>x?1:(target-locked)/(n-locked));
+  const fraction=(target-locked)/(available-locked);
+  let rho=Float64Array.from(zones,(x,i)=>x?1:s.voids?.[i]?0:fraction);
+  // Start close to the chosen layout, with room for new material.
+  if(s.startMask){
+    const freeOn=s.startMask.reduce((a,v,i)=>a+(v&&!zones[i]&&!s.voids?.[i]?1:0),0);
+    const freeOff=available-locked-freeOn;
+    const high=Math.min(.91,(target-locked-.01*freeOff)/Math.max(1,freeOn));
+    const low=(target-locked-high*freeOn)/Math.max(1,freeOff);
+    for(let i=0;i<n;i++)if(!zones[i]&&!s.voids?.[i])rho[i]=s.startMask[i]?high:Math.min(1,low);
+  }
   const history=[];
   for(let k=1;k<=s.steps;k++){
     const sys=p.system(rho,false),energy=new Float64Array(n),one=new Float64Array(n);
@@ -351,9 +382,9 @@ export async function optimise(g,p,s,solve,progress){
     }
     history.push(work);
     progress({step:k,work,rho:Float32Array.from(rho)});
-    if(k<s.steps)rho=update(rho,energy,zones,nb,target,s.preference);
+    if(k<s.steps)rho=update(rho,energy,zones,nb,target,s.preference,s.voids);
   }
-  const final=await check(binary(g,rho,zones,target));
+  const final=await check(binary(g,rho,zones,target,s.voids));
   p.choose(p.scenarios[0]);
   return {original,final,history};
 }

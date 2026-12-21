@@ -1,7 +1,8 @@
 import {grid,dirs,lookup,regions} from "./volume.mjs";
 import {armFeatures,protection} from "./interfaces.mjs";
 import {conform} from "./elastic.mjs";
-import {nextRoute} from "./families.mjs";
+import {nextRoute,designs,buildRoute} from "./families.mjs";
+import {paintModel} from "./sculpt.mjs";
 
 export const materials={
   al:{E:69000,nu:.33,density:2.7},
@@ -34,6 +35,7 @@ export function model(seed,edits,brief){
     Object.assign(s,main,{extra});
   }
   for(const e of edits){
+    if(e.paint)continue;
     if(e.cells){
       const ids=new Set(e.cells);
       g=grid(g.dims,g.origin,g.h,(x,y,z,k)=>g.cells[k]>=0||ids.has(k));
@@ -41,9 +43,11 @@ export function model(seed,edits,brief){
     s.marks.push(e.mark);
   }
   s.protected=protection(g,seed.features);
+  paintModel(g,s,edits);
   const {zones}=regions(g,s);
+  if(s.voids?.some((x,i)=>x&&zones[i]))throw Error("A cut conflicts with a locked region. Existing locks are unchanged.");
   const locks=zones.reduce((n,x)=>n+!!x,0);
-  return {g,s,zones,locks,features:seed.features};
+  return {g,s,zones,locks,features:seed.features,edits};
 }
 
 // Add a single layer only over coplanar exposed cells. Record exact cell IDs
@@ -74,6 +78,8 @@ export function edit({g,zones,s,features},i,face,radius,pad){
 }
 
 export function preflight(m,b){
+  if(m.s.voids&&Math.round(m.g.xyz.length*b.keep/100)>m.g.xyz.length-m.s.voids.reduce((a,x)=>a+x,0))
+    return "Not enough space after cuts. Lower Initial keep or reduce the new stroke.";
   const preset=machines[b.machine];
   if(!preset?.materials.includes(b.material))return "Material conflict. Select "+(b.material==="pla"?"an FFF profile":"the powder bed or mill")+" or change material explicitly.";
   const n=m.g.xyz.length,min=Math.ceil(100*(m.locks+.01*(n-m.locks))/n);
@@ -98,15 +104,20 @@ export function millAccess(g,mask){
   return hidden;
 }
 
+export function interfaceIssues(item){
+  const reasons=[],v=item.verification;
+  if(!(v?.surface?.turn>0))reasons.push("surface measurement missing");
+  if(v?.areaDrift>.02)reasons.push("interface area shifted by over 2% relative to the reference solid");
+  if(v?.comparison?.some(c=>c.added||c.removed))reasons.push("fixture faces changed on the recheck grid");
+  if(v?.surface?.bores.some(h=>h.count!==240||h.error==null||h.error>item.options.pitch*.5))
+    reasons.push("bore deviation exceeds half a pitch or a section is incomplete");
+  return reasons;
+}
+
 export function score(b,baseline,item){
   const reasons=[];
-  if(item.radius>0){
-    const surface=item.verification?.surface;
-    if(!surface?.turn)reasons.push("surface measurement missing");
-    if(item.verification?.areaDrift>.02)reasons.push("interface area shifted by over 2% relative to the reference solid");
-    if(item.verification?.comparison?.some(c=>c.added||c.removed))reasons.push("fixture faces changed on the recheck grid");
-    if(surface?.bores.some(h=>h.count!==240||h.error==null||h.error>item.options.pitch*.5))
-      reasons.push("bore deviation exceeds half a pitch or a section is incomplete");
+  if(item.radius>0||item.wrap||item.verification?.painted){
+    reasons.push(...interfaceIssues(item));
   }
   if(item.error)reasons.push(item.error);
   if(!(item.mass>0&&item.mass<=baseline*(1-b.save/100)+1e-6))reasons.push("mass above "+(baseline*(1-b.save/100)).toFixed(1)+" g");
@@ -135,6 +146,11 @@ export function finishOptions(g){
 // Spend at most three coarse solves. Bracket the movement ceiling and refine
 // towards the lightest admissible solid, reserving room for finish effects.
 export function nextStep(run,min,h){
+  if(run.paint)return null;
+  if(run.quick){
+    if(!run.items.length)return {kind:"voxel",keep:run.brief.keep,recipe:designs()[2]};
+    return run.items.length===1&&!run.items[0].error?buildRoute(run.items[0],h):null;
+  }
   const b=run.brief,rows=run.items.filter(r=>r.kind==="voxel");
   if(b.goal==="gallery")return nextRoute(run,h);
   const valid=rows.filter(r=>!r.error),ok=valid.filter(r=>r.move<=b.move).sort((a,b)=>a.mass-b.mass);

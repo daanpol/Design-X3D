@@ -34,7 +34,8 @@ export async function save(p,key,value){
     const updated={...p,version:p.version+1,updated:Date.now()};
     req.onsuccess=()=>{
       if((req.result?.version??0)!==p.version){conflict=true;tx.abort();return;}
-      if(key)tx.objectStore("files").add(value,key);
+      if(Array.isArray(key))for(const [id,payload] of key)tx.objectStore("files").add(payload,id);
+      else if(key)tx.objectStore("files").add(value,key);
       table.put(updated);
     };
     tx.oncomplete=()=>resolve(updated);
@@ -48,7 +49,7 @@ export async function create(seed,demo=false){
     brief.keep=43;
     brief.goal="surface";
   }
-  if(demo==="gallery"){
+  if(demo==="gallery"||demo==="sculpt"){
     brief.keep=48;
     brief.goal="gallery";
   }

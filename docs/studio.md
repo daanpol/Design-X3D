@@ -1,5 +1,7 @@
 # Engineering workspace
 
+See [Sculpt and subdivision wrap](surface-tools.md) to guide material placement, lock a patch, fit a quad cage and recheck a finished solid.
+
 Launch Design X3D as described in the [README](../README.md). Open [Workspace](http://127.0.0.1:5230/studio.html) in WebGPU-capable Chrome. The [example](http://127.0.0.1:5230/studio.html?demo=1) runs once per browser profile and origin. It reopens its saved project on subsequent visits. Use **+ Example** for a fresh project. The first run can take longer while shaders compile.
 
 ## Starting with your part

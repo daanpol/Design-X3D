@@ -45,13 +45,13 @@ export function finishBody(g,zones,final,settings,features=[],s=null){
     if(i<0)continue;
     if(zones[i]&&!final.mask[i])throw Error("Protected volume missing from result.");
     if(final.mask[i]){
-      flags[j]=seats?.[i]?3:zones[i]?2:1;
+      flags[j]=seats?.[i]?3:(zones[i]&7)?2:1;
     }
   }
   let binary="";
   for(let k=0;k<flags.length;k+=16384)binary+=String.fromCharCode(...flags.subarray(k,k+16384));
   const bores=features.filter(f=>f.on&&f.type==="bore"&&f.through);
-  return JSON.stringify({size,origin,h,mode,pitch,radius,flags:btoa(binary),bores});
+  return JSON.stringify({size,origin,h,mode,pitch,radius,flags:btoa(binary),bores,...s?.surfacePaint});
 }
 
 // Project fine exposed faces back onto their original world-space patches.

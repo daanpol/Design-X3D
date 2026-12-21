@@ -112,6 +112,26 @@ td button{border:0;background:transparent;padding:0}
 #run:hover{background:#005e55;color:#fff}
 #stop{background:#ad370f}
 #locks{color:var(--teal)}
+#workbench,#benchStats{background:#fff;border:1px solid var(--line);padding:12px 14px}
+#workbench{border-radius:10px 10px 0 0}
+#workbench:not([hidden])+#stage{border-radius:0}
+#workbench button,#workbench select{font-size:12px;padding:6px 9px}
+#workbench input[type=number]{max-width:70px;padding:5px 6px}
+#workbench .options{justify-content:flex-start;border-top:1px solid #e1e9e9;padding-top:10px;margin-top:10px}
+#workbench #dismiss,#wrapPanel h2{margin-right:0}
+#workbench #dismiss{margin-left:auto}
+#cageCount{font:12px var(--mono);color:var(--teal)}
+#brushes button:before{display:inline-block;content:"";background:var(--brush);width:10px;height:10px;border-radius:50%;margin-right:6px}
+#brushes button[aria-pressed=true]{background:#f1f8f6;border-color:var(--brush);box-shadow:0 0 0 1px var(--brush);color:var(--ink)}
+#sculpt,#wrap,#verify{color:var(--teal);background:#effaf7;border-color:#96ccc2}
+#commitEdit:not(:disabled){background:var(--teal);color:white}
+#pointerRing{position:absolute;pointer-events:none;transform:translate(-50%,-50%);border-radius:50%;border:2px solid currentColor;box-shadow:0 0 0 1px #fff8,0 0 0 1px #fff8 inset}
+#benchStats{display:flex;gap:12px 24px;flex-wrap:wrap;font:13px/1.5 var(--mono);color:#294149}
+#benchStats strong{color:var(--teal)}
+#brushPanel .row{justify-content:flex-start}
+#brushes{margin-right:auto}
+#pointerRing:not([hidden]){z-index:2}
+#workbench:not([hidden])+#stage{overflow:hidden}
 #photograph{position:fixed;inset:auto auto 0 -500px;width:420px;height:228px;filter:none;pointer-events:none}
 #galleryBar{margin:0 0 15px}
 #galleryBar p{margin:6px 0}

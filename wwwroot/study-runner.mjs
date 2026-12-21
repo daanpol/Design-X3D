@@ -2,6 +2,8 @@ import {finishBody} from "./structure-finish.mjs";
 import {score,finishOptions,millAccess} from "./studio.mjs";
 import {read} from "./projects.mjs";
 import {guide,compareRoute,routes} from "./families.mjs";
+import {preferenceFor,patchCheck} from "./sculpt.mjs";
+import {readStl} from "./mesh.js";
 
 function solve(data,signal,progress){
   signal.throwIfAborted();
@@ -41,7 +43,7 @@ export async function post(url,body,signal,type="application/json"){
   if(!response.ok)throw Error(await response.json().catch(()=>"Local generator unavailable."));
   return response;
 }
-export async function trial(m,run,step,signal,progress,masks=new Map()){
+export async function trial(m,run,step,signal,progress,masks=new Map(),staged=null){
   const {g,s,zones,features}=m;
   const b=run.brief,mill=b.machine==="mill";
   const item={...step,id:crypto.randomUUID()},start=performance.now();
@@ -51,12 +53,13 @@ export async function trial(m,run,step,signal,progress,masks=new Map()){
       if(!masks.has(id))masks.set(id,(await read(id,true)).final.mask);
       return masks.get(id);
     }
-    const ancestor=run.from?await mask(run.from.id):null;
-    const preference=step.recipe?guide(g,zones,step.recipe,ancestor):undefined;
+    const ancestor=run.from&&!run.paint?await mask(run.from.id):null;
+    const preference=preferenceFor(s,step.recipe&&!run.paint?guide(g,zones,step.recipe,ancestor):undefined);
     const {result,engine}=await solve({s:{...s,fraction:step.keep/100,preference},g},signal,progress);
     const {original,final,history}=result;
     if(zones.some((v,i)=>v&&!final.mask[i]))throw Error("A locked voxel is missing. Rejecting this candidate.");
-    if(step.recipe){
+    if(s.voids?.some((v,i)=>v&&final.mask[i]))throw Error("A void filled in. Rejecting this candidate.");
+    if(step.recipe&&!run.paint){
       const siblings=new Map();
       for(const row of routes(run))siblings.set(row.id,await mask(row.id));
       Object.assign(item,compareRoute(final.mask,zones,siblings,ancestor));
@@ -67,9 +70,13 @@ export async function trial(m,run,step,signal,progress,masks=new Map()){
     payload={original,final};
   }else if(step.kind==="smooth"){
     progress("Building the "+step.kind+" surface in PicoGK…");
-    const {final}=await read(step.parent,true);
+    const {final}=staged??await read(step.parent,true);
     const options={...finishOptions(g),radius:step.radius??0};
-    const body=finishBody(g,zones,final,options,features,s);
+    let body=finishBody(g,zones,final,options,features,s);
+    if(staged?.surface){
+      const {points,faces}=staged.surface;
+      body=JSON.stringify({...JSON.parse(body),wrap:{points:points.flat(),quads:faces.flat()}});
+    }
     const res=await post("/structure/finish",body,signal);
     const bytes=await res.arrayBuffer();
     const volume=Number(res.headers.get("X-Volume-Cm3"));
@@ -82,13 +89,28 @@ export async function trial(m,run,step,signal,progress,masks=new Map()){
     const bores=features.filter(f=>f.on&&f.type==="bore"&&f.through);
     // Compare every branch on the lattice of the first checked solid.
     // A custom radius in this gallery must still pass that same test.
-    const base=b.goal==="gallery"?(run.anchor||run.items.find(i=>i.checked)):
+    const base=step.wrap?run.items.find(i=>i.id===step.reference):run.paint?run.anchor:b.goal==="gallery"?(run.anchor||run.items.find(i=>i.checked)):
       step.reference?run.items.find(i=>i.id===step.reference):null;
     const previous=base?await read(base.id,true):null;
     const frame=base?.verification.frame;
     const legacy=base&&!previous.keys?{bytes:previous.bytes,res:Math.round(Math.max(...base.span)/base.verification.pitch)}:null;
     const {verification:v,fields,keys}=await solve({s,g,bytes,verify:true,res:resFine,overlay:true,mill,bores,
       frame,keys:previous?.keys,legacy},signal,progress);
+    if(s.surfacePaint){
+      v.painted=true;
+      v.locks=[];
+      const locks=m.edits.filter(e=>e.pin);
+      if(locks.length){
+        progress("Comparing the locked surface with its original vertices…");
+        const mesh=readStl(bytes);
+        for(const lock of locks){
+          const prior=await read(lock.source,true);
+          const audit=patchCheck(readStl(prior.bytes),mesh,lock.pin.area);
+          if(!audit.vertices||audit.missing||audit.added)throw Error("Locked surface changed. No edit saved. Move your stroke farther from the lock.");
+          v.locks.push(audit);
+        }
+      }
+    }
     if(base){
       v.contactReference=base.id;
       v.areaDrift=Math.max(...v.areaRatios.map((a,i)=>Math.abs(a/base.verification.areaRatios[i]-1)));

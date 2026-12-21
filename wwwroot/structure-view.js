@@ -14,13 +14,18 @@ uniform float section;
 out vec3 N;
 out vec3 ink;
 out float depthY;
+out vec3 localPoint;
+out vec2 quadCoord;
+uniform bool wire;
 flat out int tag;
 void main(){
   vec3 p=R*position;
   gl_Position=vec4(p*scale,1.);
   N=R*normal;
-  ink=base*ao;
+  quadCoord=vec2(code,ao);
+  ink=base*(wire?1.:ao);
   depthY=position.y;
+  localPoint=position;
   tag=int(code);
   if(cap){
     vec2 quad[4]=vec2[](vec2(-1.,-1.),vec2(1.,-1.),vec2(-1.,1.),vec2(1.,1.));
@@ -38,6 +43,13 @@ precision highp int;
 in vec3 N;
 in vec3 ink;
 in float depthY;
+in vec3 localPoint;
+in vec2 quadCoord;
+uniform bool wire;
+uniform int nDots;
+uniform vec4 dots[96];
+uniform vec3 tint[96];
+uniform bool positionPick;
 uniform float section;
 flat in int tag;
 uniform bool pick;
@@ -47,7 +59,8 @@ out vec4 color;
 void main(){
   if(depthY<section)discard;
   if(pick){
-    color=vec4(float(tag&255),float((tag>>8)&255),float(tag>>16),255.)/255.;
+    int id=positionPick?int(gl_FragCoord.z*16777215.+.5):tag;
+    color=vec4(float(id&255),float((id>>8)&255),float(id>>16),255.)/255.;
   }else if(zebra&&!cap){
     vec3 ray=reflect(vec3(0.,0.,-1.),normalize(N));
     float phase=dot(ray,normalize(vec3(.48,1.,.12)))*25.;
@@ -58,6 +71,16 @@ void main(){
     float l=dot(N,normalize(vec3(-.4,.74,.54)));
     float light=.61+.37*max(l,0.)+.13*N.y+.12*N.z;
     color=vec4(ink*light+.09*pow(max(0.,dot(N,normalize(vec3(.24,.67,.71)))),16.),1.);
+    if(wire){
+      vec2 d=min(quadCoord,1.-quadCoord)/max(fwidth(quadCoord),vec2(.0001));
+      color.rgb=mix(vec3(.02,.16,.18),color.rgb,.22+.78*smoothstep(.04,.94,min(d.x,d.y)));
+    }
+    for(int i=nDots-1;i>=0;i--){
+      float r=distance(localPoint,dots[i].xyz)/dots[i].w;
+      if(r>1.)continue;
+      color.rgb=mix(color.rgb,tint[i]*(.73+.29*light),.86);
+      break;
+    }
   }
 }`;
 export function structureView(canvas,mark){
@@ -96,6 +119,7 @@ export function structureView(canvas,mark){
     pickWidth=w;pickHeight=h;
   }
   let count=0,split=0,yaw=.46,tilt=.42,zoom=1,down,bounds,indexed=false,section=0;
+  let brush=null,frame,scene,wire=false;
   function paint(pick=false){
     if(!count)return;
     const px=Math.min(2,devicePixelRatio);
@@ -112,6 +136,9 @@ export function structureView(canvas,mark){
     const dy=Math.abs(s*b)*bounds[0]+Math.abs(c*b)*bounds[1]+Math.abs(a)*bounds[2];
     const pane=split?w/2:w;
     const sc=zoom*Math.min(pane*1.74/dx,h*1.51/dy);
+    frame={w,h,sc,c,s,a,b};
+    gl.uniform1i(uni("positionPick"),indexed?1:0);
+    gl.uniform1i(uni("wire"),wire?1:0);
     gl.uniform3f(uni("scale"),sc/pane,sc/h,-.85);
     gl.uniform1i(uni("pick"),pick?1:0);
     gl.uniform1f(uni("section"),indexed?(section-.5)*bounds[1]-.00001:-1);
@@ -153,6 +180,7 @@ export function structureView(canvas,mark){
     gl.drawArrays(gl.TRIANGLES,split,count-split);
   }
   function show(g,solid,zones,values,peak,optimised=false,original=null){
+    wire=false;
     gl.uniform1i(uni("zebra"),0);
     indexed=false;
     const length=Math.max(...g.dims);
@@ -188,12 +216,13 @@ export function structureView(canvas,mark){
     gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,used),gl.DYNAMIC_DRAW);
     paint();
   }
-  function surface(g,mesh,lattice,field=null,peak=1,original=null,zebra=false){
+  function surface(g,mesh,lattice,field=null,peak=1,original=null,zebra=false,quads=null){
+    scene=g;
     gl.uniform1i(uni("zebra"),zebra?1:0);
     const span=Math.max(...g.dims);
     bounds=g.dims.map(v=>v/span);
     const offset=(original?.mesh.positions.length??0)/3;
-    const data=new Float32Array((offset+mesh.positions.length/3)*11);
+    let data=new Float32Array((offset+mesh.positions.length/3)*11);
     function append({positions:p,normals:n},values,base,color){
       for(let i=0,k=base*11;i<p.length;i+=3,k+=11){
         const length=Math.hypot(n[i],n[i+1],n[i+2])||1;
@@ -216,17 +245,70 @@ export function structureView(canvas,mark){
       for(let i=0;i<mesh.indices.length;i++)indices[split+i]=offset+mesh.indices[i];
     }
     indexed=true;count=indices.length;
+    wire=!!quads;
+    if(wire){
+      const vertices=new Float32Array(quads.length*44);
+      indices=new Uint32Array(quads.length*6);
+      quads.forEach((face,i)=>{
+        face.forEach((id,j)=>{
+          const pos=i*44+j*11;
+          vertices.set(data.subarray(id*11,id*11+9),pos);
+          vertices[pos+9]=j===1||j===2?1:0;
+          vertices[pos+10]=j>1?1:0;
+        });
+        const k=i*4;
+        indices.set([k,k+1,k+2,k,k+2,k+3],i*6);
+      });
+      data=vertices;
+    }
     gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexBuffer);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
     paint();
   }
+  function brushMode(config){
+    brush=config;
+    const marks=config?.marks||[];
+    gl.uniform1i(uni("nDots"),marks.length);
+    if(marks.length){
+      const span=Math.max(...scene.dims)*scene.h;
+      gl.uniform4fv(uni("dots[0]"),marks.flatMap(({p,r})=>[
+        ...p.map((x,k)=>(x-scene.origin[k]-scene.dims[k]*scene.h/2)/span),r/span]));
+      gl.uniform3fv(uni("tint[0]"),marks.flatMap(m=>m.color));
+    }
+    canvas.style.cursor=config?.dab?"crosshair":"grab";
+    paint();
+  }
+  // Read the depth of the visible fragment, then invert the orthographic
+  // projection and rotation. No triangle search or mesh-space snapping.
+  function stamp(e){
+    if(!brush?.dab||!indexed||split||section||wire)return;
+    const rect=canvas.getBoundingClientRect(),data=new Uint8Array(4);
+    paint(true);
+    const {w,h,sc,c,s,a,b}=frame;
+    const i=Math.floor((e.clientX-rect.left)*w/rect.width),j=h-1-Math.floor((e.clientY-rect.top)*h/rect.height);
+    gl.readPixels(i,j,1,1,gl.RGBA,gl.UNSIGNED_BYTE,data);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    if(!data[3])return;
+    const x=(2*i+1-w)/sc,y=(2*j+1-h)/sc;
+    const z=((data[0]+256*data[1]+65536*data[2])*2/16777215-1)/-.85;
+    const pt=[c*x+s*b*y-s*a*z,-s*x+c*b*y-c*a*z,a*y+b*z];
+    brush.dab(pt.map((v,k)=>scene.origin[k]+scene.h*(scene.dims[k]*.5+v*Math.max(...scene.dims))));
+  }
+  canvas.oncontextmenu=e=>{if(brush)e.preventDefault();};
   canvas.onpointerdown=e=>{
+    if(!e.isPrimary)return;
     canvas.setPointerCapture(e.pointerId);
     down={x:e.clientX,y:e.clientY,yaw,tilt,moved:false};
+    if(brush?.dab&&e.button===0&&!e.shiftKey){
+      down.drawing=true;brush.begin();stamp(e);
+    }
   };
   canvas.onpointermove=e=>{
+    if(!e.isPrimary)return;
+    if(brush?.hover&&frame)brush.hover(e,frame.sc*canvas.clientWidth/frame.w/(Math.max(...scene.dims)*scene.h));
     if(!down)return;
+    if(down.drawing){stamp(e);return;}
     const x=e.clientX-down.x,y=e.clientY-down.y;
     if(Math.hypot(x,y)>4)down.moved=true;
     if(down.moved){
@@ -234,6 +316,8 @@ export function structureView(canvas,mark){
     }
   };
   canvas.onpointerup=e=>{
+    if(!e.isPrimary)return;
+    if(down?.drawing){stamp(e);down=null;brush?.end?.();return;}
     if(down&&!down.moved&&count&&!indexed){
       const p=new Uint8Array(4),r=canvas.getBoundingClientRect();
       paint(true);
@@ -245,11 +329,12 @@ export function structureView(canvas,mark){
     }
     down=null;
   };
-  canvas.onlostpointercapture=()=>down=null;
+  canvas.onlostpointercapture=()=>{if(down?.drawing)brush?.end?.();down=null;};
+  canvas.onpointerleave=()=>brush?.hover?.(null);
   canvas.onwheel=e=>{e.preventDefault();zoom=Math.min(6,Math.max(.4,zoom*Math.exp(-e.deltaY*.001)));paint();};
   function reset(){yaw=.46;tilt=.42;zoom=1;paint();}
-  canvas.ondblclick=reset;
+  canvas.ondblclick=()=>{if(!brush?.dab)reset();};
   new ResizeObserver(()=>paint()).observe(canvas);
-  return {show,reset,surface,cut(t){section=t;paint();},
+  return {show,reset,surface,brushMode,cut(t){section=t;paint();},
     preview(){yaw=.27;tilt=.20;zoom=1.09;paint();return canvas.toDataURL("image/webp",.89);}};
 }
