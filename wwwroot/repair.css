@@ -1,0 +1,42 @@
+#play{background:#007569;color:#fff;border-color:#007569}
+#play:hover{background:#005e55;color:#fff}
+#stage{min-height:440px}
+#progress,#legends{display:flex;align-items:center}
+#progress{border-top:1px solid var(--line);background:#f8faf9;height:auto;flex-shrink:0;margin:0;border-radius:0}
+.panes span{padding:14px 0;background:linear-gradient(#ecf2f2eb 0,#ecf2f2e3 32px,transparent 54px)}
+#depth button{font-size:12px;padding:7px 8px}
+#plane{width:98px}
+#progress button{border:0;border-bottom:3px solid transparent;border-radius:0;padding:14px 0;flex:1;background:none;color:#54656a}
+#progress button[aria-pressed=true]{border-bottom-color:#008b7b;color:#006157;background:#ebf7f3}
+#legends{position:absolute;inset:auto 0 14px;pointer-events:none}
+#legends span{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;font:12px var(--mono);color:#223f46}
+#legends i{display:inline-block;width:90px;height:7px;background:linear-gradient(90deg,#1f3885,#0a9cdb,#1ad6b5,#ffd93b,#f73b14);border-radius:2px}
+#legends i.growth{background:linear-gradient(90deg,#a6cdcc,#fff0b0,#ff9e38,#f03514)}
+#views,#inspect,#loads{gap:5px}
+#views button,#inspect button{padding:7px 10px}
+#loads button{flex:1}
+#cases{gap:5px}
+#metrics td:first-child{min-width:80px}
+#probes{margin-top:11px}
+#chartHead{display:flex;align-items:center;justify-content:space-between;margin-top:18px}
+#chartHead h2{font-size:14px}
+#chartHead span,#profile text{font:11px var(--mono);color:#60787a;fill:#60787a}
+#profile{display:block;width:100%;margin-top:6px}
+#profileText{margin:0}
+#recheck{margin-top:23px}
+#detail{color:#006d60}
+#trials .selected{background:#dcf4ec;color:#005d50}
+#trials button{padding:3px 8px;font-size:12px}
+#trials td{padding:6px 12px}
+#trials tr:not(.selected):hover{background:#f4f8f6}
+#hint{white-space:pre-wrap}
+#pointNote{font:12px var(--mono)}
+@media(max-width:740px){
+  #legends span{font-size:10px;gap:4px}#legends i{width:53px}
+  #depth{flex-wrap:wrap}
+  #stage{min-height:clamp(280px,66vw,450px)}
+  #progress{display:grid;grid-template-columns:repeat(2,1fr)}
+  #progress button{font-size:12px;padding:8px}
+  #views button,#inspect button{padding:6px 7px;font-size:11px}
+  #metrics td,#metrics th{font-size:11px}
+}

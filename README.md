@@ -1,4 +1,6 @@
-# Design X3D · v0.24
+# Design X3D · v0.25
+
+**New in v0.25** — [Replay the bearing correction](http://127.0.0.1:5230/repair.html?replay=1). See where stress concentrated, how the subdivision cage grew around the fixed cut and how both solvers checked the finished STL. The refined radial seat peak fell from 25.89 to 20.61 MPa at a cost of 2.99 g. [Inspect the method, animation and limitations](docs/seat-correction.md).
 
 [Thermal CFD on NVIDIA](http://127.0.0.1:5230/thermal.html) shows three OpenRheo natural convection cases. Switch between temperature and velocity, inspect individual cells or export a slice. See the [build and verification notes](docs/thermal.md).
 

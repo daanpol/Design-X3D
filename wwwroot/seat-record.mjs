@@ -22,11 +22,11 @@ export function replay(start,{summary,moved}){
   return {summary,cage:{...start,points}};
 }
 
-// Intersect a line through the bearing centre with the finished triangles,
-// half way down the bearing seat. Measure the first solid interval along Z.
-export function wallAtLoad({positions:p,indices:t},b,up){
+// Intersect a line through the bearing centre with the finished triangles.
+// Default to half seat depth. Measure the first solid interval along Z.
+export function wallAtLoad({positions:p,indices:t},b,up,depth=b.feature.depth/2){
   const f=b.feature,X=b.center[0];
-  const Y=b.center[1]+(f.side==="high"?b.high-f.depth/2:b.low+f.depth/2);
+  const Y=b.center[1]+(f.side==="high"?b.high-depth:b.low+depth);
   const hits=[];
   for(let i=0;i<t.length;i+=3){
     const a=3*t[i],j=3*t[i+1],k=3*t[i+2];

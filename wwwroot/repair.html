@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bearing correction · Design X3D</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="compare.css">
+  <link rel="stylesheet" href="repair.css">
+  <script type="module" src="repair.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img src="mark.svg" width="32" height="32" alt="">Design X3D</a>
+  <nav><a href="studio.html?optimise=1">Workspace</a><a href="bearing.html?balance=1">Redistribute</a><a href="compare.html">Compare solvers</a><a aria-current="page" href="repair.html">Correct seat</a></nav>
+  <span id="saved">Recorded study · 0.25</span>
+</header>
+<main>
+  <div class="top">
+    <div><small>DOUBLE BOW &nbsp; / &nbsp; ALUMINIUM &nbsp; / &nbsp; TWO LOAD CASES</small><h1>Bearing shoulder correction</h1></div>
+    <div class="choices" id="designs"><button id="play" disabled>▶ Replay correction</button><button id="stl" disabled>Finished STL ↓</button><button id="obj" disabled>Quad cage ↓</button></div>
+  </div>
+  <section id="workspace">
+    <div class="bar">
+      <div id="views" class="choices" role="group" aria-label="Inspection mode"><button value="growth">Cage growth</button><button value="section">Section</button><button value="solid">Finished part</button><button value="stress">Stress</button><button value="slice">Probes</button></div>
+      <div class="choices" id="inspect"><button id="full">Full arm</button><button id="reset">Reset</button></div>
+      <div id="depth" hidden><button id="prior">Old peak</button><button id="nextPeak">New peak</button>
+        <input id="plane" aria-label="Probe depth in millimetres" type="range"><output id="mm"></output></div>
+    </div>
+    <div id="stage">
+      <canvas id="part" aria-label="Linked 3D views of the original and corrected arms"></canvas>
+      <canvas id="points" aria-label="Side-by-side stresses at the common material points" hidden></canvas>
+      <div class="panes"><span id="leftLabel"></span><span id="rightLabel"></span></div>
+      <div id="legends"><span id="key1"></span><span id="key2"></span></div>
+      <div id="loading" role="status">Rebuilding both machined arms and checking their STL hashes…</div>
+    </div>
+    <div class="bar bottom"><span id="hint" role="status"></span></div>
+    <div id="progress"><button value="slice">01 &nbsp; Locate peak</button><button value="growth">02 &nbsp; Grow support</button><button value="section">03 &nbsp; Recut</button><button value="stress">04 &nbsp; Recheck</button></div>
+  </section>
+  <aside>
+    <h2>Finished STL verification</h2>
+    <div class="choices" id="cases"><button value="refine">NGSolve · P2</button><button value="gpu">WebGPU · H8</button></div>
+    <div class="choices" id="loads"><button value="0">Radial · 500 N</button><button value="1">Axial · 280 N</button></div>
+    <hr>
+    <h2>Sampled peak at the seat</h2>
+    <div id="hero"><strong id="headline">—</strong> MPa <b id="delta"></b></div>
+    <table id="metrics"></table>
+    <p id="probes"></p>
+    <p id="warning">The shoulder is still sharp. Treat the peak as mesh sensitive. Bearing fit, contact and fatigue need further checks.</p>
+    <div id="chartHead"><h2>Stress around the shoulder</h2><span>MPa</span></div>
+    <svg id="profile" viewBox="0 0 340 111" aria-label="Stress by angle near the shoulder"></svg>
+    <p id="profileText"></p>
+  </aside>
+  <section id="comparisons">
+    <div class="row"><h2>Which support worked best?</h2><span id="detail"></span></div>
+    <p id="decision"></p>
+    <div class="scroll"><table id="trials"></table></div>
+    <p id="fit"></p>
+    <h2 id="recheck">Both solvers on the finished parts</h2>
+    <div class="scroll"><table id="grids"></table></div>
+    <p id="notes"></p>
+    <details>
+      <summary>Verification records and assumptions</summary>
+      <p id="audit"></p>
+      <p>These are separate static cases with distributed tractions on the seat wall and shoulder. The two mounting bores are fixed. The model assumes linear aluminium with E = 69 GPa and ν = 0.33. Only the finished before and after parts received both solves. Intermediate cage positions are visual interpolations.</p>
+      <div class="choices"><button id="source">Before STL ↓</button><button id="csv">Paired samples ↓</button><a class="btn" href="examples/repair.json" download>Report ↓</a><a class="btn" href="https://github.com/daanpol/Design-X3D/blob/main/docs/seat-correction.md">Method ↗</a></div>
+    </details>
+  </section>
+</main>
+</body>
+</html>
