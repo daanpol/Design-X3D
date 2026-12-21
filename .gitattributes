@@ -3,6 +3,8 @@
 *.stl binary
 *.png binary
 *.wasm binary
+*.bin binary
+*.gif binary
 wwwroot/vendor/manifold/* -text
 *.step -text
 *.json text eol=lf

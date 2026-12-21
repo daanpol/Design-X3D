@@ -1,0 +1,72 @@
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(328px,24vw,387px)}
+#workspace{min-width:0;padding:22px clamp(14px,2vw,32px)}
+.top{flex-wrap:wrap;gap:12px}
+h1{font-size:clamp(20px,1.56vw,27px);letter-spacing:-.7px}
+#stage{height:clamp(435px,calc(100vh - 411px),910px);overflow:hidden;background-color:#eaf0f0}
+#part{height:100%;width:100%;touch-action:none}
+#labels,#bars{position:absolute;inset:0;pointer-events:none;display:flex;align-items:flex-start}
+#labels{justify-content:space-around;padding-top:13px;gap:0}
+#labels span{color:#30464b;font:600 12px var(--mono);letter-spacing:.7px;background:#edf3f3df;width:auto;padding:5px 9px;border-radius:4px}
+#labels:after{top:0;bottom:0}
+#labels.single:after{display:none}
+#bars{align-items:flex-end;justify-content:space-around;padding-bottom:19px}
+#bars span{font:12px var(--mono);color:#28474d;display:flex;align-items:center;gap:9px;padding:5px 10px;border-radius:5px;background:#ffffffdf}
+#bars i{width:clamp(35px,8vw,180px);height:7px;border-radius:8px;background:linear-gradient(90deg,#1f3885,#0a9cdb,#1ad6b5,#ffd93b,#f73b14)}
+#bars .motion i{background:linear-gradient(90deg,#bdd1d1,#52c7be,#f9c546,#ff7029,#d52d12)}
+#loading{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#172328ed;color:white;padding:13px 20px;border-radius:7px;text-align:center}
+#rail{background:white;border:1px solid var(--line);border-top:0;padding:14px 18px}
+#rail>.row{justify-content:flex-start}
+#rail>.row>.row{margin-left:auto}
+#rail button{font-size:12px}
+#position,#pass,#saved,#caption,#lock{font:12px var(--mono)}
+#pass,#position,#lock{color:var(--teal)}
+#steps{display:flex;gap:9px;margin:12px 0}
+#steps button{flex:1;text-align:left;padding:9px 13px;border-radius:7px;display:flex;gap:4px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+#steps strong{font:13px var(--mono);letter-spacing:-.3px}
+#steps button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--teal)}
+#caption{color:#52676b;line-height:1.55}
+#checks{margin-top:14px}
+#checks summary{padding:9px 0;font-size:13px}
+#checks td,#checks th{white-space:nowrap;cursor:default}
+#right{padding:26px 22px}
+#hero{display:flex;gap:7px;align-items:baseline;color:#52666c;font-size:16px;margin-top:8px}
+#hero strong{font-size:40px;line-height:1.15;letter-spacing:-1.6px;color:var(--ink);font-weight:620;font-variant-numeric:tabular-nums}
+#change{margin-left:auto;padding:3px 7px;background:#ddf0eb;color:#00665b;font-size:16px;font-weight:650;border-radius:5px}
+#trend svg{display:block;width:100%;max-height:110px;margin:10px 0}
+#values{font-variant-numeric:tabular-nums}
+#values div{display:grid;grid-template-columns:1fr 24% 24%;padding:7px 0;border-bottom:1px solid #e6edec;font-size:12px}
+#values div:first-child{color:var(--muted);font:11px var(--mono);text-transform:uppercase}
+#values span+span{text-align:right}
+#values div+div span:last-child{font-weight:650}
+#lock{margin-bottom:13px}
+#inputs{margin-bottom:-7px}
+#actions{margin:12px 0 7px}
+#actions #stop{width:26%}
+#run,#play{color:white;background:#007569;border-color:#007569}
+#run:hover,#play:hover{background:#005e55}
+#run{flex:1}
+.ref{color:var(--teal);font-size:12px;text-decoration:underline;text-underline-offset:2px}
+#exports{display:grid;grid-template-columns:1fr 1fr}
+#exports button{font-size:12px;padding:8px 4px;white-space:nowrap}
+nav a:nth-last-child(-n+2){display:block}
+@media(max-width:970px){
+  main{display:block}
+  #right{border:0;border-top:1px solid var(--line)}
+  #right #trend svg{width:310px}
+  #saved{display:none}
+}
+@media(max-width:740px){
+  nav{order:3;gap:15px}
+  #workspace{padding:15px 10px}
+  #modes{gap:4px;justify-content:flex-start}
+  #modes button{font-size:12px;padding:7px}
+  #rail{padding:10px}
+  #rail button{padding:6px}
+  #position{display:none}
+  #stage{height:clamp(280px,49vh,540px)}
+  #bars span,#labels span{font-size:10px;letter-spacing:0}
+  #bars span{gap:4px;padding:5px}
+  #steps{gap:4px;flex-wrap:wrap}
+  #steps button{padding:7px;min-width:66px}
+  #steps strong{font-size:10px}
+}

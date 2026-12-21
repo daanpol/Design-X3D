@@ -25,6 +25,7 @@ nav a:nth-last-child(-n+2){display:block}
 #pilot{color:var(--teal);font:13px var(--mono)}
 #hint{margin:0 0 12px;min-height:32px}
 #history{margin-top:12px}
+#adapt{margin-top:12px;width:100%;color:#00665b;background:#e2f4ee;border-color:#88bcb7}
 #apply{background:var(--teal);color:white;border-color:var(--teal)}
 #right #apply,#right #keep{flex:2}
 #history button{font-size:12px;padding:7px 4px;white-space:nowrap}

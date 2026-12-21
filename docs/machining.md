@@ -1,5 +1,7 @@
 # Machined features after subdivision
 
+On the example arm, select **Run bearing seat FEA** to pass the applied cuts into the [reinforcement study](seat-study.md). This requires a bearing seat on bore 3 and unthreaded fixture pilots.
+
 [Inspect the arm](http://127.0.0.1:5230/bores.html?features=mounts) or [look inside the helical thread](http://127.0.0.1:5230/bores.html?features=thread&view=cutaway). Both examples start with the same 7,368-quad cage at step 3 of the double-bow optimisation. To use your own part, choose **Bore cuts** on a saved, checked subdivision wrap with confirmed through-bores.
 
 ![Counterbore at lower left, countersink at upper left and bearing seat at right](machined-arm.png)

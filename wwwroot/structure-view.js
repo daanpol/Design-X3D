@@ -171,7 +171,9 @@ export function structureView(canvas,mark){
       }
       if(split){
         gl.viewport(0,0,pane,h);
+        if(wire)gl.uniform1i(uni("wire"),0);
         surfacePart(0,split);
+        if(wire)gl.uniform1i(uni("wire"),1);
         gl.viewport(pane,0,pane,h);
       }
       surfacePart(split,count-split);
@@ -227,14 +229,14 @@ export function structureView(canvas,mark){
     bounds=g.dims.map(v=>v/span);
     const offset=(original?.mesh.positions.length??0)/3;
     let data=new Float32Array((offset+mesh.positions.length/3)*11);
-    function append({positions:p,normals:n},values,base,color){
+    function append({positions:p,normals:n},values,base,color,ramp=palette,limit=peak){
       for(let i=0,k=base*11;i<p.length;i+=3,k+=11){
         const length=Math.hypot(n[i],n[i+1],n[i+2])||1;
         for(let j=0;j<3;j++){
           data[k+j]=((p[i+j]-g.origin[j])/g.h-.5*g.dims[j])/span;
           data[k+3+j]=n[i+j]/length;
         }
-        data.set(!values?color:Number.isFinite(values[i/3])?palette(values[i/3]/(peak||1)):[.51,.51,.51],k+6);
+        data.set(!values?color:Number.isFinite(values[i/3])?ramp(values[i/3]/(limit||1)):[.51,.51,.51],k+6);
         data[k+10]=1;
       }
     }
@@ -242,7 +244,7 @@ export function structureView(canvas,mark){
     let indices=mesh.indices;
     split=0;
     if(original){
-      append(original.mesh,original.field,0,original.same?[.19,.74,.73]:[.67,.76,.8]);
+      append(original.mesh,original.field,0,original.same?[.19,.74,.73]:[.67,.76,.8],original.palette,original.peak);
       split=original.mesh.indices.length;
       indices=new Uint32Array(split+mesh.indices.length);
       indices.set(original.mesh.indices);
@@ -251,19 +253,24 @@ export function structureView(canvas,mark){
     indexed=true;count=indices.length;
     wire=!!quads;
     if(wire){
-      const vertices=new Float32Array(quads.length*44);
-      indices=new Uint32Array(quads.length*6);
+      // The reference pane can show a triangulated stress field while
+      // the active pane shows the quad cage that it drove.
+      const vertices=new Float32Array(offset*11+quads.length*44);
+      vertices.set(data.subarray(0,offset*11));
+      indices=new Uint32Array(split+quads.length*6);
+      if(original)indices.set(original.mesh.indices);
       quads.forEach((face,i)=>{
         face.forEach((id,j)=>{
-          const pos=i*44+j*11;
-          vertices.set(data.subarray(id*11,id*11+9),pos);
+          const pos=offset*11+i*44+j*11,source=(id+offset)*11;
+          vertices.set(data.subarray(source,source+9),pos);
           vertices[pos+9]=j===1||j===2?1:0;
           vertices[pos+10]=j>1?1:0;
         });
-        const k=i*4;
-        indices.set([k,k+1,k+2,k,k+2,k+3],i*6);
+        const k=offset+i*4;
+        indices.set([k,k+1,k+2,k,k+2,k+3],split+i*6);
       });
       data=vertices;
+      count=indices.length;
     }
     gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexBuffer);

@@ -1,4 +1,6 @@
-# Design X3D · v0.21
+# Design X3D · v0.22
+
+**New in v0.22** — [Replay the bearing-seat study](http://127.0.0.1:5230/bearing.html). Watch stress in the finished arm guide the next cage change. Compare solved passes, inspect the machined section, reverse the load and rerun on WebGPU. The [study guide](docs/seat-study.md) explains the fixtures, measurements, limits and exports.
 
 **New in v0.21** — [Edit the mounting details](http://127.0.0.1:5230/bores.html?features=mounts) or [inspect the thread](http://127.0.0.1:5230/bores.html?features=thread). Select a bore and choose **Cutaway** to inspect the inside of a machined feature. The editor supports counterbores, countersinks, bearing seats, spotfaces and a custom helical thread. Save features locally, export a closed STL or keep the cuts live in Blender. See the [machining guide](docs/machining.md) for measurements and limits.
 

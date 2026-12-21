@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bearing seat · Design X3D</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="bearing.css">
+  <script type="module" src="bearing.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img src="mark.svg" width="32" height="32" alt="">Design X3D</a>
+  <nav><a href="studio.html?optimise=1">Workspace</a><a href="bores.html?features=mounts">Machining</a><a href="bearing.html" aria-current="page">Seat FEA</a></nav>
+  <span id="saved">Loading study…</span>
+</header>
+<main>
+  <section id="workspace">
+    <div class="top">
+      <div><small>Double bow &nbsp; / &nbsp; Aluminium</small><h1>Bearing seat reinforcement</h1></div>
+      <div class="row" id="modes">
+        <button data-mode="drive">FEA → Cage</button><button data-mode="stress">Stress</button><button data-mode="growth">Cage growth</button><button data-mode="solid">Finished part</button><button data-mode="section">Section</button>
+      </div>
+    </div>
+    <div id="stage">
+      <canvas id="part" aria-label="Drag to orbit both views and scroll to zoom"></canvas>
+      <div id="labels"><span id="leftLabel"></span><span id="rightLabel"></span></div>
+      <div id="bars"><span></span><span></span></div>
+      <div id="loading" role="status">Rebuilding the machined arm…</div>
+    </div>
+    <div id="rail">
+      <div class="row">
+        <button id="play" disabled>▶ Replay</button>
+        <span id="position">Starting model</span>
+        <div class="row"><button id="focus">Seat</button><button id="whole">Full arm</button><button id="reset">Reset</button></div>
+      </div>
+      <div id="steps"></div>
+      <div id="caption"></div>
+    </div>
+    <div id="feedback" role="status">Loading the recorded WebGPU study…</div>
+    <details id="checks">
+      <summary>Load cases, grid checks and trial history</summary>
+      <div class="overflow" id="audit"></div>
+      <p id="method"></p>
+      <p id="history"></p>
+    </details>
+  </section>
+  <aside id="right">
+    <div class="row"><h2>Seat stress · P95</h2><span id="pass"></span></div>
+    <div id="hero"><strong id="stress">—</strong> MPa <span id="change"></span></div>
+    <p>95th percentile of von Mises stress at the same original material points. Both load cases included.</p>
+    <div id="trend"></div>
+    <div id="values"></div>
+    <hr>
+    <h2>Run a new study</h2>
+    <div class="row" id="lock"></div>
+    <fieldset id="inputs" disabled>
+      <div class="pair">
+        <label>Radial force<select id="direction"><option value="down">500 N ↓ −Z</option><option value="up">500 N ↑ +Z</option></select></label>
+        <label>Pass limit<select id="passes"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
+      </div>
+    </fieldset>
+    <p id="loadInfo"></p>
+    <div class="row" id="actions"><button id="run" disabled>Run on GPU</button><button id="stop" disabled>Stop</button></div>
+    <a class="ref" href="bearing.html">Restore example</a>
+    <hr>
+    <h2>Export selected pass</h2>
+    <div class="row" id="exports">
+      <button id="stl" disabled>Cut STL ↓</button><button id="obj" disabled>Quad OBJ ↓</button>
+      <button id="ply" disabled>Stress PLY ↓</button><button id="json" disabled>Report ↓</button>
+    </div>
+    <p>Linear elastic screening. Loads act on fixed patches of the seat wall and shoulder. Check actual bearing contact and fit separately.</p>
+  </aside>
+</main>
+<footer><span>Design X3D · 0.22</span><span>Drag to orbit · Scroll to zoom · Double-click to reset</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/seat-study.md">Method ↗</a></footer>
+</body>
+</html>
