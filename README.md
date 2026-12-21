@@ -1,4 +1,6 @@
-# Design X3D · v0.26
+# Design X3D · v0.27
+
+**New in v0.27** — [Explore the titanium redesign](http://127.0.0.1:5230/titanium.html). Compare a material swap with a new open truss, filter 18 designs by mass and movement, and inspect the same seven load cases with two solvers. [Study notes and reproduction steps](docs/titanium.md) explain the higher stress and the limits of this suspension concept.
 
 **New in v0.26** — [Explore the MX-5 front lower wishbone](http://127.0.0.1:5230/wishbone.html). Trace seven road events through the upright, inspect ten shapes, then compare WebGPU and NGSolve on the machined concepts. The [study notes](docs/wishbone.md) separate donor measurements from design assumptions and explain the limits of the checks. This is a concept study for simulation, with no vehicle-fit or road-use approval.
 

@@ -50,7 +50,10 @@ arm=bpy.context.object
 arm.name="NA front left  /  "+part["name"]+"  /  Concept only"
 arm["Analysis STL SHA-256"]=part["hash"]
 arm["Notice"]="Visualisation with editable cuts. See the supplied STL for FEA geometry."
-arm.data.materials.append(mat("Satin aluminium",(.48,.53,.56),.83,.34))
+if run.get("material",{}).get("name","").startswith("Ti-6Al-4V"):
+    arm.data.materials.append(mat("Satin titanium",(.45,.43,.40),.84,.32))
+else:
+    arm.data.materials.append(mat("Satin aluminium",(.48,.53,.56),.83,.34))
 arm.data.materials.append(mat("Bore finish",(.63,.67,.68),.85,.21))
 for f in arm.data.polygons:
     f.use_smooth=True

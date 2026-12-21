@@ -46,10 +46,10 @@ def patches(p, faces):
     return tags, measures
 
 
-def fem_mesh(p,t,faces,tags,names=("free","bottom","top","seat","step")):
+def fem_mesh(p,t,faces,tags,names=("free","bottom","top","seat","step"),material="aluminium"):
     m = net.Mesh(dim=3)
     m.AddPoints(np.ascontiguousarray(p))
-    region = m.AddRegion("aluminium",dim=3)
+    region = m.AddRegion(material,dim=3)
     # Netgen's tetrahedral corner ordering is opposite to VTK.
     m.AddElements(3,region,np.ascontiguousarray(t[:,[0,2,1,3]],np.int32))
     for k,name in enumerate(names):
@@ -59,13 +59,13 @@ def fem_mesh(p,t,faces,tags,names=("free","bottom","top","seat","step")):
     return ng.Mesh(m)
 
 
-def stress(u):
+def stress(u,mu=MU,lame=LAME):
     eps = ng.Sym(ng.Grad(u))
-    return 2*MU*eps + LAME*ng.Trace(eps)*ng.Id(3)
+    return 2*mu*eps + lame*ng.Trace(eps)*ng.Id(3)
 
 
-def mises(u):
-    s = stress(u)
+def mises(u,mu=MU,lame=LAME):
+    s = stress(u,mu,lame)
     dev = s-ng.Trace(s)*ng.Id(3)/3
     return ng.sqrt(1.5*ng.InnerProduct(dev,dev))
 

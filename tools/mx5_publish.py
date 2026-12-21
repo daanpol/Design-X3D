@@ -45,18 +45,21 @@ def gauges(path,points,ports):
 
 def stl_vertices(file):
     # Recover the browser's first-seen vertex order.
-    tri=np.frombuffer(file.read_bytes(),dtype=[("n","<3f4"),("p","<f4",(3,3)),("a","<u2")],offset=84)["p"]
+    body=file.read_bytes()
+    # Published files append solver channels to the original STL.
+    count=int.from_bytes(body[80:84],"little")
+    tri=np.frombuffer(body,dtype=[("n","<3f4"),("p","<f4",(3,3)),("a","<u2")],offset=84,count=count)["p"]
     p=tri.reshape(-1,3)
     return p[np.sort(np.unique(p,axis=0,return_index=True)[1])]
 
 
-def pair(folder,i,row,out,tag,ports):
+def pair(folder,i,row,out,tag,ports,accept=feasible):
     path=folder/f"{i}.stl"
     p2=read(folder/f"p2-{i}.json")
     gpu=read(folder/f"gpu{i}.json")
     for record in (p2,gpu):
         validate(row,record,list(range(7)))
-        if not feasible(record["checks"]):
+        if not accept(record["checks"]):
             raise ValueError("Failed verification")
     # Keep raw numerical statistics independent of the display projection.
     with np.load(folder/f"tet{i}.npz") as mesh, np.load(folder/f"fields-{i}.npz") as values:

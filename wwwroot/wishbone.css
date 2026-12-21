@@ -51,6 +51,8 @@ footer{padding:12px 2.5vw}
   #saved{display:none}
 }
 @media(max-width:650px){
+  header{height:auto;flex-wrap:wrap}
+  nav{flex-wrap:wrap}
   nav a:nth-child(n){display:block;font-size:12px}
   nav{gap:12px}
   #caption span{max-width:48%}

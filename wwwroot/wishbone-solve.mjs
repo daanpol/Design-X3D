@@ -58,15 +58,18 @@ function fixtures(g,ports,points){
   return {supports,loads,zones,cases:[],count,apply};
 }
 
-export async function run(bytes,part,ports,study,h,save){
+export async function run(bytes,part,ports,study,h,save,material={E:69000,nu:.33,density:2700}){
+  const {E,nu,density}=material;
+  if(!(E>0&&nu>=0&&nu<.49&&density>0&&Number.isFinite(E+nu+density)))
+    throw Error("Invalid elastic material");
   if(await digest(bytes)!==part.hash)throw Error("Wrong STL");
   const mesh=readStl(bytes);
   const g=voxelise(mesh,230,300000,false,{h,origin:[.31,.27,.12]});
   const fix=fixtures(g,ports,study.points);
-  const p=problem(g,{E:69000,nu:.33,density:2700,force:1,direction:5},fix);
+  const p=problem(g,{E,nu,density,force:1,direction:5},fix);
   const sys=p.system(new Uint8Array(p.n).fill(1),true);
   const gpu=await gpuSolver(p,true);
-  const report={hash:part.hash,solver:gpu.label,h,cells:p.n,volume:p.n*h**3,counts:fix.count,checks:[]};
+  const report={hash:part.hash,material:{E,nu,density},solver:gpu.label,h,cells:p.n,volume:p.n*h**3,counts:fix.count,checks:[]};
   try{
     for(const [k,c] of study.cases.entries()){
       if(!save&&![1,2,3,4,6].includes(k))continue;

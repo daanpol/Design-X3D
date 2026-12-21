@@ -1,0 +1,32 @@
+#which{margin-top:13px;display:grid;gap:6px}
+#which button{position:relative;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;text-align:left;padding:9px 10px 11px;overflow:hidden;font-size:13px}
+#which b{font:600 13px var(--mono)}
+#which i{position:absolute;inset:auto auto 0 0;height:3px;background:#a4b7b9}
+#which [aria-pressed=true] i{background:var(--teal)}
+#delta{min-height:36px;color:var(--teal);font-weight:600}
+#reading{min-height:34px}
+#defaults,#worst{font-size:12px;padding:5px 8px}
+#cases{margin-top:9px}
+#results th,#results td{padding-inline:3px}
+#gallery{max-height:405px;margin-top:8px}
+#rank{margin-top:0}
+#rank th{position:sticky;top:0;z-index:1}
+#rank .reject td:last-child{color:#a34825}
+#rank td button[aria-pressed=true]{color:#102d32;text-decoration:underline}
+#rank td:last-child{font-size:11px}
+.cards{grid-template-columns:minmax(0,1fr) minmax(0,1.44fr)}
+.cards label{margin-top:16px}
+.cards input{accent-color:var(--teal)}
+.cards input[type=range]{width:100%;margin:7px 0}
+output{float:right;color:var(--teal);font:600 14px var(--mono)}
+.tick{display:flex;align-items:center;gap:7px}
+#shortlist{margin:14px 0 10px;font-weight:600;font-size:13px}
+.cards a{color:var(--teal);font-weight:600}
+#trade{color:#8e431d}
+#viewer{scroll-margin:12px}
+#check td{font-size:12px}
+#note{line-height:1.55}
+#caption span:only-child{max-width:95%}
+@media(min-width:741px) and (max-width:990px){nav a:nth-last-child(-n+2){display:block}}
+@media(max-width:980px){.cards{grid-template-columns:1fr}#which{grid-template-columns:1fr 1fr}}
+@media(max-width:540px){#which{grid-template-columns:1fr}#which button{padding-block:7px 9px}#arrows text{font-size:9px}}

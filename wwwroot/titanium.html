@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Titanium wishbone · Design X3D</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="wishbone.css">
+  <link rel="stylesheet" href="titanium.css">
+  <script type="module" src="titanium.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img src="mark.svg" width="32" height="32" alt="">Design X3D</a>
+  <nav><a href="studio.html">Workspace</a><a href="wishbone.html">Loads &amp; suspension</a><a href="titanium.html" aria-current="page">Titanium</a></nav>
+  <span id="saved">Recorded study · 0.27</span>
+</header>
+<main>
+  <div class="top">
+    <div><small>1990 MX-5 NA &nbsp; / &nbsp; FRONT LEFT &nbsp; / &nbsp; MATERIAL STUDY</small><h1>Titanium lower wishbone</h1></div>
+    <div class="buttons"><button id="csv" disabled>FEA results ↓</button><button id="download" disabled>Concept STL ↓</button></div>
+  </div>
+  <div class="layout" id="viewer">
+    <section class="frame">
+      <div class="toolbar">
+        <div class="buttons" id="modes">
+          <button value="solid">Solid</button><button value="shape">Compare shapes</button><button value="stress">Both solvers</button><button value="detail">Brace detail</button>
+        </div>
+        <div class="buttons"><button id="top">Top</button><button id="side">Side</button><button id="reset">Orbit ↺</button></div>
+      </div>
+      <div id="stage">
+        <canvas id="model" aria-label="Interactive suspension arm. Drag to rotate, scroll to zoom, double click to reset."></canvas>
+        <svg id="arrows" aria-hidden="true"></svg>
+        <div id="caption"></div>
+        <div id="scale" hidden>0 <i></i><span></span></div>
+        <div id="busy" role="status">Checking finished meshes and solver fields…</div>
+      </div>
+      <div id="note"></div>
+    </section>
+    <aside>
+      <div class="row"><h2>Design history</h2><small>5 locked joints</small></div>
+      <div id="which" aria-label="Choose model"></div>
+      <p id="delta"></p>
+      <hr>
+      <div class="row"><h2>Load case</h2><button id="worst">Max movement</button></div>
+      <select id="cases" aria-label="Load case"></select>
+      <div class="scroll"><table id="results">
+        <thead><tr><th>Solver</th><th>Max mm</th><th>P95 MPa</th><th>Peak MPa</th></tr></thead><tbody></tbody>
+      </table></div>
+      <p id="reading"></p>
+      <p class="warning">Concept study with estimated hardpoints and clamped pivots. Local stress is mesh-sensitive. No vehicle fit, fatigue life or road rating established.</p>
+    </aside>
+  </div>
+  <div class="cards">
+    <section>
+      <div class="row"><h2>Design targets</h2><button id="defaults">Restore</button></div>
+      <p>Change the limits to filter the recorded GPU results. Rank qualifying shapes by their highest local stress across seven events.</p>
+      <label for="weight">Mass below <output id="kg"></output></label>
+      <input id="weight" type="range" min="2.60" max="4.00" step=".01">
+      <label for="travel">Max movement up to <output id="mm"></output></label>
+      <input id="travel" type="range" min=".45" max="2.5" step=".01">
+      <label class="tick"><input id="bulk" type="checkbox"> Also require the earlier aluminium P95 target of 22 MPa</label>
+      <p id="shortlist" role="status"></p><button id="inspect">Inspect best match ↑</button>
+      <hr>
+      <h2>What changed?</h2>
+      <p id="explain"></p><p id="trade"></p>
+      <p><a href="wishbone.html">Trace the seven road events to joint forces ↗</a></p>
+    </section>
+    <section>
+      <div class="row"><h2>Candidate gallery</h2><small>WebGPU · worst case</small></div>
+      <p>Choose any row to inspect its shape. Only the four history states have both solvers and STL downloads.</p>
+      <div class="scroll" id="gallery"><table id="rank">
+        <thead><tr><th>Shape</th><th>kg</th><th>mm</th><th>P95 MPa</th><th>Peak MPa</th><th>Screen</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </section>
+  </div>
+  <section id="check">
+    <div class="row"><h2>Seven-event envelope</h2><small>Independent maxima</small></div>
+    <div class="scroll"><table id="envelope"><thead><tr>
+      <th>Design</th><th>kg</th><th>Solver</th><th>Max mm</th><th>Governing load</th><th>P95 MPa</th><th>Peak MPa</th><th>Peak load</th>
+    </tr></thead><tbody></tbody></table></div>
+    <p>Ti-6Al-4V reference · E 113.8 GPa · ν 0.34 · 4,430 kg/m³. The two original states share the same STL. The trusses have solid members and new geometry around the same five interfaces.</p>
+    <p>WebGPU H8 uses 2.45 mm voxel elements. The extra 2 mm rows check grid sensitivity. P2 uses quadratic displacement on a separate tetrahedral mesh. P95 is the volume-weighted 95th percentile of von Mises stress. Element peaks can change with mesh resolution. The colour maps are smoothed surface projections.</p>
+    <p id="verification"></p>
+  </section>
+</main>
+<footer><span>Design X3D · 0.27</span><span>Drag to orbit · Scroll to zoom · Double-click to reset</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/titanium.md">Study methods ↗</a></footer>
+</body>
+</html>

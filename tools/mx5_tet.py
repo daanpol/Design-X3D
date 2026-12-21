@@ -53,13 +53,19 @@ def solve(folder,index):
     p,t=data["p"],data["t"]
     faces=boundary(t)
     tags,areas,weights=classify(p,faces,ports,points)
-    mesh=fem_mesh(p,t,faces,tags,["free",*ports])
+    material=parts.get("material",dict(name="aluminium",E=69000.,nu=.33,density=2700.))
+    E,nu=material["E"],material["nu"]
+    if not (0<E<1e8 and 0<=nu<.49 and 0<material["density"]<1e6):
+        raise ValueError("Invalid elastic material")
+    mu=E/(2*(1+nu))
+    lame=E*nu/((1+nu)*(1-2*nu))
+    mesh=fem_mesh(p,t,faces,tags,["free",*ports],material["name"])
     if abs(ng.Integrate(1,mesh)/data["ref"]-1)>.01 or mesh.ne!=len(t):
         raise ValueError("Bad tetrahedral transfer")
     V=ng.VectorH1(mesh,order=2,dirichlet="front|rear")
     u,v=V.TnT()
     K=ng.BilinearForm(V,symmetric=True)
-    K+=ng.InnerProduct(stress(u),ng.Sym(ng.Grad(v)))*ng.dx
+    K+=ng.InnerProduct(stress(u,mu,lame),ng.Sym(ng.Grad(v)))*ng.dx
     free=V.FreeDofs()
     sol=ng.GridFunction(V)
     print("P2",mesh.ne,V.ndof,areas,flush=True)
@@ -99,7 +105,7 @@ def solve(folder,index):
         reaction=np.array([ng.InnerProduct(error,b.vec) for b in basis])
         if relative>1e-6 or np.linalg.norm(actual-target)>.001 or np.linalg.norm(reaction+actual)>.02:
             raise ValueError(("Balance",relative,actual-target,actual+reaction))
-        vm=mises(sol)(ips).ravel()
+        vm=mises(sol,mu,lame)(ips).ravel()
         move=sol(ip)
         p95=float(np.quantile(vm,.95,method="inverted_cdf",weights=vol))
         checks.append(dict(k=k,relative=relative,peak=vm.max(),p95=p95,peakAt=centers[vm.argmax()].tolist(),
@@ -108,7 +114,7 @@ def solve(folder,index):
         fields.append(vm)
         moves.append(move[:len(p)])
         print(case["name"],checks[-1]["move"],p95,vm.max(),flush=True)
-    out=dict(hash=sha,solver="NGSolve "+ng.__version__,cells=len(t),dofs=V.ndof,areas=areas,
+    out=dict(hash=sha,material=material,solver="NGSolve "+ng.__version__,cells=len(t),dofs=V.ndof,areas=areas,
              volume=float(data["vol"]),h=float(data["size"]),tol=float(data["tol"]),checks=checks)
     (folder/f"p2-{index}.json").write_text(json.dumps(out,indent=2,allow_nan=False))
     np.savez(folder/f"fields-{index}.npz",fields=fields,moves=moves,faces=faces,tags=tags)

@@ -1,8 +1,13 @@
 const fs=require("node:fs"),path=require("node:path"),{chromium}=require("playwright");
 (async()=>{
   const [dir,port="5230",...picks]=process.argv.slice(2);
+  const pitch=picks[0]?.startsWith("--pitch=")?Number(picks.shift().slice(8)):2.45;
+  if(!(pitch>0&&Number.isFinite(pitch)))throw Error("Invalid grid pitch");
   const read=name=>JSON.parse(fs.readFileSync(path.join(dir,name+".json")));
-  const {parts,ports}=read("parts"),study=read("loads");
+  const {parts,ports,material}=read("parts"),study=read("loads");
+  const {E,nu,density}=material||{E:69000,nu:.33,density:2700};
+  const elastic={E,nu,density};
+  const key=require("node:crypto").createHash("sha256").update(JSON.stringify([ports,study,elastic])).digest("hex");
   const fine=picks.length>0;
   const browser=await chromium.launch({channel:"chrome"});
   try{
@@ -15,13 +20,17 @@ const fs=require("node:fs"),path=require("node:path"),{chromium}=require("playwr
     for(const i of fine?picks.map(Number):parts.map((_,j)=>j)){
       id=i;
       const dest=path.join(dir,(fine?"gpu":"screen")+i+".json");
-      if(fs.existsSync(dest)&&JSON.parse(fs.readFileSync(dest)).hash===parts[i].hash)continue;
+      if(fs.existsSync(dest)){
+        const prev=JSON.parse(fs.readFileSync(dest));
+        if(prev.hash===parts[i].hash&&prev.h===(fine?pitch:4.2)&&prev.inputs===key)continue;
+      }
       await p.setInputFiles("#arm",path.join(dir,i+".stl"));
-      const t=await p.evaluate(async({part,ports,study,fine})=>{
+      const t=await p.evaluate(async({part,ports,study,fine,elastic,pitch})=>{
         const {run}=await import("./wishbone-solve.mjs");
         return run(await document.querySelector("#arm").files[0].arrayBuffer(),part,ports,study,
-                   fine?2.45:4.2,fine?window.saveField:null);
-      },{part:parts[i],ports,study,fine});
+                   fine?pitch:4.2,fine?window.saveField:null,elastic);
+      },{part:parts[i],ports,study,fine,elastic,pitch});
+      t.inputs=key;
       console.log(i,t.solver,t.cells,t.counts,t.checks.map(c=>[c.move.toFixed(2),c.p95.toFixed(1),c.peak.toFixed(0)]));
       fs.writeFileSync(dest,JSON.stringify(t,null,2));
     }
