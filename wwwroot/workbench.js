@@ -4,6 +4,7 @@ import {trial} from "./study-runner.mjs";
 import {fitWrap,quadMesh,cageObj} from "./wrap.mjs";
 import {readStl} from "./mesh.js";
 import {interfaceIssues} from "./studio.mjs";
+import {borePlan} from "./bores.mjs";
 
 const $=id=>document.getElementById(id);
 const fmt=(n,d=1)=>n.toFixed(d);
@@ -212,7 +213,7 @@ export function workbench(mode,ctx,{view,save,close,log,download}){
   $("live").onchange=()=>{if($("live").checked&&strokes.length&&!coarse)calculate(false);else clearTimeout(timer);};
   $("evaluate").onclick=()=>calculate(false);
   $("verify").onclick=()=>calculate(true);
-  $("obj").onclick=()=>download("design-x3d-cage.obj",cageObj(wrapped.cage),"text/plain");
+  $("obj").onclick=()=>download("design-x3d-cage.obj",cageObj(wrapped.cage,borePlan(m.features,wrapped.cage.pitch)),"text/plain");
   $("dismiss").onclick=()=>{stop();close();};
   $("commitEdit").onclick=async()=>{
     if(!solid||saving||closed)return;

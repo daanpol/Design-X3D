@@ -39,6 +39,8 @@ The remaining three trials exceeded the second load case's peak limit on the coa
 
 ## Closed surfaces and exports
 
+Use [Bore cuts](bore-cuts.md) to subtract confirmed through-bores from the subdivided cage. This leaves the stored results unchanged.
+
 ![Rebuilt STL with the section control fully off](closed-solid.png)
 
 At **Section Y = 0%**, fragments outside the original design box are visible. Earlier versions accidentally clipped these at the front plane. A positive section depth intentionally cuts the model and draws an orange cross section. The section control leaves exports unchanged.

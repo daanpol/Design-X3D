@@ -13,6 +13,7 @@ import {cageObj} from "./wrap.mjs";
 import {advance,initialWrap,retries} from "./cage-runner.mjs";
 import {panel,movement} from "./cage-panel.js";
 import {closedShell} from "./manifold.mjs";
+import {borePlan} from "./bores.mjs";
 
 const $=id=>document.getElementById(id);
 const put=(id,t)=>$(id).textContent=t;
@@ -84,6 +85,7 @@ function controls(){
   const canEdit=!locked&&current()&&file?.bytes&&!browsing&&!row.wrap;
   $("wrap").hidden=$("sculpt").hidden=!canEdit;
   $("cageFile").hidden=locked||!file?.cage||browsing;
+  $("openBores").hidden=$("cageFile").hidden||!m.features.some(f=>f.type==="bore"&&f.on&&f.through);
   $("cagePanel").hidden=!file?.cage||browsing;
   $("wire").hidden=$("field").value!=="change"||!file?.cage||browsing;
   if(!$("cagePanel").hidden)panel({run,row,active:current(),locked,auto:p.brief.autonomy===2,
@@ -630,7 +632,8 @@ async function start(){
   $("wire").onclick=()=>{
     $("wire").setAttribute("aria-pressed",$("wire").getAttribute("aria-pressed")!=="true");draw();
   };
-  $("cageFile").onclick=()=>download("design-x3d-cage.obj",cageObj(file.cage),"text/plain");
+  $("cageFile").onclick=()=>download("design-x3d-cage.obj",cageObj(file.cage,borePlan(m.features,file.cage.pitch)),"text/plain");
+  $("openBores").onclick=()=>location.assign("bores.html?"+new URLSearchParams({project:p.id,item:row.id}));
   $("field").onchange=()=>{draw();controls();};
   $("against").onchange=()=>{pair=true;draw();};
   $("cut").oninput=()=>{view.cut(+$("cut").value/100);put("pct",$("cut").value+"%");};
@@ -687,7 +690,7 @@ async function start(){
   $("report").onclick=guard(()=>{
     const {g,s,features}=seed;
     const source={name:seed.sourceName,url:seed.sourceUrl,dims:g.dims,origin:g.origin,pitch:g.h,features,s};
-    download("design-review.json",JSON.stringify({version:"0.19",source,project:p},(k,v)=>k==="preview"||k==="flags"?undefined:v,2),"application/json");
+    download("design-review.json",JSON.stringify({version:"0.20",source,project:p},(k,v)=>k==="preview"||k==="flags"?undefined:v,2),"application/json");
   });
   $("send").onclick=()=>task(handoff);
   await select(p.selected?.id,p.selected?.itemId,false,!!(demo==="gallery"||p.selected?.browse));

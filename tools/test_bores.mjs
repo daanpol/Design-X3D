@@ -1,0 +1,27 @@
+import assert from "node:assert/strict";
+import {booleanSolid} from "../wwwroot/boolean-solid.mjs";
+import {borePlan} from "../wwwroot/bores.mjs";
+import {cageObj} from "../wwwroot/wrap.mjs";
+import {readFile} from "node:fs/promises";
+const {cage,features}=JSON.parse(await readFile(new URL("../wwwroot/examples/arm-cage.json",import.meta.url)));
+const cutters=borePlan(features,cage.pitch);
+const obj=cageObj(cage,cutters);
+assert.equal(obj.match(/^f /gm).length,7368);
+assert.deepEqual(JSON.parse(obj.split("\n")[1].split("v1 ")[1]),cutters);
+const part=await booleanSolid(cage,cutters);
+assert.equal(part.shell.boundaryEdges,0);
+assert.ok(part.original>part.volume);
+assert.ok(part.checks.every(c=>c.ok&&c.clear&&c.count===240&&c.error<.001));
+const cube={points:[[-5,-5,-5],[5,-5,-5],[5,5,-5],[-5,5,-5],[-5,-5,5],[5,-5,5],[5,5,5],[-5,5,5]],
+  faces:[[0,3,2,1],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]]};
+const bore={...features[0],center:[0,0,0],axis:[.6,0,.8],radius:1.2,low:-3.5,high:3.5};
+const cut=async b=>(await booleanSolid(cube,borePlan([b],1.2))).checks[0];
+assert.ok((await cut(bore)).ok);
+assert.ok((await cut({...bore,axis:[0,0,-1]})).ok);
+assert.equal(borePlan([{...bore,on:false},{...bore,through:false},{...bore,type:"thread"}],1).length,0);
+assert.throws(()=>borePlan([{...bore,axis:[1,1,1]}],1),/Invalid/);
+assert.ok(!(await cut({...bore,center:[0,30,0]})).ok);
+await assert.rejects(cut({...bore,low:-.5,high:.5}),/Disconnected/);
+const blocked=await cut({...bore,low:-.5,high:4.5});
+assert.ok(!blocked.ok&&!blocked.clear);
+console.log("Passed nominal, tilted, reversed, disabled, missed and blocked bore checks.");

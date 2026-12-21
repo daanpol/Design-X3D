@@ -2,6 +2,8 @@
 *.sc binary
 *.stl binary
 *.png binary
+*.wasm binary
+wwwroot/vendor/manifold/* -text
 *.step -text
 *.json text eol=lf
 *.py text eol=lf

@@ -55,6 +55,8 @@ A separate five-brush test moved 265 cells and preserved 1,314 vertices inside a
 
 ## Edit in Blender
 
+For round holes, use the [Boolean bore workflow](bore-cuts.md). The Blender script reads the cutter definitions from new Design X3D quad OBJ exports. Standard OBJ import shows the uncut cage.
+
 Import **Quad OBJ** at millimetre scale and add a Catmull–Clark modifier with two levels and Limit Surface off. To include both engineering solids in the same scene, run the supplied script with Blender 5.2 and a fresh output filename.
 
 ~~~sh

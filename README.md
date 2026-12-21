@@ -1,4 +1,6 @@
-# Design X3D · v0.19
+# Design X3D · v0.20
+
+**New in v0.20** — [Inspect the Boolean cuts](http://127.0.0.1:5230/bores.html) in the optimised arm. Compare the subdivided surface before and after drilling, look through the bores and export the cut STL. Open **Bore cuts** on a saved wrap to use your own features. The [Blender guide](docs/bore-cuts.md) shows how to keep the three operations editable.
 
 **New in v0.19** — [Optimise a subdivision cage](http://127.0.0.1:5230/studio.html?optimise=1). See where material moves, compare each saved step and inspect why other trials failed. A proposal must pass two additional GPU grids before the search can advance. The viewer now shows the whole model at zero section depth, including positive offsets beyond the input box. Read the [cage study](docs/cage-optimisation.md) for measurements and mesh checks.
 

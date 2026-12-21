@@ -51,9 +51,10 @@ export function quadMesh({points,faces}){
   return {positions:Float32Array.from(points.flat()),normals:Float32Array.from(vertexNormals(points,faces).flat()),
     indices:Uint32Array.from(faces.flatMap(([a,b,c,d])=>[a,b,c,a,c,d]))};
 }
-export function cageObj(cage){
+export function cageObj(cage,bores=[]){
   checkCage(cage);
   return ["# Design X3D | mm | Catmull-Clark levels 2",
+    ...(bores.length?["# design-x3d-bores-v1 "+JSON.stringify(bores)]:[]),
     ...cage.points.map(p=>"v "+p.join(" ")),...cage.faces.map(f=>"f "+f.map(i=>i+1).join(" "))].join("\n")+"\n";
 }
 // Filter sub-cage slits before building the quad topology. Without this

@@ -340,5 +340,6 @@ export function structureView(canvas,mark){
   canvas.ondblclick=()=>{if(!brush?.dab)reset();};
   new ResizeObserver(()=>paint()).observe(canvas);
   return {show,reset,surface,brushMode,cut(t){section=t;paint();},
+    along([x,y,z]){yaw=Math.atan2(x,y);tilt=-Math.asin(Math.max(-1,Math.min(1,z)));zoom=1;paint();},
     preview(){yaw=.27;tilt=.20;zoom=1.09;paint();return canvas.toDataURL("image/webp",.89);}};
 }
