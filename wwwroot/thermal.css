@@ -1,0 +1,15 @@
+main{max-width:1320px;grid-template-columns:minmax(0,1fr) clamp(340px,31vw,390px)}
+#field{flex:1;background:#102633;display:flex;align-items:center;justify-content:center;gap:12px;padding:18px 0}
+#field span{writing-mode:vertical-rl;font:600 11px var(--mono);letter-spacing:1.6px;color:#90d9ff}
+#field span:first-child{color:#ffb488;transform:rotate(180deg)}
+#thermal{position:static;inset:auto;cursor:crosshair;filter:none;width:min(calc(100% - 65px),max(540px,61vh));height:auto;aspect-ratio:1;outline:1px solid #ffffff50}
+#mesh,#readings dd,#cursor{font:12px var(--mono)}
+#cursor{min-width:0}
+#readings{display:grid;grid-template-columns:1fr auto;align-items:center;margin:10px 0;gap:7px;font-size:13px;color:#3b4e56}
+#readings dd{text-align:right;margin:0;color:#153a3e}
+#trendline{width:100%;margin-top:7px;display:block}
+#trendline text{font:10px var(--mono);fill:#506568}
+aside .choices{margin-top:16px}
+#comparisons a{color:var(--teal);font-weight:600}
+@media(max-width:1050px){main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:740px){#field{gap:7px}#thermal{width:calc(100% - 44px)}#field span{font-size:10px}}

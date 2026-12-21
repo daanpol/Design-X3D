@@ -118,6 +118,10 @@ export async function analyse(cut,plan,frame,up,reference,overlay=true,options={
       p.choose(c);
       const u=await gpu.solve(sys),v=p.measure(u,sys);
       const local=localField(g,b,points,v.stress);
+      if(options.sample){
+        const values=points.map(pt=>v.stress[lookup(g,...pt.map((x,k)=>Math.floor((x-g.origin[k])/g.h)))]);
+        await options.sample(points,values,projectField(mesh,g,v.stress,v.motion).stress);
+      }
       checks.push({direction:c.direction,force:c.force,relative:v.relative,work:v.work,move:v.maxMove,
         peak:v.peak,seatPeak:local.peak,p95:local.p95});
       for(let i=0;i<p.n;i++){

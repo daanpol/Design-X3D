@@ -1,4 +1,8 @@
-# Design X3D · v0.23
+# Design X3D · v0.24
+
+[Thermal CFD on NVIDIA](http://127.0.0.1:5230/thermal.html) shows three OpenRheo natural convection cases. Switch between temperature and velocity, inspect individual cells or export a slice. See the [build and verification notes](docs/thermal.md).
+
+**New in v0.24** — [Compare the two FEA solvers](http://127.0.0.1:5230/compare.html). Inspect WebGPU and NGSolve results on three finished arm STLs, toggle the tetrahedral mesh, sample shared locations and download the paired stresses. See the [reproduction guide](docs/solver-comparison.md).
 
 **New in v0.23** — [Redistribute material](http://127.0.0.1:5230/bearing.html?balance=1) under a mass cap. Inspect inward and outward cage movement, paint locks, enforce collar thickness and run two or three load cases together. The example reaches 206.94 g. [Inspect the exported STL checks](http://127.0.0.1:5230/bearing.html?balance=1&verify=1) or read the [method, results and limits](docs/redistribution.md).
 

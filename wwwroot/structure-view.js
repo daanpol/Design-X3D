@@ -46,6 +46,7 @@ in float depthY;
 in vec3 localPoint;
 in vec2 quadCoord;
 uniform bool wire;
+uniform bool triangleWire;
 uniform int nDots;
 uniform vec4 dots[96];
 uniform vec3 tint[96];
@@ -74,7 +75,12 @@ void main(){
     color=vec4(ink*light+.09*pow(max(0.,dot(N,normalize(vec3(.24,.67,.71)))),16.),1.);
     if(wire){
       vec2 d=min(quadCoord,1.-quadCoord)/max(fwidth(quadCoord),vec2(.0001));
-      color.rgb=mix(vec3(.02,.16,.18),color.rgb,.22+.78*smoothstep(.04,.94,min(d.x,d.y)));
+      float edge=min(d.x,d.y);
+      if(triangleWire){
+        float w=1.-quadCoord.x-quadCoord.y;
+        edge=min(edge,w/max(fwidth(w),.0001));
+      }
+      color.rgb=mix(vec3(.02,.16,.18),color.rgb,.22+.78*smoothstep(.04,.94,edge));
     }
     for(int i=nDots-1;i>=0;i--){
       float r=distance(localPoint,dots[i].xyz)/dots[i].w;
@@ -252,22 +258,25 @@ export function structureView(canvas,mark){
     }
     indexed=true;count=indices.length;
     wire=!!quads;
+    const triangular=quads?.[0]?.length===3;
+    gl.uniform1i(uni("triangleWire"),triangular?1:0);
     if(wire){
       // The reference pane can show a triangulated stress field while
       // the active pane shows the quad cage that it drove.
-      const vertices=new Float32Array(offset*11+quads.length*44);
+      const stride=triangular?3:4,perFace=triangular?3:6;
+      const vertices=new Float32Array((offset+quads.length*stride)*11);
       vertices.set(data.subarray(0,offset*11));
-      indices=new Uint32Array(split+quads.length*6);
+      indices=new Uint32Array(split+quads.length*perFace);
       if(original)indices.set(original.mesh.indices);
       quads.forEach((face,i)=>{
         face.forEach((id,j)=>{
-          const pos=offset*11+i*44+j*11,source=(id+offset)*11;
+          const pos=(offset+i*stride+j)*11,source=(id+offset)*11;
           vertices.set(data.subarray(source,source+9),pos);
-          vertices[pos+9]=j===1||j===2?1:0;
+          vertices[pos+9]=j===1||(!triangular&&j===2)?1:0;
           vertices[pos+10]=j>1?1:0;
         });
-        const k=offset+i*4;
-        indices.set([k,k+1,k+2,k,k+2,k+3],split+i*6);
+        const k=offset+i*stride;
+        indices.set(triangular?[k,k+1,k+2]:[k,k+1,k+2,k,k+2,k+3],split+i*perFace);
       });
       data=vertices;
       count=indices.length;

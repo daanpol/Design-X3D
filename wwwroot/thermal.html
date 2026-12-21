@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thermal CFD · Design X3D</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="compare.css">
+  <link rel="stylesheet" href="thermal.css">
+  <script type="module" src="thermal.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img src="mark.svg" width="32" height="32" alt="">Design X3D</a>
+  <nav><a href="studio.html?optimise=1">Workspace</a><a href="tunnel.html">Wind tunnel</a><a href="compare.html">Compare solvers</a><a href="thermal.html" aria-current="page">Thermal CFD</a></nav>
+  <span id="saved">Recorded study · 0.24</span>
+</header>
+<main>
+  <div class="top">
+    <div><small>OPENRHEO &nbsp; / &nbsp; THERMAL CFD &nbsp; / &nbsp; RTX 5090</small><h1>Natural convection</h1></div>
+    <div class="choices" id="designs" role="group" aria-label="Rayleigh number">
+      <button value="0">Ra 1</button><button value="1">Ra 10,000</button><button value="2">Ra 100,000</button>
+    </div>
+  </div>
+  <section id="workspace">
+    <div class="bar"><h2>Vertical slice through the cube</h2><div class="choices"><button id="temp">Temperature</button><button id="flow">Speed</button><button id="vectors">Arrows</button></div></div>
+    <div id="field"><span>HOT WALL</span><canvas id="thermal" width="768" height="768" aria-label="Temperature and in-plane velocity samples from a simulated vertical slice"></canvas><span>COLD WALL</span></div>
+    <div class="bar bottom"><span id="cursor">Hover or tap the slice to sample a cell</span><span class="scale"><span id="low"></span><i></i><span id="high"></span></span></div>
+  </section>
+  <aside>
+    <div class="row"><h2>Heat transfer</h2><span id="mesh"></span></div>
+    <div id="hero"><strong id="headline">—</strong> Nu</div>
+    <p id="description" role="status"></p>
+    <hr>
+    <h2>Wall heat balance</h2>
+    <dl id="readings"></dl>
+    <hr>
+    <h2>Hot wall over time</h2>
+    <svg id="trendline" viewBox="0 0 320 108" aria-label="Nusselt number history"></svg>
+    <p id="historyText"></p>
+    <hr>
+    <h2>What to look for</h2>
+    <p>The left wall heats the fluid. Warmer fluid rises and cooler fluid sinks along the right wall. Increase the Rayleigh number to see how buoyancy changes the circulation.</p>
+    <p>Arrows show in-plane flow direction. Their length and the speed colours rescale per case. Speed uses the thermal diffusion scale. Temperature runs from −0.5 to +0.5 in dimensionless units.</p>
+    <div class="choices"><button id="csv">Slice CSV ↓</button><a class="btn" href="examples/thermal.json" download>All cases ↓</a></div>
+  </aside>
+  <section id="comparisons"><h2>Scope of this test</h2>
+    <p>The three recorded 3D runs use OpenRheo v0.1.0 with NVIDIA GPU execution, no-slip walls, two opposing wall temperatures, four insulated walls and Pr = 0.71. The conduction limit and equal wall heat flows are consistency checks. These runs cover a closed cube. The gyroid exchanger would need separate flow passages, wall conduction and pressure-loss validation.</p>
+    <p><a href="https://gitlab.com/masaz/openrheo">OpenRheo ↗</a> · <a href="https://github.com/daanpol/Design-X3D/blob/main/docs/thermal.md">Reproduce the cases ↗</a></p>
+  </section>
+</main>
+</body>
+</html>

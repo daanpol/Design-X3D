@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Solver comparison · Design X3D</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="compare.css">
+  <script type="module" src="compare.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img src="mark.svg" width="32" height="32" alt="">Design X3D</a>
+  <nav><a href="studio.html?optimise=1">Workspace</a><a href="bearing.html">Seat FEA</a><a href="bearing.html?balance=1">Redistribute</a><a aria-current="page" href="compare.html">Compare solvers</a><a href="thermal.html">Thermal CFD</a></nav>
+  <span id="saved">Recorded study · 0.24</span>
+</header>
+<main>
+  <div class="top">
+    <div><small>DOUBLE BOW &nbsp; / &nbsp; ALUMINIUM &nbsp; / &nbsp; FINISHED STL</small><h1>Bearing seat verification</h1></div>
+    <div class="choices" id="designs" role="group" aria-label="Select arm">
+      <button value="0">Original</button><button value="1">Reinforced · v0.22</button><button value="2">Redistributed · v0.23</button>
+    </div>
+  </div>
+  <section id="workspace">
+    <div class="bar">
+      <div class="choices" id="views" role="group" aria-label="Inspection mode"><button value="arm">Full arm</button><button value="seat">Bearing</button><button value="slice">Probe slice</button></div>
+      <div class="choices" id="inspect"><button id="wire" aria-pressed="false">Tet mesh</button><button id="reset">Reset</button></div>
+      <label id="depth" hidden>Depth <input id="plane" aria-label="Depth in millimetres" type="range"><output id="mm"></output></label>
+    </div>
+    <div id="stage">
+      <canvas id="part" aria-label="Linked 3D stress views"></canvas>
+      <canvas id="points" aria-label="Shared bearing probe locations" hidden></canvas>
+      <div class="panes"><span>WebGPU · H8</span><span>NGSolve · P2</span></div>
+      <div id="loading" role="status">Checking finished STL and solver fields…</div>
+    </div>
+    <div class="bar bottom"><span id="hint"></span><span class="scale">0 <i></i> <span id="limit"></span></span></div>
+  </section>
+  <aside>
+    <h2>Load case</h2>
+    <div id="cases" class="choices" role="group" aria-label="Load case"><button value="0">Radial · 500 N</button><button value="1">Axial · 280 N</button></div>
+    <p id="force"></p>
+    <hr>
+    <div class="row"><h2>Seat stress · P95</h2><span id="mass"></span></div>
+    <div id="hero"><strong id="headline">—</strong> MPa <b id="delta"></b></div>
+    <p>Quadratic tetrahedra compared with the 0.5 mm voxel solve.</p>
+    <table id="metrics"></table>
+    <p id="probes"></p>
+    <div class="choices" id="search"><button id="maximum">Find P2 peak</button><button id="locate">Largest gap</button></div>
+    <p id="finding"></p>
+    <p id="warning" hidden></p>
+  </aside>
+  <section id="comparisons">
+    <div class="row"><h2>Mesh refinement</h2><span id="detail"></span>
+      <div id="levels" class="choices" role="group" aria-label="Tetrahedral field">
+        <button value="fine">Fine mesh</button><button value="local">Refined seat</button>
+      </div>
+    </div>
+    <div class="scroll"><table id="grids"></table></div>
+    <p id="sensitivity"></p>
+    <details>
+      <summary>Assumptions, equilibrium and files</summary>
+      <p id="audit"></p>
+      <p>Each model uses the same nominal mounting bands, separate projected radial and axial tractions, and linear aluminium with E = 69 GPa and ν = 0.33. Facets and voxel faces approximate these patches differently. The surfaces show projected stresses. Probe slices use direct interior evaluations at the same locations. P95 is the 95th percentile of those von Mises stresses.</p>
+      <p>These are precomputed checks of the three saved STLs. A new optimisation needs fresh solves. Local peaks change with the mesh. Contact, fatigue and actual service loads still need verification.</p>
+      <div class="choices"><button id="stl">Tested STL ↓</button><button id="csv">Matched probes ↓</button><a class="btn" href="examples/compare.json" download>Report ↓</a><a class="btn" href="https://github.com/daanpol/Design-X3D/blob/main/docs/solver-comparison.md">Method ↗</a></div>
+    </details>
+  </section>
+</main>
+</body>
+</html>

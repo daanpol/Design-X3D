@@ -3,10 +3,19 @@
 const {chromium}=require("playwright");
 const fs=require("node:fs"),assert=require("node:assert/strict");
 (async()=>{
-  const [port,original,reinforced,final,out]=process.argv.slice(2);
+  const [port,original,reinforced,final,out,samples]=process.argv.slice(2);
   const browser=await chromium.launch({channel:"chrome"});
   try{
     const p=await browser.newPage();
+    if(samples){
+      fs.mkdirSync(samples,{recursive:true});
+      let n=0;
+      await p.exposeFunction("writeField",(points,values,surface)=>{
+        if(n===0)fs.writeFileSync(samples+"/points.bin",Buffer.from(new Float64Array(points.flat()).buffer));
+        fs.writeFileSync(samples+"/gpu"+n+".bin",Buffer.from(new Float32Array([...values,...surface]).buffer));
+        n++;
+      });
+    }
     p.on("console",m=>{if(m.text().startsWith("{"))console.log(m.text());});
     await p.goto("http://127.0.0.1:"+Number(port)+"/");
     await p.evaluate(()=>document.body.append(Object.assign(document.createElement("input"),{type:"file",multiple:true,id:"stls"})));
@@ -31,7 +40,9 @@ const fs=require("node:fs"),assert=require("node:assert/strict");
         let ref;
         const cases=[];
         for(const [i,cut] of cuts.entries()){
-          const {summary,reference}=await analyse(cut,run.plan,frame,false,ref,false);
+          const sample=frame.h===.5&&window.writeField?
+            (points,v,s)=>window.writeField(points,v,Array.from(s)):undefined;
+          const {summary,reference}=await analyse(cut,run.plan,frame,false,ref,false,{sample});
           ref=reference;
           cases.push(summary);
           console.log(JSON.stringify({i,h:frame.h,cells:summary.cells,p95:summary.p95,seatPeak:summary.seatPeak,
