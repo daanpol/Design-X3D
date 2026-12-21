@@ -44,6 +44,10 @@ export async function save(p,key,value){
 export async function create(seed,demo=false){
   const id=crypto.randomUUID(),brief=defaults(seed.s);
   if(demo)brief.autonomy=2;
+  if(demo==="surface"){
+    brief.keep=43;
+    brief.goal="surface";
+  }
   const p={id,name:seed.sourceName,demo,version:0,brief,edits:[],runs:[],selected:null,accepted:null};
   return save(p,id,seed);
 }

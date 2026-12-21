@@ -41,11 +41,19 @@ in float depthY;
 uniform float section;
 flat in int tag;
 uniform bool pick;
+uniform bool zebra;
+uniform bool cap;
 out vec4 color;
 void main(){
   if(depthY<section)discard;
   if(pick){
     color=vec4(float(tag&255),float((tag>>8)&255),float(tag>>16),255.)/255.;
+  }else if(zebra&&!cap){
+    vec3 ray=reflect(vec3(0.,0.,-1.),normalize(N));
+    float phase=dot(ray,normalize(vec3(.48,1.,.12)))*25.;
+    float width=clamp(fwidth(phase)*.7,.04,1.);
+    float band=mix(smoothstep(-width,width,sin(phase)),.5,smoothstep(1.7,4.,fwidth(phase)));
+    color=vec4(mix(vec3(.065,.13,.16),vec3(.92,.99,.96),band),1.);
   }else{
     float l=dot(N,normalize(vec3(-.4,.74,.54)));
     float light=.61+.37*max(l,0.)+.13*N.y+.12*N.z;
@@ -71,11 +79,31 @@ export function structureView(canvas,mark){
   }
   const uni=k=>gl.getUniformLocation(pr,k);
   const indexBuffer=gl.createBuffer();
+  // The display resolves antialiased edge pixels by averaging samples.
+  // Face IDs must come from a single sample, even at a shared edge.
+  const picking=gl.createFramebuffer(),pickColor=gl.createRenderbuffer(),pickDepth=gl.createRenderbuffer();
+  let pickWidth=0,pickHeight=0;
+  function pickTarget(w,h){
+    gl.bindFramebuffer(gl.FRAMEBUFFER,picking);
+    if(w===pickWidth&&h===pickHeight)return;
+    for(const [buffer,format,slot] of [[pickColor,gl.RGBA8,gl.COLOR_ATTACHMENT0],
+                                       [pickDepth,gl.DEPTH_COMPONENT24,gl.DEPTH_ATTACHMENT]]){
+      gl.bindRenderbuffer(gl.RENDERBUFFER,buffer);
+      gl.renderbufferStorage(gl.RENDERBUFFER,format,w,h);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER,slot,gl.RENDERBUFFER,buffer);
+    }
+    gl.bindRenderbuffer(gl.RENDERBUFFER,null);
+    pickWidth=w;pickHeight=h;
+  }
   let count=0,split=0,yaw=.46,tilt=.42,zoom=1,down,bounds,indexed=false,section=0;
   function paint(pick=false){
     if(!count)return;
     const px=Math.min(2,devicePixelRatio);
-    const w=canvas.width=Math.round(canvas.clientWidth*px),h=canvas.height=Math.round(canvas.clientHeight*px);
+    const w=Math.round(canvas.clientWidth*px),h=Math.round(canvas.clientHeight*px);
+    if(canvas.width!==w)canvas.width=w;
+    if(canvas.height!==h)canvas.height=h;
+    if(pick)pickTarget(w,h);
+    else gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(tilt),b=Math.sin(tilt);
     gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix3fv(uni("R"),false,[c,s*b,-s*a,-s,c*b,-c*a,0,a,b]);
@@ -124,6 +152,7 @@ export function structureView(canvas,mark){
     gl.drawArrays(gl.TRIANGLES,split,count-split);
   }
   function show(g,solid,zones,values,peak,optimised=false,original=null){
+    gl.uniform1i(uni("zebra"),0);
     indexed=false;
     const length=Math.max(...g.dims);
     let data=new Float32Array(66000),used=0;
@@ -158,7 +187,8 @@ export function structureView(canvas,mark){
     gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,used),gl.DYNAMIC_DRAW);
     paint();
   }
-  function surface(g,mesh,lattice,field=null,peak=1,original=null){
+  function surface(g,mesh,lattice,field=null,peak=1,original=null,zebra=false){
+    gl.uniform1i(uni("zebra"),zebra?1:0);
     const span=Math.max(...g.dims);
     bounds=g.dims.map(v=>v/span);
     const offset=(original?.mesh.positions.length??0)/3;
@@ -178,7 +208,7 @@ export function structureView(canvas,mark){
     let indices=mesh.indices;
     split=0;
     if(original){
-      append(original.mesh,original.field,0,[.67,.76,.8]);
+      append(original.mesh,original.field,0,original.same?[.19,.74,.73]:[.67,.76,.8]);
       split=original.mesh.indices.length;
       indices=new Uint32Array(split+mesh.indices.length);
       indices.set(original.mesh.indices);
@@ -203,7 +233,7 @@ export function structureView(canvas,mark){
     }
   };
   canvas.onpointerup=e=>{
-    if(down&&!down.moved&&count){
+    if(down&&!down.moved&&count&&!indexed){
       const p=new Uint8Array(4),r=canvas.getBoundingClientRect();
       paint(true);
       gl.readPixels(Math.floor((e.clientX-r.left)*canvas.width/r.width),

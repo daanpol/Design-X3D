@@ -13,6 +13,8 @@ Launch Design X3D as described in the [README](../README.md). Open [Workspace](h
 
 ## Who decides
 
+**Study goal** chooses between the lightest solid and the smoothest surface. The search below describes **Lightest solid**. For **Smoothest surface**, see the [radius sweep, guard conditions and inspection methods](refinement.md). To refine one existing result, select the finished solid and choose **Refine & verify**.
+
 - **Manual** solves one chosen volume fraction. Select a topology and choose a finish to evaluate it.
 - **Guided** pauses after each step and names the next proposal. You can finish a different candidate, change the brief or switch to Auto.
 - **Auto** runs a bounded search. Starting from the chosen fraction, it tries up to three coarse budgets. It removes ten percentage points when the initial movement is acceptable, adds material after excess movement, and refines the interval when bracketed. It builds and rechecks every successful budget as a solid. Where finished results bracket the motion limit, it tests up to two additional budgets by bisecting the gap. It recommends the lightest passing finish measured in the study. This is a deterministic search with no global optimality guarantee.
@@ -47,6 +49,8 @@ Run the following from the repository root with the local server running, Chrome
 node tools/test_structure.mjs
 node tools/test_structural_design.mjs
 node tools/test_studio.mjs
+node tools/test_fairness.mjs
+node tools/test_refine.cjs 5230 fair
 node tools/test_studio.cjs 5230 studio
 node tools/test_infill.cjs 5230 separate
 ~~~

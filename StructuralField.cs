@@ -10,12 +10,13 @@ sealed record ThroughBore(float[] Center, float[] Axis, float Radius, float Low,
 // Cell-centred, X-fastest in the scan's world frame. 0 = empty, 1 = material,
 // 2 = fully dense contact or protected cell.
 sealed record StructuralField(int[] Size, float[] Origin, float H, byte[] Flags,
-    string Mode, float Pitch, ThroughBore[]? Bores)
+    string Mode, float Pitch, ThroughBore[]? Bores, float Radius = 0)
 {
     sealed class Skin(StructuralField source) : IImplicit
     {
         readonly Vector3 origin = new(source.Origin);
         readonly float h = source.H;
+        readonly FairField? fair = source.Radius>0 ? new FairField(source) : null;
         readonly int nx = source.Size[0], ny = source.Size[1], nz = source.Size[2];
 
         // Centred quadratic B-spline weights for samples i-1, i and i+1.
@@ -48,7 +49,7 @@ sealed record StructuralField(int[] Size, float[] Origin, float H, byte[] Flags,
                         if (flag==0) continue;
                         float weight = wx[a]*yz;
                         sum += weight;
-                        if (flag==2)
+                        if (flag>=2)
                         {
                             var d = Vector3.Abs(q-new Vector3(i+.5f,j+.5f,k+.5f));
                             locked = Min(locked,Max(d.X,Max(d.Y,d.Z))-.5f);
@@ -60,6 +61,7 @@ sealed record StructuralField(int[] Size, float[] Origin, float H, byte[] Flags,
             locked = locked*h - .018f*source.Pitch;
             float skin = (.42f-sum)*h*1.35f;
             float result = Min(locked,skin);
+            if (fair is not null) result = fair.Blend(q,result,h,p,source.Bores);
             // Only confirmed pairs of coaxial plain rims are circularised.
             // A counterbore or helical candidate keeps the sampled envelope.
             if (source.Bores is null) return result;
@@ -84,10 +86,10 @@ sealed record StructuralField(int[] Size, float[] Origin, float H, byte[] Flags,
         if (Size is not {Length:3} || Size.Any(v=>v<2 || v>240) ||
             Origin is not {Length:3} || Flags is null ||
             Flags.Length>2600000 || Size[0]*Size[1]*Size[2]!=Flags.Length ||
-            Flags.Any(f=>f>2) || !Flags.Any(f=>f!=0) ||
+            Flags.Any(f=>f>3) || !Flags.Any(f=>f!=0) ||
             !(H>.001f && H<=1000 && Pitch>=.02f && Pitch<=H*.5f) ||
             Origin.Any(v=>!float.IsFinite(v) || Abs(v)/Pitch>500000) ||
-            Mode != "smooth")
+            Mode != "smooth" || !(Radius>=0 && Radius<=3*H))
             throw new ArgumentException("Use a solid finish with at least two samples per design voxel.");
         if (Bores is {Length:>64} || Bores?.Any(b=>b is null || b.Center is not {Length:3} ||
             b.Axis is not {Length:3} || !(Abs(new Vector3(b.Axis).Length()-1)<.001f &&

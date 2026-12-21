@@ -17,7 +17,7 @@ export const machines={
 export function defaults(s){
   const machine=s.material==="pla"?"h2d":"powder";
   return {save:40,move:.1,machine,travel:machines[machine].travel,material:s.material,
-    autonomy:1,keep:Math.round(s.fraction*100),steps:s.steps,
+    autonomy:1,keep:Math.round(s.fraction*100),steps:s.steps,goal:"mass",
     loads:[{force:s.force,direction:s.direction},...s.extra]};
 }
 export function arm(g){
@@ -99,6 +99,14 @@ export function millAccess(g,mask){
 
 export function score(b,baseline,item){
   const reasons=[];
+  if(item.radius>0){
+    const surface=item.verification?.surface;
+    if(!surface?.turn)reasons.push("surface measurement missing");
+    if(item.verification?.areaDrift>.02)reasons.push("interface area shifted by over 2% relative to the base solid");
+    if(item.verification?.comparison?.some(c=>c.added||c.removed))reasons.push("fixture faces changed on the recheck grid");
+    if(surface?.bores.some(h=>h.count!==240||h.error==null||h.error>item.options.pitch*.5))
+      reasons.push("bore deviation exceeds half a pitch or a section is incomplete");
+  }
   if(item.error)reasons.push(item.error);
   if(!(item.mass>0&&item.mass<=baseline*(1-b.save/100)+1e-6))reasons.push("mass above "+(baseline*(1-b.save/100)).toFixed(1)+" g");
   if(!(item.move>=0&&item.move<=b.move))reasons.push("motion "+Number(item.move).toFixed(7)+" mm exceeds "+b.move+" mm");
@@ -111,7 +119,11 @@ export function score(b,baseline,item){
 }
 export function winner(run){
   return run.items.filter(row=>row.checked&&row.kind==="smooth"&&!row.reasons.length)
-    .sort((a,b)=>a.mass-b.mass)[0];
+    .sort((a,b)=>run.brief.goal==="surface"?
+      a.verification.surface.turn-b.verification.surface.turn||a.mass-b.mass:a.mass-b.mass)[0];
+}
+export function refinement(base,radius){
+  return {kind:"smooth",parent:base.parent,reference:base.id,keep:base.keep,radius};
 }
 export function finishOptions(g){
   let pitch=Math.min(g.h/2,.36);
@@ -121,10 +133,21 @@ export function finishOptions(g){
 
 // Spend at most three coarse solves. Bracket the movement ceiling and refine
 // towards the lightest admissible solid, reserving room for finish effects.
-export function nextStep(run,min){
+export function nextStep(run,min,h){
   const b=run.brief,rows=run.items.filter(r=>r.kind==="voxel");
   const valid=rows.filter(r=>!r.error),ok=valid.filter(r=>r.move<=b.move).sort((a,b)=>a.mass-b.mass);
   if(!rows.length)return {kind:"voxel",keep:b.keep};
+  if(b.goal==="surface"){
+    if(!valid.length)return null;
+    const base=run.items.find(i=>i.kind==="smooth"&&!i.radius);
+    if(!base)return {kind:"smooth",parent:valid[0].id,keep:valid[0].keep};
+    if(!base.checked)return null;
+    for(const radius of [h,2*h,3*h]){
+      if(!run.items.some(i=>i.reference===base.id&&Math.abs(i.radius-radius)<1e-6))
+        return refinement(base,radius);
+    }
+    return null;
+  }
   if(rows.length<3){
     const lower=Math.max(min,10,...rows.filter(r=>r.error||r.move>b.move).map(r=>r.keep));
     const upper=ok[0]?.keep??95;
@@ -133,7 +156,7 @@ export function nextStep(run,min){
   }
   // Finishing changes the stiffness, so solve every exported solid even
   // if the raw voxel version was just outside the displacement limit.
-  const surfaces=run.items.filter(r=>r.kind==="smooth");
+  const surfaces=run.items.filter(r=>r.kind==="smooth"&&!r.radius);
   for(const base of valid.slice().sort((a,b)=>a.keep-b.keep)){
     if(!surfaces.some(x=>x.parent===base.id))return {kind:"smooth",parent:base.id,keep:base.keep};
   }

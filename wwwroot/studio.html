@@ -53,8 +53,9 @@
       <div class="row">
         <select id="field" aria-label="Simulation overlay">
           <option value="plain">Solid</option><option value="zones">Interfaces</option>
-          <option value="stress">Stress</option><option value="motion">Displacement</option>
+          <option value="stress">Stress</option><option value="motion">Displacement</option><option value="zebra">Zebra</option>
         </select>
+        <select id="against" hidden aria-label="Compare with"><option value="base">Base solid</option><option value="source">Original</option></select>
         <button id="compare">Compare</button><button id="fit">Fit</button>
       </div>
     </div>
@@ -71,10 +72,18 @@
     </div>
     <div id="metrics"></div>
     <div id="feedback" role="status">Opening local workspace…</div>
+    <div id="refiner" hidden>
+      <div class="row"><h2>Surface refinement</h2>
+        <label>Blend radius <input id="blend" type="number" step="any" min=".001" required> mm</label>
+        <button id="refine">Refine &amp; verify</button>
+      </div>
+      <div id="surfaceStats"></div>
+      <p id="surfaceNote"></p>
+    </div>
     <div class="review">
       <div class="row"><h2>Candidate review</h2><span id="budget"></span><button id="accept">Accept selected</button></div>
       <div class="overflow"><table>
-        <thead><tr><th>Variant</th><th>Mass</th><th>Saved</th><th>Max motion</th><th>Peak stress</th><th>Review</th></tr></thead>
+        <thead><tr><th>Variant</th><th>Mass</th><th>Saved</th><th>Max motion</th><th>Peak stress</th><th id="turnHead" hidden>Turn / mm</th><th>Review</th></tr></thead>
         <tbody id="results"></tbody>
       </table></div>
       <p id="why"></p><div class="row" id="finishes" hidden><span>Finish selected topology</span><button id="smooth">Build &amp; verify solid</button></div>
@@ -86,6 +95,7 @@
       <fieldset id="inputs">
         <h2>Engineering brief</h2>
         <label>Project name<input id="name" maxlength="60" required></label>
+        <label>Study goal<select id="goal"><option value="mass">Lightest solid</option><option value="surface">Smoothest surface</option></select></label>
         <div class="pair">
           <label>Save at least %<input id="save" type="number" required min="1" max="95" step="any"></label>
           <label>Max motion mm<input id="move" type="number" required min=".000001" max="1000" step="any"></label>
@@ -122,6 +132,6 @@
     </form>
   </aside>
 </main>
-<footer><span>Design X3D · 0.15</span><span>Linear elastic screening only · Review fits, manufacturing and strength separately.</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/studio.md">Method ↗</a></footer>
+<footer><span>Design X3D · 0.16</span><span>Linear elastic screening only · Review fits, manufacturing and strength separately.</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/studio.md">Method ↗</a></footer>
 </body>
 </html>

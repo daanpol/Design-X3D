@@ -2,7 +2,8 @@ import {sample,stl} from "./volume.mjs";
 import {structureView} from "./structure-view.js";
 import {readStl} from "./mesh.js";
 import {projectField,ply} from "./surface-field.mjs";
-import {arm,model,edit,machines,preflight,winner,nextStep} from "./studio.mjs";
+import {arm,model,edit,machines,preflight,winner,nextStep,refinement} from "./studio.mjs";
+import {turning} from "./fairness.mjs";
 import {create,read,save} from "./projects.mjs";
 import {post,trial} from "./study-runner.mjs";
 
@@ -13,7 +14,7 @@ const displacement=(x,limit)=>Math.abs(x-limit)<.0001?fmt(x,7):fmt(x,4);
 const num=v=>v.toLocaleString("en-US");
 const direction=["−X","+X","−Y","+Y","−Z","+Z"];
 const labels={voxel:"Topology",smooth:"Solid"};
-const title=row=>labels[row.kind]+" · "+row.keep+"%";
+const title=row=>row.radius?"Blend "+Number(row.radius.toFixed(4))+" mm":labels[row.kind]+" · "+row.keep+"%";
 const uuid=()=>crypto.randomUUID();
 const tag=(name,value)=>{const el=document.createElement(name);el.textContent=value;return el;};
 const children=(id,...els)=>$(id).replaceChildren(...els);
@@ -37,12 +38,14 @@ function update(mutator,key,value){
 }
 const current=()=>run&&run.edits===p.edits.length&&JSON.stringify({...run.brief,autonomy:p.brief.autonomy})===JSON.stringify(p.brief);
 const minKeep=()=>Math.ceil(100*(m.locks+.01*(m.g.xyz.length-m.locks))/m.g.xyz.length);
-const step=()=>current()?nextStep(run,minKeep()):null;
+const step=()=>current()?nextStep(run,minKeep(),m.g.h):null;
 const busy=()=>!!controller;
 function controls(){
   const locked=busy();
   for(const id of ["inputs","loadInputs","new","projects","send","report","stl","ply"])$(id).disabled=locked;
-  $("ply").hidden=!file?.bytes;
+  $("ply").hidden=!file?.bytes||$("field").value==="zebra";
+  $("refiner").hidden=!file?.bytes;
+  $("refine").disabled=$("blend").disabled=locked||!current();
   if(file?.bytes)put("ply","Blender · "+($("field").value==="plain"?"solid":$("field").value)+" PLY ↓");
   for(const btn of document.querySelectorAll("#tree button,#results button,[data-tool]"))btn.disabled=locked;
   $("stop").hidden=!locked;
@@ -54,13 +57,13 @@ function controls(){
   $("finishes").hidden=locked||!current()||row?.kind!=="voxel"||!!row.error;
   const next=step();
   put("run",p.brief.autonomy===0?"Solve one topology →":p.brief.autonomy===1?
-    next?"Next · "+title(next)+" →":"Start guided study →":next?"Resume Auto →":"Run Auto →");
+    next?"Next · "+title(next)+" →":"Start guided study →":next?"Resume Auto →":p.brief.goal==="surface"?"Compare radii →":"Run Auto →");
 }
 function describe(){
   const b=p.brief,v=b.autonomy;
   put("level",["Manual","Guided","Auto"][v]);
   put("policy",["Solve one budget. Select each finish yourself.","Review each step before running the next one.",
-    "Compare three solid designs. Refine near the movement limit with up to two extra trials."][v]);
+    b.goal==="surface"?"Compare the base solid with three blend radii. Recheck each surface and rank by normal turning.":"Compare three solid designs. Refine near the movement limit with up to two extra trials."][v]);
   put("machineNote",b.machine==="mill"?"One +Z setup · 20 mm reach. Screens column gaps only.":"Fully dense members. Example travel limits. Check supports and feature sizes separately.");
   put("locks",num(m.locks)+" locked cells · "+fmt(100*m.locks/m.g.xyz.length)+"% of source. Locked at every autonomy level.");
 }
@@ -97,11 +100,13 @@ function form(){
   for(const k of ["save","move","machine","material","steps","keep","autonomy"])$(k).value=b[k];
   ["x","y","z"].forEach((k,i)=>$(k).value=b.travel[i]);
   $("name").value=p.name;
+  $("goal").value=b.goal||"mass";
   loadEditor();
   describe();
 }
 function values(){
   const b={...p.brief};
+  b.goal=$("goal").value;
   for(const k of ["move","save","steps","keep","autonomy"])b[k]=+$(k).value;
   b.material=$("material").value;b.machine=$("machine").value;
   b.travel=["x","y","z"].map(k=>+$(k).value);
@@ -142,7 +147,7 @@ function tree(){
   p.edits.forEach((e,i)=>entry(1,"▣",(e.cells?"Pad":"Patch")+" "+(i+1)+" · locked",false,
     async()=>{await select(null);log("Lock "+(i+1)+" at ["+e.mark.at.map(x=>fmt(x)).join(", ")+"] mm · radius "+fmt(e.mark.radius)+" mm.");}));
   for(const [i,r] of [...p.runs.entries()].reverse()){
-    entry(1,"R"+(i+1),"Study · "+r.brief.material.toUpperCase(),r.id===run?.id&&!row,()=>select(r.id));
+    entry(1,"R"+(i+1),(r.brief.goal==="surface"?"Surface":"Study")+" · "+r.brief.material.toUpperCase(),r.id===run?.id&&!row,()=>select(r.id));
     const best=winner(r);
     for(const base of r.items.filter(x=>x.kind==="voxel")){
       for(const item of [base,...r.items.filter(x=>x.parent===base.id)]){
@@ -154,6 +159,7 @@ function tree(){
 }
 function review(){
   children("results");
+  $("turnHead").hidden=true;
   $("details").hidden=!row?.checks;
   $("cad").hidden=$("cfd").hidden=!row?.geometry;
   if(row?.geometry){
@@ -165,14 +171,17 @@ function review(){
     return;
   }
   const b=run.brief,best=winner(run);
+  const fair=b.goal==="surface";
+  $("turnHead").hidden=!fair&&!run.items.some(i=>i.radius);
   put("budget","≤ "+fmt(run.baseline*(1-b.save/100))+" g · ≤ "+b.move+" mm");
   for(const item of run.items){
     const tr=tag("tr",""),name=tag("button",title(item));
     tr.setAttribute("aria-selected",item.id===row?.id);
     tr.dataset.kind=item.kind;
     const first=tag("td","");first.append(name);tr.append(first);
-    const status=item.error?"Failed":item.reasons.length?"Outside brief":best?.id===item.id?"★ Lightest match":item.checked?"Meets brief":"Coarse pass";
+    const status=item.error?"Failed":item.reasons.length?"Outside brief":best?.id===item.id?(fair?"★ Smoothest":"★ Lightest match"):item.checked?"Meets brief":"Coarse pass";
     for(const v of item.error?["—","—","—","—"]:[fmt(item.mass)+" g",fmt(100*(1-item.mass/run.baseline))+"%",displacement(item.move,b.move)+" mm",fmt(item.peak)+" MPa"])tr.append(tag("td",v));
+    if(!$("turnHead").hidden)tr.append(tag("td",item.verification?.surface?fmt(item.verification.surface.turn,3):"—"));
     const end=tag("td",status);end.className=item.reasons.length?"issue":"good";tr.append(end);
     tr.title=item.reasons.join(" · ");
     tr.onclick=guard(()=>select(run.id,item.id));
@@ -187,6 +196,25 @@ function review(){
   $("checks").append(tag("p",row.engine+" · "+fmt(row.seconds)+" s · "+row.span.map(x=>fmt(x,2)).join(" × ")+" mm"));
   if(row.checked){
     const v=row.verification;
+    const quality=v.surface;
+    children("surfaceStats");
+    if(quality){
+      const before=file?.base?.stats;
+      const change=before?100*(1-quality.turn/before.turn):0;
+      const bores=quality.bores;
+      const checked=bores.filter(x=>x.error!=null);
+      const maximum=Math.max(0,...checked.map(x=>x.error));
+      const audit=bores.length?checked.length+"/"+bores.length+" bores sampled · "+fmt(maximum,4)+" mm max radial error":"No confirmed through-bores";
+      children("surfaceStats",tag("b",before?fmt(Math.abs(change))+"% "+(change>=0?"less":"more")+" normal turning":"Base solid"),
+        tag("span",fmt(quality.turn,3)+" rad/mm"),tag("span",audit));
+      if(v.comparison){
+        const changes=v.comparison.reduce((n,x)=>n+x.removed+x.added,0);
+        $("surfaceStats").append(tag("span",changes?num(changes)+" contact face changes":"Contact faces unchanged"));
+      }
+      $("checks").append(tag("p","Surface area "+fmt(quality.area)+" mm² · edges turning ≥ 30° total "+fmt(quality.sharp)+" mm. "+
+        bores.map(h=>"Ø "+fmt(2*h.radius,2)+" mm · "+h.count+"/240 rays · "+(h.error==null?"incomplete":fmt(h.error,5)+" mm radial error")).join(" / ")));
+    }
+    put("surfaceNote","Lower turning per unit area means smoother transitions. Radius sets the blend scale up to "+fmt(3*m.g.h,3)+" mm. Use Zebra to inspect reflections.");
     $("checks").append(tag("p","Remapped contact areas "+v.areaRatios.map(r=>fmt(r*100)+"%").join(" / ")+" · "+v.isolated+" isolated cells discarded · "+row.unmapped+" unmapped vertices · "+v.missing+" missing marked centres."));
   }
 }
@@ -203,29 +231,32 @@ function metrics(){
 function draw(){
   const {g,zones}=m;
   const fine=!!file?.bytes,coarse=!!file?.final;
-  for(const o of $("field").options)o.disabled=o.value==="zones"?fine:o.value==="plain"?false:!file;
+  for(const o of $("field").options)o.disabled=o.value==="zebra"?!fine:o.value==="zones"?fine:o.value==="plain"?false:!file;
   if($("field").selectedOptions[0].disabled)$("field").value=fine?"plain":"zones";
   const field=$("field").value;
+  const base=$("against").value==="base"&&file?.base;
+  $("against").hidden=!file?.base;
   const heat=field==="motion"||field==="stress",key=field==="motion"?"maxMove":"peak";
-  const peak=heat?Math.max(field==="motion"?row.move:row.peak,pair?file.original[key]:0):1;
+  const peak=heat?Math.max(field==="motion"?row.move:row.peak,pair?(base?base.row[key]??base.row.move:file.original[key]):0):1;
   $("compare").disabled=!file;
   $("compare").setAttribute("aria-pressed",pair);
   $("section").hidden=!fine;
   $("tools").hidden=!!run;
   $("labels").hidden=!pair;
   if(pair){
-    const source=file.original;
+    const source=base?base.row:file.original;
     const metric=r=>field==="motion"?fmt(r.maxMove??r.move,4)+" mm":field==="stress"?fmt(r.peak)+" MPa":fmt(r.mass)+" g";
-    children("labels",tag("span","ORIGINAL · "+metric(source)),tag("span","PROPOSAL · "+metric(row)));
+    children("labels",tag("span",(base?"BASE SOLID":"ORIGINAL")+" · "+metric(source)),tag("span","PROPOSAL · "+metric(row)));
   }
   if(fine){
     if(!mesh)mesh=readStl(file.bytes);
-    if(pair&&!file.source){
+    if(pair&&!base&&!file.source){
       const source=readStl(stl(g,file.original.mask));
       file.source={mesh:source,fields:projectField(source,g,file.original.stress,file.original.motion)};
     }
-    const other=pair?{mesh:file.source.mesh,field:file.source.fields[field]}:null;
-    view.surface(g,mesh,false,file.fields[field],peak,other);
+    const ref=base||file.source;
+    const other=pair?{mesh:ref.mesh,field:ref.fields[field],same:!!base}:null;
+    view.surface(g,mesh,false,file.fields[field],peak,other,field==="zebra");
   }else{
     const original=pair?{mask:file.original.mask,field:file.original[field]}:null;
     view.show(g,file?.final.mask??new Uint8Array(g.xyz.length).fill(1),field==="zones"?zones:[],file?.final[field],peak,coarse,original);
@@ -234,7 +265,7 @@ function draw(){
   if(field==="zones")children("legend",...["Fixed","Load","Locked"].map(x=>tag("span",x)));
   if(heat)children("legend",tag("b","0"),tag("i",""),tag("b",fmt(peak,field==="motion"?4:1)+(field==="motion"?" mm":" MPa")));
   put("stat",fine?"PicoGK · "+num(row.faces)+" faces":g.dims.join(" × ")+" · "+fmt(g.h,2)+" mm");
-  put("title",file?(row.kind==="smooth"?"Smooth solid":"Optimised topology"):seed.sourceName);
+  put("title",file?(row.radius?"Refined solid · "+Number(row.radius.toFixed(4))+" mm":row.kind==="smooth"?"Smooth solid":"Optimised topology"):seed.sourceName);
   put("crumb",run?"STUDY "+(p.runs.indexOf(run)+1)+" / "+(row?row.keep+"% KEEP · ":"")+run.brief.material.toUpperCase():"SOURCE / "+p.edits.length+" MANUAL EDITS");
   metrics();
 }
@@ -250,14 +281,23 @@ async function select(id,itemId,persist=true){
   const r=p.runs.find(x=>x.id===id),item=r?.items.find(i=>i.id===itemId);
   const payload=item&&!item.error?await read(item.id,true):null;
   if(payload?.bytes)payload.original=(await read(item.parent,true)).original;
+  if(payload?.bytes&&item.reference){
+    const root=r.items.find(i=>i.id===item.reference);
+    const {bytes,fields}=await read(root.id,true);
+    const source=readStl(bytes);
+    payload.base={row:root,mesh:source,fields,stats:root.verification.surface||turning(source)};
+  }
   if(token!==serial)return;
   if(persist)await update(d=>d.selected=id?{id,itemId}:null);
   if(token!==serial)return;
   run=p.runs.find(x=>x.id===id);row=run?.items.find(i=>i.id===itemId);
-  file=payload;mesh=null;pair=false;chooseTool("orbit");
+  file=payload;mesh=null;pair=!!file?.base;chooseTool("orbit");
+  $("against").value="base";
   m=model(seed,p.edits.slice(0,run?.edits??p.edits.length),run?.brief??p.brief);
   $("cut").value=0;$("cut").oninput();
   $("field").value=file?"plain":"zones";
+  $("blend").max=3*m.g.h;
+  $("blend").value=Number((row?.radius||2*m.g.h).toFixed(5));
   draw();tree();review();controls();describe();showLoads();
   if(!busy()){
     const msg=row?.error||(row?.checked?"Finished surface rechecked against all load cases. Select Stress or Displacement to inspect.":run?"Select a topology to compare it with the original.":"Drag to orbit. Click a face with Lock patch or Add pad to make a protected edit.");
@@ -294,7 +334,8 @@ async function generate(signal,finish){
   const conflict=preflight(fresh,p.brief);
   if(conflict)throw Error(conflict);
   const mode=p.brief.autonomy;
-  let next=finish?{kind:finish,keep:row.keep,parent:row.id}:mode?step():null;
+  if(finish&&!current())throw Error("The brief or locks changed. Start a study before finishing this design.");
+  let next=typeof finish==="object"?finish:finish?{kind:finish,keep:row.keep,parent:row.id}:mode?step():null;
   if(!next){
     const id=uuid(),baseline=fresh.g.xyz.length*fresh.g.h**3*fresh.s.density/1000;
     await update(d=>d.runs.push({id,baseline,brief:d.brief,edits:d.edits.length,items:[]}));
@@ -323,12 +364,14 @@ async function generate(signal,finish){
   }while(mode===2&&!finish&&next);
   signal.throwIfAborted();
   const best=winner(run);
-  if(best&&(mode===2&&!finish||!next)){
+  if(finish&&row.checked){
+    log(row.reasons.length?"Outside brief · "+row.reasons.join(" · "):"New solid verified. Compare the surface and FEA before accepting.",!!row.reasons.length);
+  }else if(best&&(mode===2&&!finish||!next)){
     await select(run.id,best.id);
-    if(p.demo){
+    if(p.demo===true&&run.brief.goal==="mass"){
       $("field").value="motion";pair=true;draw();controls();
     }
-    log("Recommended · "+title(best)+" saves "+fmt(100*(1-best.mass/run.baseline))+"% and stays within the motion limit. Review before accepting.");
+    log((run.brief.goal==="surface"?"Lowest normal turning within the brief · ":"Recommended · ")+title(best)+" saves "+fmt(100*(1-best.mass/run.baseline))+"% and stays within the motion limit. Review before accepting.");
   }else if(row.error)log(row.error,true);
   else if(mode===0&&!finish)log("Topology solved. Choose a finish below to recheck the final surface.");
   else if(next&&mode===1)log("Paused for review. Proposed next step → "+title(next)+".");
@@ -362,16 +405,20 @@ async function handoff(signal){
   log("STL inspected. Open the CAD or CFD link in Selected revision. Freeform geometry may remain a mesh.");
 }
 async function start(){
-  const url=new URL(location.href),id=url.searchParams.get("project"),demo=url.searchParams.get("demo")==="1";
+  const url=new URL(location.href),id=url.searchParams.get("project"),demo=url.searchParams.get("refine")==="1"?"surface":url.searchParams.get("demo")==="1";
   const list=(await read()).sort((a,b)=>b.updated-a.updated);
-  p=id?list.find(x=>x.id===id):demo?list.find(x=>x.demo):url.searchParams.has("new")?null:list[0];
+  p=id?list.find(x=>x.id===id):demo?list.find(x=>x.demo===demo):url.searchParams.has("new")?null:list[0];
   if(id&&!p)throw Error("Project not found in this browser. Open Workspace to see local projects.");
   const auto=demo&&!p;
   if(!p){
-    p=await create(arm(sample(48)),demo);
+    const example=arm(sample(48));
+    if(demo==="surface")example.sourceName="Arm · surface study";
+    p=await create(example,demo);
     list.unshift(p);
   }
   seed=await read(p.id,true);
+  p.brief.goal??="mass";
+  for(const r of p.runs)r.brief.goal??="mass";
   history.replaceState(null,"","studio.html?project="+p.id);
   for(const project of list)$("projects").add(new Option(project.name,project.id));
   $("projects").value=p.id;
@@ -389,6 +436,7 @@ async function start(){
   put("contacts","Fixed "+(direction[s.fixed]||"brush")+" · load "+(direction[s.loaded]||"brush")+" · "+seed.features.filter(f=>f.on).length+" protected features · "+s.marks.length+" input marks.");
   view=structureView($("part"),mark);
   $("field").onchange=()=>{draw();controls();};
+  $("against").onchange=()=>{pair=true;draw();};
   $("cut").oninput=()=>{view.cut(+$("cut").value/100);put("pct",$("cut").value+"%");};
   $("fit").onclick=()=>view.reset();
   $("compare").onclick=()=>{pair=!pair;draw();};
@@ -417,6 +465,14 @@ async function start(){
     tree();controls();log("Accepted as the project reference. The original, edits and alternatives are still available.");
   });
   $("smooth").onclick=()=>task(signal=>generate(signal,"smooth"));
+  $("refine").onclick=()=>{
+    if(!current()||!row?.checked||!$("blend").reportValidity())return;
+    const base=file.base?.row??row;
+    const proposal=refinement(base,+$("blend").value);
+    const saved=run.items.find(i=>i.reference===base.id&&i.checked&&Math.abs(i.radius-proposal.radius)<1e-6);
+    if(saved)return guard(()=>select(run.id,saved.id))();
+    task(signal=>generate(signal,proposal));
+  };
   $("stl").onclick=guard(()=>download((row?.kind??"source")+"-"+(row?.id??p.id).slice(0,8)+".stl",exportMesh(),"model/stl"));
   $("ply").onclick=guard(()=>{
     const field=$("field").value;
@@ -426,13 +482,13 @@ async function start(){
   $("report").onclick=guard(()=>{
     const {g,s,features}=seed;
     const source={name:seed.sourceName,url:seed.sourceUrl,dims:g.dims,origin:g.origin,pitch:g.h,features,s};
-    download("design-review.json",JSON.stringify({version:"0.15",source,project:p},null,2),"application/json");
+    download("design-review.json",JSON.stringify({version:"0.16",source,project:p},null,2),"application/json");
   });
   $("send").onclick=()=>task(handoff);
   await select(p.selected?.id,p.selected?.itemId,false);
   form();put("saved","● Saved locally");
   if(auto)await task(signal=>generate(signal));
-  else if(demo&&row?.checked){
+  else if(demo===true&&row?.checked){
     $("field").value="motion";pair=true;draw();controls();
   }
 }

@@ -1,4 +1,6 @@
-# Design X3D · v0.15
+# Design X3D · v0.16
+
+**New in v0.16** — [Compare surface blends](http://127.0.0.1:5230/studio.html?refine=1) on the same solid topology. Inspect the base and refined parts side by side, look for ripples in Zebra view, and review the mass, motion, contact and bore checks for each exported mesh. The [surface study](docs/refinement.md) runs independently of the lightest-solid search.
 
 **New in v0.15** — [Open the engineering workspace](http://127.0.0.1:5230/studio.html) or [run the two-load example](http://127.0.0.1:5230/studio.html?demo=1). Save a design brief, lock patches, add material and switch between Manual, Guided and Auto. Inspect remeshed PicoGK alternatives against the source with linked cameras and common field scales. [Workspace guide and limits](docs/studio.md).
 

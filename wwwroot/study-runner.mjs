@@ -41,8 +41,8 @@ export async function trial(m,run,step,signal,progress){
   }else if(step.kind==="smooth"){
     progress("Building the "+step.kind+" surface in PicoGK…");
     const {final}=await read(step.parent,true);
-    const options=finishOptions(g);
-    const body=finishBody(g,zones,final,options,features);
+    const options={...finishOptions(g),radius:step.radius??0};
+    const body=finishBody(g,zones,final,options,features,s);
     const res=await post("/structure/finish",body,signal);
     const bytes=await res.arrayBuffer();
     const volume=Number(res.headers.get("X-Volume-Cm3"));
@@ -52,11 +52,18 @@ export async function trial(m,run,step,signal,progress){
     // Reserve room for the full envelope even on nearly cubic inputs.
     const scale=Math.min(Math.cbrt(1120000*g.h**3/volume),Math.cbrt(2260000/g.cells.length));
     const resFine=Math.min(240,Math.floor(scale*Math.max(...g.dims)));
-    const {verification:v,fields}=await solve({s,g,bytes,verify:true,res:resFine,overlay:true,mill},signal,progress);
+    const bores=features.filter(f=>f.on&&f.type==="bore"&&f.through);
+    const base=step.reference?run.items.find(i=>i.id===step.reference):null;
+    const previous=base?await read(base.id,true):null;
+    const frame=base?.verification.frame;
+    const legacy=base&&!previous.keys?{bytes:previous.bytes,res:Math.round(Math.max(...base.span)/base.verification.pitch)}:null;
+    const {verification:v,fields,keys}=await solve({s,g,bytes,verify:true,res:resFine,overlay:true,mill,bores,
+      frame,keys:previous?.keys,legacy},signal,progress);
+    if(base)v.areaDrift=Math.max(...v.areaRatios.map((a,i)=>Math.abs(a/base.verification.areaRatios[i]-1)));
     Object.assign(item,{engine:v.engine,checks:v.checks,span:v.span,hidden:v.hidden,
       verification:v,checked:true,unmapped:fields.misses});
     if(v.missing)throw Error(v.missing+" protected cell centres missing. Keep the voxel design or refine the mesh.");
-    payload={bytes,fields};
+    payload={bytes,fields,keys};
   }else throw Error("Generative studies require solid geometry.");
   signal.throwIfAborted();
   item.peak=Math.max(...item.checks.map(c=>c.peak));

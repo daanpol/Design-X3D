@@ -43,7 +43,7 @@ export function sample(res=32){
 
 // Parallel rays along +X. A small deterministic in-plane offset keeps samples
 // away from shared edges. A closed mesh is required, never silently cap a scan.
-export function voxelise(mesh,res,maxTriangles=1000000,fromExterior=false){
+export function voxelise(mesh,res,maxTriangles=1000000,fromExterior=false,frame=null){
   const {positions:p,indices:ids}=mesh;
   if(!Number.isInteger(res)||res<8||res>240||ids.length>maxTriangles*3)throw Error("Choose a grid of 8–240 within the triangle limit.");
   const lo=[Infinity,Infinity,Infinity],hi=lo.map(x=>-x);
@@ -51,11 +51,16 @@ export function voxelise(mesh,res,maxTriangles=1000000,fromExterior=false){
     if(!Number.isFinite(p[k]))throw Error("Invalid vertex.");
     lo[k%3]=Math.min(lo[k%3],p[k]);hi[k%3]=Math.max(hi[k%3],p[k]);
   }
-  const span=hi.map((v,i)=>v-lo[i]),h=Math.max(...span)/res;
+  const span=hi.map((v,i)=>v-lo[i]),h=frame?.h??Math.max(...span)/res;
   if(!(h>0&&h<1e5)||Math.min(...span)<1.9*h)throw Error("Too thin to resolve. Choose a finer grid or check the units.");
-  const dims=span.map(x=>Math.max(2,Math.round(x/h)));
+  // Keep the baseline sample lattice fixed for surface comparisons. Grow
+  // the box by whole grid cells as needed, never shift the grid half a
+  // cell just because a shoulder became a fraction of a mm wider.
+  const origin=lo.map((x,i)=>frame?
+    frame.origin[i]+Math.round((x-frame.origin[i])/h)*h:
+    x+(span[i]-Math.round(span[i]/h)*h)*.5);
+  const dims=span.map((x,i)=>Math.max(2,Math.round((hi[i]-origin[i])/h)));
   if(dims.reduce((v,x)=>v*(x+1),1)>2600000)throw Error("Over 2.6M nodes. Choose a coarser grid.");
-  const origin=lo.map((x,i)=>x+(span[i]-dims[i]*h)*.5);
   const [nx,ny,nz]=dims,rows=Array.from({length:ny*nz},()=>[]);
   const edges=new Map(),vertices=p.length/3;
   let visits=0;

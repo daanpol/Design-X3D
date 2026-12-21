@@ -93,6 +93,14 @@ tbody tr[aria-selected=true]{background:#e4f4ef;box-shadow:inset 3px 0 var(--tea
 td:last-child{font-size:12px;font-weight:600}
 td button{border:0;background:transparent;padding:0}
 .good{color:var(--teal)}
+#refiner{padding:13px 15px;border-radius:8px;background:#fff;border:1px solid var(--line);margin-top:14px}
+#refiner h2{margin-right:auto}
+#blend{width:72px;margin:0 3px;padding:5px 7px}
+#refine{color:var(--teal);background:#effaf7;border-color:#96ccc2}
+#surfaceStats{display:flex;flex-wrap:wrap;gap:8px 18px;font:13px var(--mono);margin-top:9px}
+#surfaceStats b{font-weight:600;color:var(--teal)}
+#surfaceNote{margin:5px 0 0}
+#against{font-size:12px}
 .issue{color:#b34816}
 #why{font-size:13px}
 #finishes,#checks,details{margin-top:12px}
