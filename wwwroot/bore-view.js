@@ -93,6 +93,8 @@ async function start(){
     $("solid").disabled=$("obj").disabled=locked||!valid();
     $("adapt").hidden=params.has("project")||edits[2]?.kind!=="seat"||edits.some(e=>e.kind==="thread");
     $("adapt").disabled=locked||!valid();
+    $("redistribute").hidden=$("adapt").hidden;
+    $("redistribute").disabled=$("adapt").disabled;
     $("undo").disabled=locked||!history.length;
     $("redo").disabled=locked||!future.length;
     $("keep").disabled=locked||!valid()||stored===JSON.stringify(edits);
@@ -214,6 +216,7 @@ async function start(){
   $("solid").onclick=()=>download("design-x3d-bored.stl",result.bytes,"model/stl");
   $("obj").onclick=()=>download("design-x3d-cage.obj",cageObj(cage,plan),"text/plain");
   $("adapt").onclick=()=>window.open("bearing.html?"+new URLSearchParams({cuts:JSON.stringify(edits)}),"_blank","noopener");
+  $("redistribute").onclick=()=>window.open("bearing.html?"+new URLSearchParams({balance:"1",cuts:JSON.stringify(edits)}),"_blank","noopener");
   $("axis").onclick=align;
   $("cut").oninput=()=>{view.cut(+$("cut").value/100);$("pct").textContent=$("cut").value+"%";};
   function reset(){

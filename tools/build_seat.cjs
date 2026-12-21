@@ -10,7 +10,9 @@ const {chromium}=require("playwright");
     const p=await browser.newPage();
     p.on("console",m=>{if(!m.text().includes("powerPreference"))console.log(m.text().slice(0,320));});
     await p.goto("http://127.0.0.1:"+Number(port)+"/");
-    const result=await p.evaluate(async up=>{
+    const transfer=process.argv[5]==="balance"?{budget:210,wall:1.2,pins:[],reverse:dir==="both"}:null;
+    const stem=transfer?"balance":"seat";
+    const result=await p.evaluate(async ({up,transfer})=>{
       const {example,machine}=await import("./machining.mjs");
       const {borePlan}=await import("./bores.mjs"),{record}=await import("./seat-record.mjs");
       const {features,cage}=await (await fetch("./examples/arm-cage.json")).json();
@@ -29,14 +31,14 @@ const {chromium}=require("playwright");
             steps.push(s);window.fields.push(data.step.stress);
           }
           if(data.rejected){console.log(data.rejected.reason);rejected.push(data.rejected);}
-          if(data.done){worker.terminate();resolve({up,plan,steps,rejected});}
+          if(data.done){worker.terminate();resolve({up,plan,steps,rejected,transfer});}
         };
-        worker.postMessage({cage,plan,up,limit:3});
+        worker.postMessage({cage,plan,up,limit:3,transfer});
       });
-    },dir==="up");
+    },{up:dir==="up",transfer});
     assert.ok(result.steps.length>1);
     for(const {summary:s} of result.steps){
-      assert.ok(s.grids.every(g=>g.checks.length===2&&g.checks.every(c=>c.relative<=.001)));
+      assert.ok(s.grids.every(g=>g.checks.length===(transfer?.reverse?3:2)&&g.checks.every(c=>c.relative<=.001)));
       assert.ok(s.bores.every(b=>b.ok));
       const data=await p.evaluate(async i=>{
         const blob=new Blob([window.fields[i]]);
@@ -44,9 +46,9 @@ const {chromium}=require("playwright");
           const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(",")[1]);reader.readAsDataURL(blob);
         });
       },s.i);
-      fs.writeFileSync(path.join(folder,"seat-"+s.i+".bin"),Buffer.from(data,"base64"));
+      fs.writeFileSync(path.join(folder,stem+"-"+s.i+".bin"),Buffer.from(data,"base64"));
     }
-    fs.writeFileSync(path.join(folder,"seat-run.json"),JSON.stringify(result)+"\n");
+    fs.writeFileSync(path.join(folder,stem+"-run.json"),JSON.stringify(result)+"\n");
     console.log("Saved",result.steps.length,"verified states.");
   }finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

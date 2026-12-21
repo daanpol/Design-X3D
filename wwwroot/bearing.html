@@ -12,7 +12,7 @@
 <body>
 <header>
   <a class="brand" href="./"><img src="mark.svg" width="32" height="32" alt="">Design X3D</a>
-  <nav><a href="studio.html?optimise=1">Workspace</a><a href="bores.html?features=mounts">Machining</a><a href="bearing.html" aria-current="page">Seat FEA</a></nav>
+  <nav><a href="studio.html?optimise=1">Workspace</a><a href="bores.html?features=mounts">Machining</a><a href="bearing.html" id="seatLink">Seat FEA</a><a href="bearing.html?balance=1" id="balanceLink">Redistribute</a></nav>
   <span id="saved">Loading study…</span>
 </header>
 <main>
@@ -20,7 +20,7 @@
     <div class="top">
       <div><small>Double bow &nbsp; / &nbsp; Aluminium</small><h1>Bearing seat reinforcement</h1></div>
       <div class="row" id="modes">
-        <button data-mode="drive">FEA → Cage</button><button data-mode="stress">Stress</button><button data-mode="growth">Cage growth</button><button data-mode="solid">Finished part</button><button data-mode="section">Section</button>
+        <button data-mode="drive">FEA → Cage</button><button data-mode="stress">Stress</button><button data-mode="growth">Cage growth</button><button data-mode="solid">Finished part</button><button data-mode="section">Section</button><button id="pinsMode" data-mode="pins" hidden>Lock patches</button>
       </div>
     </div>
     <div id="stage">
@@ -30,6 +30,10 @@
       <div id="loading" role="status">Rebuilding the machined arm…</div>
     </div>
     <div id="rail">
+      <div id="pinBar" hidden>
+        <button id="popPin">Undo lock</button><button id="clearPins">Clear locks</button>
+        <span id="pinCount"></span>
+      </div>
       <div class="row">
         <button id="play" disabled>▶ Replay</button>
         <span id="position">Starting model</span>
@@ -39,6 +43,15 @@
       <div id="caption"></div>
     </div>
     <div id="feedback" role="status">Loading the recorded WebGPU study…</div>
+    <div id="account" hidden></div>
+    <details id="verification" hidden>
+      <summary>Independent FEA on exported STLs</summary>
+      <div class="row"><p id="proofStatus" role="status"></p><div class="row">
+        <button id="verify" disabled>Recheck selected STL</button>
+        <button id="saveProof" disabled>Results ↓</button>
+      </div></div>
+      <div class="overflow" id="proof"></div>
+    </details>
     <details id="checks">
       <summary>Load cases, grid checks and trial history</summary>
       <div class="overflow" id="audit"></div>
@@ -49,7 +62,7 @@
   <aside id="right">
     <div class="row"><h2>Seat stress · P95</h2><span id="pass"></span></div>
     <div id="hero"><strong id="stress">—</strong> MPa <span id="change"></span></div>
-    <p>95th percentile of von Mises stress at the same original material points. Both load cases included.</p>
+    <p>95th percentile of von Mises stress at the same original material points across all load cases.</p>
     <div id="trend"></div>
     <div id="values"></div>
     <hr>
@@ -60,10 +73,14 @@
         <label>Radial force<select id="direction"><option value="down">500 N ↓ −Z</option><option value="up">500 N ↑ +Z</option></select></label>
         <label>Pass limit<select id="passes"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
       </div>
+      <div class="pair" id="limits" hidden>
+        <label>Mass cap · g<input type="number" id="budget" value="210" min="1" max="216.06" step="any" required></label>
+        <label>Collar · mm<input type="number" id="wall" value="1.2" min="0.5" max="4" step="any" required></label>
+      </div>
     </fieldset>
     <p id="loadInfo"></p>
     <div class="row" id="actions"><button id="run" disabled>Run on GPU</button><button id="stop" disabled>Stop</button></div>
-    <a class="ref" href="bearing.html">Restore example</a>
+    <a class="ref" id="restore" href="bearing.html">Restore example</a>
     <hr>
     <h2>Export selected pass</h2>
     <div class="row" id="exports">
@@ -73,6 +90,6 @@
     <p>Linear elastic screening. Loads act on fixed patches of the seat wall and shoulder. Check actual bearing contact and fit separately.</p>
   </aside>
 </main>
-<footer><span>Design X3D · 0.22</span><span>Drag to orbit · Scroll to zoom · Double-click to reset</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/seat-study.md">Method ↗</a></footer>
+<footer><span>Design X3D · 0.23</span><span>Drag to orbit · Scroll to zoom · Double-click to reset</span><a id="guideLink" href="https://github.com/daanpol/Design-X3D/blob/main/docs/seat-study.md">Method ↗</a></footer>
 </body>
 </html>

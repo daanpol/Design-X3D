@@ -1,4 +1,6 @@
-# Design X3D · v0.22
+# Design X3D · v0.23
+
+**New in v0.23** — [Redistribute material](http://127.0.0.1:5230/bearing.html?balance=1) under a mass cap. Inspect inward and outward cage movement, paint locks, enforce collar thickness and run two or three load cases together. The example reaches 206.94 g. [Inspect the exported STL checks](http://127.0.0.1:5230/bearing.html?balance=1&verify=1) or read the [method, results and limits](docs/redistribution.md).
 
 **New in v0.22** — [Replay the bearing-seat study](http://127.0.0.1:5230/bearing.html). Watch stress in the finished arm guide the next cage change. Compare solved passes, inspect the machined section, reverse the load and rerun on WebGPU. The [study guide](docs/seat-study.md) explains the fixtures, measurements, limits and exports.
 

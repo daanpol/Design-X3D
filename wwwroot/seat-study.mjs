@@ -85,15 +85,19 @@ export function localField(g,b,points,stress){
   return {p95:quantile(values),peak:values.at(-1),demand};
 }
 
-export async function analyse(cut,plan,frame,up,reference,overlay=true){
+export async function analyse(cut,plan,frame,up,reference,overlay=true,options={}){
   const b=bearing(plan),mesh=readStl(cut.bytes);
   const g=voxelise(mesh,240,1800000,false,frame);
   const contacts=bearingContacts(g,plan,up);
+  if(options.reverse){
+    const reverse=bearingContacts(g,plan,!up);
+    contacts.cases.push({faces:reverse.loads,direction:up?4:5,force:500,weight:1});
+  }
   let keys=contactKeys(g,contacts,frame.origin);
   if(reference){
     // A thickened lip can expose extra eligible faces. Keep the initial
     // traction footprint exactly and reject any lost contact face.
-    const patches=[contacts.supports,contacts.loads,contacts.cases[0].faces];
+    const patches=[contacts.supports,contacts.loads,...contacts.cases.map(c=>c.faces)];
     patches.forEach((list,k)=>{
       const keep=new Set(reference.keys[k]);
       const matched=list.filter((_,i)=>keep.has(keys[k][i]));
@@ -107,6 +111,7 @@ export async function analyse(cut,plan,frame,up,reference,overlay=true){
   const p=problem(g,{...materials.al,direction:up?5:4,force:500},contacts);
   const sys=p.system(new Uint8Array(p.n).fill(1),true);
   const stress=new Float32Array(p.n),motion=new Float32Array(p.n),checks=[];
+  const energy=overlay&&options.transfer?new Float32Array(p.n):null;
   const gpu=await gpuSolver(p,true);
   try{
     for(const c of p.scenarios){
@@ -116,6 +121,7 @@ export async function analyse(cut,plan,frame,up,reference,overlay=true){
       checks.push({direction:c.direction,force:c.force,relative:v.relative,work:v.work,move:v.maxMove,
         peak:v.peak,seatPeak:local.peak,p95:local.p95});
       for(let i=0;i<p.n;i++){
+        if(energy)energy[i]+=v.energy[i]*p.n/(v.work*p.scenarios.length);
         stress[i]=Math.max(stress[i],v.stress[i]);
         motion[i]=Math.max(motion[i],v.motion[i]);
       }
@@ -124,6 +130,7 @@ export async function analyse(cut,plan,frame,up,reference,overlay=true){
     const summary={frame,engine:gpu.label,cells:p.n,points:points.length,contacts:keys.map(k=>k.length),
       p95,seatPeak:peak,checks};
     const fields=overlay?projectField(mesh,g,stress,motion):null;
+    if(energy)fields.energy=projectField(mesh,g,energy,motion).stress;
     return {summary,demand,fields,reference:{keys,points}};
   }finally{gpu.close();}
 }
@@ -131,7 +138,7 @@ export async function analyse(cut,plan,frame,up,reference,overlay=true){
 const smooth=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
 // Smooth local angular stress around the seat. Move exterior control points
 // along their own normals, tapering to zero at the cut, back and far web.
-export function reinforce(start,cage,b,demand,gain){
+export function seatField(start,cage,b,demand){
   const blur=demand.map((_,i)=>[1,2,3,4,3,2,1].reduce((s,w,j)=>s+w*demand[(i+j+bins-3)%bins],0)/16);
   const max=Math.max(...blur);
   if(!(max>0))throw Error("No load near the bearing seat.");
@@ -144,11 +151,15 @@ export function reinforce(start,cage,b,demand,gain){
     free.push(w);
     load.push(v*v);
   }
-  return propose(cage,start,{free,normals,demand:load,lap:free},{gain,trim:0,fair:0});
+  return {free,normals,demand:load,lap:free};
 }
 
-export async function finish(cage,plan){
-  const cut=await booleanSolid(cage,plan);
+export function reinforce(start,cage,b,demand,gain){
+  return propose(cage,start,seatField(start,cage,b,demand),{gain,trim:0,fair:0});
+}
+
+export async function finish(cage,plan,rings=[]){
+  const cut=await booleanSolid(cage,plan,rings);
   if(!cut.checks.every(c=>c.ok))throw Error("A bore lost clearance, support or profile accuracy.");
   return cut;
 }
@@ -164,11 +175,11 @@ export function judgeStep(first,previous,next){
     if(!(g.p95<=prev.p95*.998))fail("seat P95 did not improve by 0.2%");
     if(!(g.seatPeak<=prev.seatPeak))fail("seat peak increased");
     if(g.points!==root.points||g.contacts.some((v,k)=>root.contacts[k]!==v))fail("comparison set changed");
-    if(g.checks.length!==2)throw Error("Missing load case.");
+    if(g.checks.length!==root.checks.length||g.checks.length<2)throw Error("Missing load case.");
     for(const [k,c] of g.checks.entries()){
       const base=root.checks[k];
       if(!(c.relative<=.001&&c.work>0&&c.work<=base.work&&c.peak<=base.peak*1.02&&c.move<=.1))
-        fail((k?"axial":"radial")+" load limit");
+        fail((["radial","axial","reversed radial"][k])+" load limit");
     }
   }
   return issues;

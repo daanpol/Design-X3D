@@ -27,11 +27,13 @@ function backing(Manifold,part,b){
   const thread=f.kind==="thread";
   const height=thread ? .6*T : h;
   const z=thread?0:(f.side==="high"?-1:1)*(f.floor-T/2+.6*h);
+  return containsRing(Manifold,part,b,z,height,thread?R+.05*h:b.radius+.05*h,R+h);
+}
+function containsRing(Manifold,part,b,z,height,r,outerRadius){
   const basis=frame(b);
   basis[3]=basis[3].map((x,i)=>x+z*b.axis[i]);
-  const r=thread?R+.05*h:b.radius+.05*h;
-  const outer=Manifold.cylinder(height,R+h,R+h,b.segments,true);
-  const inner=Manifold.cylinder(height+h,r,r,b.segments,true);
+  const outer=Manifold.cylinder(height,outerRadius,outerRadius,b.segments,true);
+  const inner=Manifold.cylinder(height+1,r,r,b.segments,true);
   let ring,placed,missing;
   try{
     ring=outer.subtract(inner);
@@ -59,7 +61,7 @@ function binary({vertProperties:p,triVerts:t}){
   return out.buffer;
 }
 
-export async function booleanSolid(cage,bores){
+export async function booleanSolid(cage,bores,rings=[]){
   if(!bores.length)throw Error("No confirmed through-bores.");
   checkCage(cage);
   const surface=quadMesh(subdivide(subdivide(cage)));
@@ -102,6 +104,11 @@ export async function booleanSolid(cage,bores){
       return {...probe,removed:removed[i],tolerance,clear,supported,
         ok:clear&&supported&&probe.error!=null&&probe.error<=tolerance&&removed[i]>0};
     });
-    return {bytes,faceTools,checks,shell,volume:part.volume(),original};
+    const stock=rings.map(({index,z,height,r,wall})=>{
+      const b=bores[index];
+      // Circumscribe the outer gauge so its sides also meet the requested width.
+      return containsRing(Manifold,part,b,z,height,r+.002,(r+wall)/Math.cos(Math.PI/b.segments));
+    });
+    return {bytes,faceTools,checks,shell,volume:part.volume(),original,stock};
   }finally{part.delete();}
 }

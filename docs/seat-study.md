@@ -1,5 +1,7 @@
 # Bearing seat reinforcement
 
+The [material redistribution study](redistribution.md) keeps this example as a comparison and rechecks both final STLs on finer grids.
+
 [Open the study](http://127.0.0.1:5230/bearing.html) and choose **Replay**. The left pane shows the stress field that drove the change. The right pane colours the actual quad cage by cumulative travel from the original cage. Red on the right means more movement. The stress and movement scales have different units.
 
 ![Cage changes driven by three successive stress fields](bearing-growth.gif)
