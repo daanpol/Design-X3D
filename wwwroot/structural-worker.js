@@ -7,8 +7,9 @@ import {millAccess} from "./studio.mjs";
 import {remapContacts,contactKeys,compareContacts} from "./structure-finish.mjs";
 import {readStl} from "./mesh.js";
 import {turning,inspectBore} from "./fairness.mjs";
+import {closedShell} from "./manifold.mjs";
 
-self.onmessage=async({data:{g,s,bytes,res,verify,overlay,mill,bores=[],frame,keys,legacy}})=>{
+self.onmessage=async({data:{g,s,bytes,res,verify,overlay,audit,mill,bores=[],frame,keys,legacy}})=>{
   let gpu;
   try{
     if(verify){
@@ -20,10 +21,11 @@ self.onmessage=async({data:{g,s,bytes,res,verify,overlay,mill,bores=[],frame,key
         keys=contactKeys(base,remapContacts(g,regions(g,s),base));
       }
       const mesh=readStl(bytes);
+      const shell=overlay?closedShell(mesh.positions.length/3,mesh.indices):undefined;
       const fine=voxelise(mesh,res,1800000,true,frame);
       const surface=overlay?{...turning(mesh),bores:bores.map(b=>inspectBore(mesh,b))}:undefined;
       const contacts=remapContacts(g,regions(g,s),fine);
-      const footprint=overlay?contactKeys(fine,contacts,frame?.origin):null;
+      const footprint=overlay||audit?contactKeys(fine,contacts,frame?.origin):null;
       const comparison=keys?compareContacts(keys,footprint):null;
       const p=problem(fine,s,contacts);
       if(s.engine==="cpu")throw Error("Select WebGPU to check a fine surface.");
@@ -40,7 +42,7 @@ self.onmessage=async({data:{g,s,bytes,res,verify,overlay,mill,bores=[],frame,key
         checks.push({peak:r.peak,maxMove:r.maxMove,work:r.work,relative:r.relative,force:c.force,direction:c.direction});
       }
       let missing=0;
-      if(overlay){
+      if(overlay||audit){
         const marked=regions(g,{...s,protected:null}).zones;
         for(const [i,pt] of g.xyz.entries())if(marked[i]&4){
           const coord=pt.map((x,k)=>Math.floor((g.origin[k]+(x+.5)*g.h-fine.origin[k])/fine.h));
@@ -48,7 +50,7 @@ self.onmessage=async({data:{g,s,bytes,res,verify,overlay,mill,bores=[],frame,key
         }
       }
       postMessage({fields:overlay?projectField(mesh,fine,stress,motion):undefined,keys:footprint,
-        verification:{engine:gpu.label,checks,areaRatios:contacts.areaRatios,span:extent(mesh),missing,surface,
+        verification:{engine:gpu.label,checks,areaRatios:contacts.areaRatios,span:extent(mesh),missing,surface,shell,
         frame:{h:fine.h,origin:fine.origin},comparison,
         hidden:mill?millAccess(fine,new Uint8Array(p.n).fill(1)):0,
         cells:p.n,isolated:fine.isolated||0,pitch:fine.h,mass:p.n*fine.h**3*s.density/1000}});

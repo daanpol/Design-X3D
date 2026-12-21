@@ -10,6 +10,9 @@ import {alignParent,buildRoute} from "./families.mjs";
 import {galleryView,thumbnail} from "./gallery.js";
 import {workbench} from "./workbench.js";
 import {cageObj} from "./wrap.mjs";
+import {advance,initialWrap,retries} from "./cage-runner.mjs";
+import {panel,movement} from "./cage-panel.js";
+import {closedShell} from "./manifold.mjs";
 
 const $=id=>document.getElementById(id);
 const put=(id,t)=>$(id).textContent=t;
@@ -18,7 +21,7 @@ const displacement=(x,limit)=>Math.abs(x-limit)<.0001?fmt(x,7):fmt(x,4);
 const num=v=>v.toLocaleString("en-US");
 const direction=["−X","+X","−Y","+Y","−Z","+Z"];
 const labels={voxel:"Topology",smooth:"Solid"};
-const title=row=>row.wrap?"Wrap · "+row.wrap.offset+" mm":row.recipe&&!row.reference?row.recipe.name+(row.parent?" · solid":""):row.radius?"Blend "+Number(row.radius.toFixed(4))+" mm":labels[row.kind]+" · "+row.keep+"%";
+const title=row=>row.cageStep?"Cage · step "+row.cageStep.depth:row.wrap?"Wrap · "+row.wrap.offset+" mm":row.recipe&&!row.reference?row.recipe.name+(row.parent?" · solid":""):row.radius?"Blend "+Number(row.radius.toFixed(4))+" mm":labels[row.kind]+" · "+row.keep+"%";
 const uuid=()=>crypto.randomUUID();
 const tag=(name,value)=>{const el=document.createElement(name);el.textContent=value;return el;};
 const children=(id,...els)=>$(id).replaceChildren(...els);
@@ -54,7 +57,7 @@ const busy=()=>!!controller||editing;
 function controls(){
   const locked=busy();
   for(const id of ["inputs","loadInputs","new","projects","send","report","stl","ply"])$(id).disabled=locked;
-  $("ply").hidden=!file?.bytes||$("field").value==="zebra";
+  $("ply").hidden=!file?.bytes||["change","zebra"].includes($("field").value);
   $("refiner").hidden=!file?.bytes;
   $("refine").disabled=$("blend").disabled=locked||!current();
   if(file?.bytes)put("ply","Blender · "+($("field").value==="plain"?"solid":$("field").value)+" PLY ↓");
@@ -81,6 +84,14 @@ function controls(){
   const canEdit=!locked&&current()&&file?.bytes&&!browsing&&!row.wrap;
   $("wrap").hidden=$("sculpt").hidden=!canEdit;
   $("cageFile").hidden=locked||!file?.cage||browsing;
+  $("cagePanel").hidden=!file?.cage||browsing;
+  $("wire").hidden=$("field").value!=="change"||!file?.cage||browsing;
+  if(!$("cagePanel").hidden)panel({run,row,active:current(),locked,auto:p.brief.autonomy===2,
+    choose:guard(async id=>{
+      const field=$("field").value;
+      await select(run.id,id);
+      if(field!=="change"||row.cageStep){$("field").value=field;draw();controls();}
+    })});
   if(file?.cage)$("refiner").hidden=true;
   if(editing){
     for(const id of ["galleryBar","gallery","refiner","section","legend","tools","field","against","compare"])$(id).hidden=true;
@@ -203,7 +214,7 @@ function review(){
   }
   const b=run.brief,best=winner(run);
   const fair=b.goal==="surface";
-  $("turnHead").hidden=!fair&&!run.items.some(i=>i.radius);
+  $("turnHead").hidden=!fair&&!run.items.some(i=>i.radius||i.wrap);
   put("budget","≤ "+fmt(run.baseline*(1-b.save/100))+" g · ≤ "+b.move+" mm");
   for(const item of run.items){
     const tr=tag("tr",""),name=tag("button",title(item));
@@ -228,6 +239,7 @@ function review(){
   if(row.checked){
     const v=row.verification;
     const quality=v.surface;
+    if(v.shell)$("checks").append(tag("p","One connected shell · 0 open edges · 0 non-manifold vertices · consistent winding."));
     children("surfaceStats");
     if(quality){
       const before=file?.base?.stats;
@@ -247,6 +259,17 @@ function review(){
     }
     put("surfaceNote","Lower turning per unit area means smoother transitions. Radius sets the blend scale up to "+fmt(3*m.g.h,3)+" mm. Use Zebra to inspect reflections.");
     $("checks").append(tag("p","Remapped contact areas "+v.areaRatios.map(r=>fmt(r*100)+"%").join(" / ")+" · "+v.isolated+" isolated cells discarded · "+row.unmapped+" unmapped vertices · "+v.missing+" missing marked centres."));
+    if(row.cageStep){
+      const trial=run.cageTrials.find(t=>t.to===row.id);
+      for(const {name,before,after} of trial.grids){
+        $("checks").append(tag("p",name+" grid · "+fmt(after.pitch,4)+" mm · "+num(after.cells)+" elements · contacts unchanged"));
+        after.checks.forEach((v,i)=>{
+          const a=before.checks[i];
+          $("checks").append(tag("div","LC"+(i+1)+" · "+fmt(a.maxMove,5)+" → "+fmt(v.maxMove,5)+" mm · "+
+            fmt(a.peak,3)+" → "+fmt(v.peak,3)+" MPa"));
+        });
+      }
+    }
   }
 }
 function metrics(){
@@ -262,24 +285,32 @@ function metrics(){
 function draw(){
   const {g,zones}=m;
   const fine=!!file?.bytes,coarse=!!file?.final;
-  for(const o of $("field").options)o.disabled=o.value==="zebra"?!fine:o.value==="zones"?fine:o.value==="plain"?false:!file;
+  for(const o of $("field").options)o.disabled=o.value==="change"?!row?.cageStep:o.value==="zebra"?!fine:o.value==="zones"?fine:o.value==="plain"?false:!file;
   if($("field").selectedOptions[0].disabled)$("field").value=fine?"plain":"zones";
   const field=$("field").value;
   const ancestor=$("against").value==="ancestor";
   const base=ancestor?file?.ancestor:$("against").value==="base"&&file?.base;
-  $("against").hidden=!file?.base&&!file?.ancestor;
+  const changes=field==="change";
+  $("against").hidden=changes||!file?.base&&!file?.ancestor;
+  $("against").options[0].textContent=row?.cageStep?"Starting wrap":"Base solid";
   for(const opt of $("against").options)opt.hidden=opt.value!=="source"&&!file?.[opt.value];
   const heat=field==="motion"||field==="stress",key=field==="motion"?"maxMove":"peak";
   const peak=heat?Math.max(field==="motion"?row.move:row.peak,pair?(base?base.row[key]??base.row.move:file.original[key]):0):1;
-  $("compare").disabled=!file;
+  $("compare").disabled=!file||changes;
   $("compare").setAttribute("aria-pressed",pair);
-  $("section").hidden=!fine;
+  $("section").hidden=!fine||changes;
+  view.cut(changes?0:+$("cut").value/100);
   $("tools").hidden=!!run;
-  $("labels").hidden=!pair;
+  $("labels").hidden=!pair||changes;
+  $("legend").classList.toggle("signed",changes);
+  if(changes){
+    movement(view,g,file,run);
+    return;
+  }
   if(pair){
     const source=base?base.row:file.original;
     const metric=r=>field==="motion"?fmt(r.maxMove??r.move,4)+" mm":field==="stress"?fmt(r.peak)+" MPa":fmt(r.mass)+" g";
-    children("labels",tag("span",(ancestor?"PARENT":base?"BASE SOLID":"ORIGINAL")+" · "+metric(source)),tag("span","PROPOSAL · "+metric(row)));
+    children("labels",tag("span",(ancestor?"PARENT":base?row?.cageStep?"STARTING WRAP":"BASE SOLID":"ORIGINAL")+" · "+metric(source)),tag("span","PROPOSAL · "+metric(row)));
   }
   if(fine){
     if(!mesh)mesh=readStl(file.bytes);
@@ -297,10 +328,11 @@ function draw(){
   children("legend");
   if(field==="zones")children("legend",...["Fixed","Load","Locked"].map(x=>tag("span",x)));
   if(heat)children("legend",tag("b","0"),tag("i",""),tag("b",fmt(peak,field==="motion"?4:1)+(field==="motion"?" mm":" MPa")));
-  put("stat",fine?"PicoGK · "+num(row.faces)+" faces":g.dims.join(" × ")+" · "+fmt(g.h,2)+" mm");
+  put("stat",fine?"PicoGK · "+num(row.faces)+" faces"+(row.verification.shell?" · CLOSED":""):g.dims.join(" × ")+" · "+fmt(g.h,2)+" mm");
   put("title",file?(row.radius?"Refined solid · "+Number(row.radius.toFixed(4))+" mm":row.kind==="smooth"?"Smooth solid":"Optimised topology"):seed.sourceName);
   if(row?.recipe)put("title",row.recipe.name+(row.checked?" · "+Number(row.radius.toFixed(4))+" mm blend":" · topology"));
   if(row?.wrap)put("title","Subdivision · "+row.wrap.quads.toLocaleString("en-US")+" quads");
+  if(row?.cageStep)put("title","Optimised cage · step "+row.cageStep.depth);
   put("crumb",run?"STUDY "+(p.runs.indexOf(run)+1)+" / "+(row?row.keep+"% KEEP · ":"")+run.brief.material.toUpperCase():"SOURCE / "+p.edits.length+" MANUAL EDITS");
   metrics();
 }
@@ -318,9 +350,9 @@ async function select(id,itemId,persist=true,browse=!itemId){
   if(payload?.bytes)payload.original=(await read(item.parent,true)).original;
   if(payload?.bytes&&item.reference){
     const root=r.items.find(i=>i.id===item.reference);
-    const {bytes,fields}=await read(root.id,true);
+    const {bytes,fields,cage}=await read(root.id,true);
     const source=readStl(bytes);
-    payload.base={row:root,mesh:source,fields,stats:root.verification.surface||turning(source)};
+    payload.base={row:root,mesh:source,fields,cage,stats:root.verification.surface||turning(source)};
   }
   if(payload?.bytes&&r.from){
     const earlier=p.runs.find(a=>a.id===r.from.run).items.find(x=>x.id===r.from.item);
@@ -393,7 +425,7 @@ async function generate(signal,finish,from){
     const reference=anchor?{id:anchor.id,verification:{
       frame:anchor.verification.frame,areaRatios:anchor.verification.areaRatios
     }}:undefined;
-    await update(d=>d.runs.push({id,baseline,brief:d.brief,edits:d.edits.length,items:[],from,anchor:reference,quick:p.demo==="sculpt"&&!p.runs.length}));
+    await update(d=>d.runs.push({id,baseline,brief:d.brief,edits:d.edits.length,items:[],from,anchor:reference,quick:["sculpt","optimise"].includes(p.demo)&&!p.runs.length}));
     await select(id);
     next=step();
   }
@@ -450,7 +482,10 @@ async function generate(signal,finish,from){
 
 function exportMesh(){
   if(row?.error)throw Error("Select an available design first.");
-  return file?.bytes??stl(m.g,file?.final.mask??new Uint8Array(m.g.xyz.length).fill(1));
+  const bytes=file?.bytes??stl(m.g,file?.final.mask??new Uint8Array(m.g.xyz.length).fill(1));
+  const solid=file?.bytes&&mesh?mesh:readStl(bytes);
+  closedShell(solid.positions.length/3,solid.indices);
+  return bytes;
 }
 function download(name,data,type){
   const a=tag("a","");
@@ -511,9 +546,51 @@ async function openTool(mode,verify=false){
   }catch(e){await close();log(e.message,true);}
 }
 
+async function optimiseCage(signal,example=false){
+  if(!current()||!row?.checked||!$("rise").reportValidity())return;
+  const allowance=+$("rise").value;
+  const budget=p.brief.autonomy===2?+$("attempts").value:1;
+  async function recordTrial(result,record){
+    signal.throwIfAborted();
+    const id=run.id;
+    if(result&&run.brief.goal==="gallery")result.item.preview=thumbnail(m.g,result.payload);
+    await update(d=>{
+      const study=d.runs.find(r=>r.id===id);
+      if(record)(study.cageTrials??=[]).push(record);
+      if(result){
+        study.items.push(result.item);
+        d.selected={id,itemId:result.item.id,browse:false};
+      }
+    },result?.item.id,result?.payload);
+    if(result)await select(id,result.item.id,false,false);
+    else controls();
+  }
+  if(example){
+    const start=await initialWrap(m,run,row,mesh,signal,log);
+    await recordTrial(start);
+  }
+  if(!file?.cage)return;
+  if(!mesh)mesh=readStl(file.bytes);
+  let count=0,improved=0,reason="";
+  const cache=new Map();
+  for(;count<budget&&retries(run,row,allowance)<3;count++){
+    signal.throwIfAborted();
+    const progress=t=>log("Cage trial "+(count+1)+" / "+budget+" · "+t);
+    const {record,result}=await advance({m,run,row,mesh,file,allowance,cache},signal,progress);
+    await recordTrial(result,record);
+    if(result)improved++;
+    reason=record.reasons.join(" · ");
+  }
+  signal.throwIfAborted();
+  if(row.cageStep&&example){$("field").value="change";draw();controls();}
+  log(count+" trial"+(count===1?"":"s")+" · "+improved+" improvement"+(improved===1?"":"s")+" saved. "+
+    (reason?"Last trial rejected · "+reason+". ":"")+
+    (row.cageStep?"Inspect Cage movement or Stress before accepting.":"Starting wrap unchanged."),!improved);
+}
+
 async function start(){
   const url=new URL(location.href),id=url.searchParams.get("project"),toolDemo=["wrap","sculpt"].find(k=>url.searchParams.get(k)==="1");
-  const demo=toolDemo?"sculpt":url.searchParams.get("gallery")==="1"?"gallery":url.searchParams.get("refine")==="1"?"surface":url.searchParams.get("demo")==="1";
+  const demo=url.searchParams.get("optimise")==="1"?"optimise":toolDemo?"sculpt":url.searchParams.get("gallery")==="1"?"gallery":url.searchParams.get("refine")==="1"?"surface":url.searchParams.get("demo")==="1";
   const list=(await read()).sort((a,b)=>b.updated-a.updated);
   p=id?list.find(x=>x.id===id):demo?list.find(x=>x.demo===demo):url.searchParams.has("new")?null:list[0];
   if(id&&!p)throw Error("Project not found in this browser. Open Workspace to see local projects.");
@@ -523,6 +600,7 @@ async function start(){
     if(demo==="surface")example.sourceName="Arm · surface study";
     if(demo==="gallery")example.sourceName="Arm · design families";
     if(demo==="sculpt")example.sourceName="Arm · surface tools";
+    if(demo==="optimise")example.sourceName="Arm · cage optimisation";
     p=await create(example,demo);
     list.unshift(p);
   }
@@ -547,6 +625,11 @@ async function start(){
   view=structureView($("part"),mark);
   $("wrap").onclick=()=>openTool("wrap");
   $("sculpt").onclick=()=>openTool("sculpt");
+  $("rise").oninput=controls;
+  $("optimise").onclick=()=>task(signal=>optimiseCage(signal));
+  $("wire").onclick=()=>{
+    $("wire").setAttribute("aria-pressed",$("wire").getAttribute("aria-pressed")!=="true");draw();
+  };
   $("cageFile").onclick=()=>download("design-x3d-cage.obj",cageObj(file.cage),"text/plain");
   $("field").onchange=()=>{draw();controls();};
   $("against").onchange=()=>{pair=true;draw();};
@@ -604,12 +687,15 @@ async function start(){
   $("report").onclick=guard(()=>{
     const {g,s,features}=seed;
     const source={name:seed.sourceName,url:seed.sourceUrl,dims:g.dims,origin:g.origin,pitch:g.h,features,s};
-    download("design-review.json",JSON.stringify({version:"0.18",source,project:p},(k,v)=>k==="preview"||k==="flags"?undefined:v,2),"application/json");
+    download("design-review.json",JSON.stringify({version:"0.19",source,project:p},(k,v)=>k==="preview"||k==="flags"?undefined:v,2),"application/json");
   });
   $("send").onclick=()=>task(handoff);
   await select(p.selected?.id,p.selected?.itemId,false,!!(demo==="gallery"||p.selected?.browse));
   form();put("saved","● Saved locally");
-  if(auto)await task(signal=>generate(signal));
+  if(auto)await task(async signal=>{
+    await generate(signal);
+    if(demo==="optimise"&&row?.checked)await optimiseCage(signal,true);
+  });
   else if(demo===true&&row?.checked){
     $("field").value="motion";pair=true;draw();controls();
   }

@@ -24,6 +24,9 @@ function solve(data,signal,progress){
     worker.postMessage(data);
   }).finally(()=>{signal.removeEventListener("abort",stop);worker.terminate();});
 }
+export function auditGrid({s,g},bytes,frame,keys,signal){
+  return solve({s,g,bytes,frame,keys,res:240,verify:true,audit:true},signal,()=>{});
+}
 export async function post(url,body,signal,type="application/json"){
   let response;
   for(let attempt=0;;attempt++){

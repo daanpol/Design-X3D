@@ -1,5 +1,7 @@
 # Sculpt and subdivision wrap
 
+After **Keep wrap**, try [FEA shape optimisation](cage-optimisation.md) to improve the cage under the same load cases.
+
 Start Design X3D and open the [arm study](http://127.0.0.1:5230/studio.html?wrap=1) in a WebGPU browser. The first visit generates the arm, fits a cage and runs two load cases. The original is on the left. Both views rotate together.
 
 ![The generated arm and the wrapped arm with the mounting surfaces restored](wrap.png)

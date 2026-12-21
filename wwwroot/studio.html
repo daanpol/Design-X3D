@@ -73,11 +73,13 @@
         <select id="field" aria-label="Simulation overlay">
           <option value="plain">Solid</option><option value="zones">Interfaces</option>
           <option value="stress">Stress</option><option value="motion">Displacement</option><option value="zebra">Zebra</option>
+          <option value="change" disabled>Cage movement</option>
         </select>
         <select id="against" hidden aria-label="Compare with"><option value="base">Base solid</option><option value="ancestor">Parent design</option><option value="source">Original</option></select>
         <button id="compare">Compare</button><button id="fit">Fit</button>
         <button id="sculpt" hidden>Sculpt</button><button id="wrap" hidden>Subdivision</button>
         <button id="cageFile" hidden>Quad OBJ ↓</button>
+        <button id="wire" hidden aria-pressed="false">Quad lines</button>
       </div>
     </div>
     <div id="workbench" hidden>
@@ -122,6 +124,25 @@
     <div id="benchStats" hidden></div>
     </div>
     <div id="feedback" role="status">Opening local workspace…</div>
+    <div id="cagePanel" hidden>
+      <div class="row">
+        <h2>FEA shape optimisation</h2>
+        <label title="Relative to each load case on the starting wrap">Peak rise per case ≤
+          <input id="rise" type="number" value="2" min="0" max="10" step=".1" required> %</label>
+        <select id="attempts" aria-label="Maximum trials">
+          <option value="1">1 trial</option><option value="3">Up to 3 trials</option>
+          <option value="6" selected>Up to 6 trials</option><option value="10">Up to 10 trials</option>
+        </select>
+        <button id="optimise">Optimise cage →</button>
+      </div>
+      <div id="sequence" class="row"></div>
+      <div id="gains"></div>
+      <p id="cageNote"></p>
+      <details id="trialDetails" hidden><summary id="trialCount"></summary>
+        <div class="overflow"><table><thead><tr><th>Trial</th><th>Mass</th><th>Motion</th><th>Peak</th><th>Turn / mm</th><th>Decision</th></tr></thead>
+          <tbody id="trialLog"></tbody></table></div>
+      </details>
+    </div>
     <div id="refiner" hidden>
       <div class="row"><h2>Surface refinement</h2>
         <label>Blend radius <input id="blend" type="number" step="any" min=".001" required> mm</label>
@@ -182,6 +203,6 @@
     </form>
   </aside>
 </main>
-<footer><span>Design X3D · 0.18</span><span>Linear elastic screening only · Review fits, manufacturing and strength separately.</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/studio.md">Method ↗</a></footer>
+<footer><span>Design X3D · 0.19</span><span>Linear elastic screening only · Review fits, manufacturing and strength separately.</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/studio.md">Method ↗</a></footer>
 </body>
 </html>

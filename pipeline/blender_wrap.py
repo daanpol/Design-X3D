@@ -20,18 +20,7 @@ def audit(mesh):
         raise ValueError("Surface folds detected. Reduce the radius or smoothing passes and refit the cage.")
 
 
-def main():
-    if not bpy.app.background:
-        raise RuntimeError("Run as a separate background job.")
-    cage, parent, finished, target = [Path(s).resolve() for s in sys.argv[sys.argv.index("--") + 1:]]
-    if target.exists() or target.suffix != ".blend":
-        raise ValueError("Select an unused .blend path.")
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
-    scene.unit_settings.system = "METRIC"
-    scene.unit_settings.scale_length = .001
-    scene.unit_settings.length_unit = "MILLIMETERS"
-    scene.view_settings.view_transform = "Standard"
+def read_cage(cage):
     points, quads = [], []
     for line in cage.read_text(encoding="utf-8").splitlines():
         bits = line.split()
@@ -43,6 +32,24 @@ def main():
             if len(bits) != 5:
                 raise ValueError("Expected quad faces.")
             quads.append(tuple(int(v) - 1 for v in bits[1:]))
+    return points, quads
+
+
+def main():
+    if not bpy.app.background:
+        raise RuntimeError("Run as a separate background job.")
+    cage, parent, finished, target, *start = [Path(s).resolve() for s in sys.argv[sys.argv.index("--") + 1:]]
+    if len(start) > 1:
+        raise ValueError("Supply at most one starting cage OBJ after the output path.")
+    if target.exists() or target.suffix != ".blend":
+        raise ValueError("Select an unused .blend path.")
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    scene.unit_settings.system = "METRIC"
+    scene.unit_settings.scale_length = .001
+    scene.unit_settings.length_unit = "MILLIMETERS"
+    scene.view_settings.view_transform = "Standard"
+    points, quads = read_cage(cage)
     mesh = bpy.data.meshes.new("Quad cage")
     mesh.from_pydata(points, [], quads)
     mesh.update()
@@ -59,11 +66,22 @@ def main():
     modifier.use_limit_surface = False
     checked = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
     audit(checked.data)
+    if start:
+        initial, topology = read_cage(start[0])
+        if len(points) != len(initial) or quads != topology:
+            raise ValueError("Starting and optimised cages must share the same ordered quads.")
+        obj.shape_key_add(name="Optimised", from_mix=False)
+        key = obj.shape_key_add(name="Starting wrap", from_mix=False)
+        for vertex, position in zip(key.data, initial):
+            vertex.co = position
+        key.value = 0.0
+        obj["comparison"] = "Starting wrap shape key 0 = optimised, 1 = starting cage. Intermediate values are unsolved."
+        obj.active_shape_key_index = 0
     for path, name, color in [(parent, "02   Original solid", (.42, .53, .61, 1)),
                               (finished, "03   Verified wrap with interfaces", (.09, .64, .54, 1))]:
         bpy.ops.wm.stl_import(filepath=str(path), use_scene_unit=False)
         solid = bpy.context.object
-        solid.name = name
+        solid.name = "02   Starting wrap" if start and name.startswith("02") else name
         solid.color = color
         solid.hide_set(True)
         solid.hide_render = True

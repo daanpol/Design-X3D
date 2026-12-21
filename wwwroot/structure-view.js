@@ -50,6 +50,7 @@ uniform int nDots;
 uniform vec4 dots[96];
 uniform vec3 tint[96];
 uniform bool positionPick;
+uniform bool slicing;
 uniform float section;
 flat in int tag;
 uniform bool pick;
@@ -57,7 +58,7 @@ uniform bool zebra;
 uniform bool cap;
 out vec4 color;
 void main(){
-  if(depthY<section)discard;
+  if(slicing&&depthY<section)discard;
   if(pick){
     int id=positionPick?int(gl_FragCoord.z*16777215.+.5):tag;
     color=vec4(float(id&255),float((id>>8)&255),float(id>>16),255.)/255.;
@@ -141,7 +142,10 @@ export function structureView(canvas,mark){
     gl.uniform1i(uni("wire"),wire?1:0);
     gl.uniform3f(uni("scale"),sc/pane,sc/h,-.85);
     gl.uniform1i(uni("pick"),pick?1:0);
-    gl.uniform1f(uni("section"),indexed?(section-.5)*bounds[1]-.00001:-1);
+    // At 0% the entire surface is visible, including the wrap's allowance
+    // outside the source lattice. The picking pass uses the same rule.
+    gl.uniform1i(uni("slicing"),indexed&&section>0?1:0);
+    gl.uniform1f(uni("section"),(section-.5)*bounds[1]-.00001);
     if(indexed){
       function surfacePart(start,length){
         const triangles=()=>gl.drawElements(gl.TRIANGLES,length,gl.UNSIGNED_INT,start*4);
@@ -216,7 +220,7 @@ export function structureView(canvas,mark){
     gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,used),gl.DYNAMIC_DRAW);
     paint();
   }
-  function surface(g,mesh,lattice,field=null,peak=1,original=null,zebra=false,quads=null){
+  function surface(g,mesh,lattice,field=null,peak=1,original=null,zebra=false,quads=null,palette=heat){
     scene=g;
     gl.uniform1i(uni("zebra"),zebra?1:0);
     const span=Math.max(...g.dims);
@@ -230,7 +234,7 @@ export function structureView(canvas,mark){
           data[k+j]=((p[i+j]-g.origin[j])/g.h-.5*g.dims[j])/span;
           data[k+3+j]=n[i+j]/length;
         }
-        data.set(!values?color:Number.isFinite(values[i/3])?heat(values[i/3]/(peak||1)):[.51,.51,.51],k+6);
+        data.set(!values?color:Number.isFinite(values[i/3])?palette(values[i/3]/(peak||1)):[.51,.51,.51],k+6);
         data[k+10]=1;
       }
     }

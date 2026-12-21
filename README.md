@@ -1,4 +1,6 @@
-# Design X3D · v0.18
+# Design X3D · v0.19
+
+**New in v0.19** — [Optimise a subdivision cage](http://127.0.0.1:5230/studio.html?optimise=1). See where material moves, compare each saved step and inspect why other trials failed. A proposal must pass two additional GPU grids before the search can advance. The viewer now shows the whole model at zero section depth, including positive offsets beyond the input box. Read the [cage study](docs/cage-optimisation.md) for measurements and mesh checks.
 
 **New in v0.18** — [Try subdivision wrap](http://127.0.0.1:5230/studio.html?wrap=1) on a generated arm. Inspect the quad cage, adjust the outset in millimetres and compare the rebuilt PicoGK solid under the same loads. To guide the next design, [paint directly on the solid](http://127.0.0.1:5230/studio.html?sculpt=1). See the [surface tools guide](docs/surface-tools.md) for the Blender workflow, measurements and limits.
 

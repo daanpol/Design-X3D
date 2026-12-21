@@ -113,11 +113,11 @@ export function workbench(mode,ctx,{view,save,close,log,download}){
       text("stat","VOXEL PREVIEW");
     }else if(type==="final"){
       view.surface(m.g,frame,false,null,1,{mesh,same:true});
-      text("stat","RECHECKED SOLID");
+      text("stat","RECHECKED SOLID · CLOSED");
     }else if(wrapped){
       const cage=type==="cage",q=cage?wrapped.cage:wrapped.surface;
       view.surface(m.g,quadMesh(q),false,null,1,null,false,cage?q.faces:null);
-      text("stat",cage?"CONTROL CAGE":"CATMULL–CLARK   /   LEVEL 2");
+      text("stat",cage?"CONTROL CAGE · CLOSED":"CATMULL–CLARK   /   LEVEL 2");
     }else{
       view.surface(m.g,mesh,false);text("stat","PARENT");
     }

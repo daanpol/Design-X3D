@@ -49,7 +49,7 @@ export async function create(seed,demo=false){
     brief.keep=43;
     brief.goal="surface";
   }
-  if(demo==="gallery"||demo==="sculpt"){
+  if(demo==="gallery"||demo==="sculpt"||demo==="optimise"){
     brief.keep=48;
     brief.goal="gallery";
   }

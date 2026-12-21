@@ -1,5 +1,6 @@
 import {boundary,grid as volume,voxelise} from "./volume.mjs";
 import {conform} from "./elastic.mjs";
+import {checkCage} from "./manifold.mjs";
 
 const plus=(a,b)=>a.map((v,k)=>v+b[k]);
 const minus=(a,b)=>a.map((v,k)=>v-b[k]);
@@ -37,7 +38,7 @@ export function subdivide(cage){
   faces.forEach((f,j)=>f.forEach((v,k)=>quads.push([v,sides[j][k],offset+j,sides[j][(k+3)%4]])));
   return {points,faces:quads};
 }
-function vertexNormals(points,faces){
+export function vertexNormals(points,faces){
   const normals=points.map(()=>[0,0,0]);
   for(const face of faces){
     const [a,b,c,d]=face.map(i=>points[i]);
@@ -51,6 +52,7 @@ export function quadMesh({points,faces}){
     indices:Uint32Array.from(faces.flatMap(([a,b,c,d])=>[a,b,c,a,c,d]))};
 }
 export function cageObj(cage){
+  checkCage(cage);
   return ["# Design X3D | mm | Catmull-Clark levels 2",
     ...cage.points.map(p=>"v "+p.join(" ")),...cage.faces.map(f=>"f "+f.map(i=>i+1).join(" "))].join("\n")+"\n";
 }
@@ -146,6 +148,7 @@ export function wrap(mesh,{resolution=60,passes=22,offset=.5,rounds=5}={}){
   const normals=vertexNormals(points,faces);
   points=points.map((v,i)=>plus(v,mul(normals[i],offset)));
   const cage={points,faces,pitch:g.h};
+  checkCage(cage);
   checkFolds(cage,g.h);
   const surface=subdivide(subdivide(cage));
   checkFolds(surface,g.h*.4);

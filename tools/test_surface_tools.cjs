@@ -102,6 +102,26 @@ const fs=require("node:fs"),assert=require("node:assert/strict");
     await save("#obj","combined.obj");
     await p.click("#commitEdit");await idle();
     await save("#stl","combined.stl");await save("#report","combined.json");
+    await p.selectOption("#attempts","1");
+    await p.click("#optimise");await p.click("#stop");await idle();
+    assert.match(await p.innerText("#feedback"),/Stopped/);
+    await save("#report","cancelled.json");
+    assert.equal(JSON.parse(fs.readFileSync(stem+"cancelled.json")).project.runs[1].cageTrials,undefined);
+    await p.click("#optimise");await idle();
+    console.log(await p.innerText("#feedback"));
+    await save("#report","locked.json");
+    const after=JSON.parse(fs.readFileSync(stem+"locked.json")).project;
+    assert.equal(after.accepted,null);
+    const study=after.runs[1];
+    assert.equal(study.cageTrials.length,1);
+    const attempt=study.cageTrials[0];
+    assert.deepEqual(attempt.locks,solid.verification.locks);
+    assert.equal(study.items.length,attempt.to?4:3);
+    if(attempt.to){
+      await save("#cageFile","locked.obj");
+      await save("#stl","locked.stl");
+      await p.selectOption("#field","change");await stage("locked");
+    }
     await p.locator("#results tr").nth(1).click();await p.waitForSelector("#wrap");
     await p.setViewportSize({width:390,height:844});await p.click("#wrap");
     await p.waitForSelector("#workbench");
