@@ -1,5 +1,7 @@
 # Boolean cuts after subdivision
 
+For profiled cuts and threads, see [Machined features](machining.md). The plain through-bore workflow is still available.
+
 [Inspect the example](http://127.0.0.1:5230/bores.html) or select a saved wrap in the engineering workspace and choose **Bore cuts**. The example uses the third saved optimisation step of the aluminium double-bow arm. It opens without running the search again.
 
 ![The subdivision surface before and after three cylinder differences](bore-cuts.png)

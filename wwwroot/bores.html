@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Bore cuts · Design X3D</title>
+  <title>Machined features · Design X3D</title>
   <link rel="icon" href="mark.svg">
   <link rel="stylesheet" href="studio.css">
   <link rel="stylesheet" href="bores.css">
@@ -12,16 +12,17 @@
 <body>
 <header>
   <a class="brand" href="./"><img src="mark.svg" width="32" height="32" alt="">Design X3D</a>
-  <nav><a id="back" href="studio.html">Workspace</a><a href="bores.html" aria-current="page">Bore cuts</a></nav>
+  <nav><a id="back" href="studio.html">Workspace</a><a href="bores.html">Bores</a><a href="bores.html?features=mounts">Mounting details</a><a href="bores.html?features=thread">Thread example</a></nav>
   <span id="saved">Local geometry</span>
 </header>
 <main>
   <section id="workspace">
     <div class="top">
-      <div><small id="source">SUBDIVISION / LEVEL 2</small><h1>Through-bore cuts</h1></div>
+      <div><small id="source">SUBDIVISION / LEVEL 2</small><h1 id="heading">Through-bore cuts</h1></div>
       <div class="row" id="modes" aria-label="Geometry view">
         <button data-mode="cage">Cage</button><button data-mode="before">Subdivision</button>
         <button data-mode="pair">Compare</button><button data-mode="after">Cut solid</button>
+        <button data-mode="detail">Cutaway</button>
       </div>
     </div>
     <div id="stage">
@@ -30,30 +31,50 @@
       <div id="labels" hidden><span>BEFORE CUTS</span><span>AFTER CUTS</span></div>
       <div id="tools">
         <button id="axis" disabled>Look through</button><button id="fit" disabled>Reset</button>
-        <label>Section Y <input id="cut" type="range" min="0" max="90" value="0" disabled> <output id="pct">0%</output></label>
+        <label id="transverse">Section Y <input id="cut" type="range" min="0" max="90" value="0" disabled> <output id="pct">0%</output></label>
       </div>
+    </div>
+    <div id="profile">
+      <div><strong id="profileTitle"></strong><small>STL · Axial section · One wall enlarged</small></div>
+      <svg id="trace" role="img" aria-label="Section of selected bore wall measured from the cut mesh" preserveAspectRatio="none">
+        <path id="guide"/><path id="skinLine"/><path id="toolLine"/>
+      </svg>
+      <div class="ends"><span>LOW END</span><span id="span"></span><span>HIGH END</span></div>
     </div>
     <div id="metrics"></div>
     <div id="feedback" role="status">Evaluating the control cage and subtracting the through-bores…</div>
+    <div id="audit" class="overflow"></div>
   </section>
   <aside id="right">
-    <h2>Feature order</h2>
-    <div class="operation"><i>01</i><div>Quad cage<p id="quads"></p></div></div>
-    <div class="operation"><i>02</i><div>Catmull–Clark<p>Two subdivision levels</p></div></div>
-    <div class="operation"><i>03</i><div>Boolean difference<p>Each cylinder follows its original axis.</p></div></div>
-    <hr>
-    <h2>Through-bores</h2>
+    <h2>Machined features</h2>
+    <p id="quads"></p>
     <div id="bores"></div>
-    <p>Select a bore to look along its axis. Each check samples 48 directions at five depths.</p>
+    <form id="feature">
+      <fieldset id="editor" disabled>
+        <div class="row"><h2 id="boreId"></h2><span id="pilot"></span></div>
+        <label>Operation<select id="kind"></select></label>
+        <div class="pair">
+          <label id="diameterLabel">Outer Ø mm<input id="diameter" type="number" step="any" min=".01" required></label>
+          <label id="sideLabel">Entry plane<select id="side"><option value="low">Low end</option><option value="high">High end</option></select></label>
+          <label id="pitchLabel">Pitch mm<input id="pitch" type="number" step="any" min=".01" required></label>
+        </div>
+        <div class="pair">
+          <label id="depthLabel"><span id="depthTitle">Depth mm</span><input id="depth" type="number" step="any" min=".01" required></label>
+          <label id="angleLabel">Included angle °<input id="angle" type="number" step="any" min="30" max="150" required></label>
+        </div>
+        <p id="hint"></p>
+        <div class="row"><button id="apply" type="submit">Apply &amp; check</button><button type="button" id="revert">Revert</button></div>
+      </fieldset>
+    </form>
+    <div class="row" id="history"><button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button><button id="keep" disabled>Save features</button></div>
     <hr>
     <h2>Export in millimetres</h2>
     <div class="row">
       <button id="solid" disabled>Cut STL ↓</button><button id="obj" disabled>Quad OBJ ↓</button>
     </div>
-    <p>The STL includes the cuts. The OBJ carries the cage and cutter definitions for the Design X3D Blender script. Standard OBJ readers show the raw quads.</p>
-    <p>These are design surfaces. The workspace FEA applies to its separate PicoGK solid with restored interfaces.</p>
+    <p>STL includes the cuts. Use the Blender script for editable OBJ cutters. The workspace FEA applies only to its original solid.</p>
   </aside>
 </main>
-<footer><span>Design X3D · 0.20</span><span>Drag to orbit · Scroll to zoom</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/bore-cuts.md">Method ↗</a></footer>
+<footer><span>Design X3D · 0.21</span><span>Drag to orbit · Scroll to zoom</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/machining.md">Method ↗</a></footer>
 </body>
 </html>

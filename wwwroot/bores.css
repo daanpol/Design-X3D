@@ -1,13 +1,35 @@
-main{display:grid;grid-template-columns:minmax(0,1fr) clamp(282px,22vw,350px)}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(315px,24vw,368px)}
 #workspace{padding:24px clamp(14px,2.1vw,38px)}
-#stage{height:clamp(420px,calc(100vh - 343px),1000px)}
+#workspace .top{flex-wrap:wrap;gap:12px}
+#modes{flex-wrap:wrap}
+#stage{height:clamp(390px,calc(100vh - 490px),900px)}
 #tools{max-width:98%;flex-wrap:wrap;justify-content:center}
 #tools label{display:flex;align-items:center;gap:8px}
 #tools #cut{width:min(165px,24vw)}
 #tools output{min-width:28px}
-.operation{display:flex;gap:13px;font-size:14px;font-weight:600;align-items:baseline;margin:14px 0}
-.operation p{margin:2px 0 0;font-weight:400}
-.operation i{font:12px var(--mono);color:var(--teal)}
+#profile{padding:10px 16px 8px;background:#fff;border:1px solid var(--line);border-top:0}
+#profile div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px}
+#profile small{font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+#trace{display:block;width:100%;height:64px;margin:6px 0;overflow:hidden;background:#f6faf9}
+#trace path{vector-effect:non-scaling-stroke;fill:none;stroke-width:2;stroke-linecap:round}
+#trace #guide{stroke:#90aba8;stroke-dasharray:3 4;stroke-width:1}
+#toolLine{stroke:#cf5a13}
+#skinLine{stroke:var(--teal)}
+.ends{font:11px var(--mono);color:var(--muted)}
+nav a:nth-last-child(-n+2){display:block}
+#bores{margin:13px 0}
+#feature{border:1px solid var(--line);border-radius:8px;background:#f6faf9;padding:14px}
+#feature fieldset{margin:0}
+#feature .row:first-child{margin-bottom:13px}
+#feature .pair{align-items:flex-start}
+#pilot{color:var(--teal);font:13px var(--mono)}
+#hint{margin:0 0 12px;min-height:32px}
+#history{margin-top:12px}
+#apply{background:var(--teal);color:white;border-color:var(--teal)}
+#right #apply,#right #keep{flex:2}
+#history button{font-size:12px;padding:7px 4px;white-space:nowrap}
+#audit table{background:white;border:1px solid var(--line);margin-top:14px}
+#audit tr{cursor:default}
 #right{padding:28px 21px}
 #bores{display:grid;gap:7px;max-height:36vh;overflow:auto}
 #bores button{display:flex;justify-content:space-between;align-items:center;padding:11px 10px;gap:6px}
@@ -26,6 +48,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr) clamp(282px,22vw,350px)}
   #modes button{font-size:12px;padding:7px}
   #labels span{font-size:11px}
   #tools{width:max-content}
-  nav a:nth-last-child(-n+2){display:block}
+  nav{gap:12px;flex-wrap:wrap}
+  nav a,nav a:nth-last-child(-n+2){display:block;font-size:12px}
+  #right{padding:18px 12px}
   #saved{display:none}
 }

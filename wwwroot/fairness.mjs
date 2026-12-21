@@ -36,9 +36,9 @@ export function turning({positions:p,indices:t}){
 
 // Intersect the actual exported facets with planes perpendicular to a
 // confirmed bore axis. In each section cast 48 rays from the nominal centre.
-export function inspectBore({positions:p,indices:t},b){
+export function inspectBore({positions:p,indices:t},b,depths=null,target=null){
   const [a,d,c]=b.axis,scale=Math.hypot(a,d);
-  const u=scale>1e-8?[-d/scale,a/scale,0]:[1,0,0];
+  const u=scale>1e-10?[-d/scale,a/scale,0]:[1,0,0];
   const v=[d*u[2]-c*u[1],c*u[0]-a*u[2],a*u[1]-d*u[0]];
   const axial=new Float64Array(p.length/3),px=axial.slice(),py=axial.slice();
   for(let i=0,k=0;i<axial.length;i++,k+=3){
@@ -49,9 +49,9 @@ export function inspectBore({positions:p,indices:t},b){
     const angle=(k+.137)*Math.PI/24;
     return [Math.cos(angle),Math.sin(angle)];
   });
-  let low=Infinity,high=0,count=0;
-  for(const fraction of [.08,.29,.5,.71,.92]){
-    const depth=b.low+fraction*(b.high-b.low);
+  let low=Infinity,high=0,count=0,error=0;
+  depths??=[.08,.29,.5,.71,.92].map(f=>b.low+f*(b.high-b.low));
+  for(const depth of depths){
     const distances=new Float64Array(rays.length).fill(Infinity);
     for(let k=0;k<t.length;k+=3){
       let i=t[k],j=t[k+1],l=t[k+2];
@@ -62,7 +62,7 @@ export function inspectBore({positions:p,indices:t},b){
       const q=(depth-axial[i])/(axial[j]-axial[i]),r=(depth-axial[i])/(axial[l]-axial[i]);
       const x=px[i]+q*(px[j]-px[i]),y=py[i]+q*(py[j]-py[i]);
       const dx=px[i]+r*(px[l]-px[i])-x,dy=py[i]+r*(py[l]-py[i])-y;
-      if(Math.max(Math.abs(x),Math.abs(y))>b.radius*1.5+Math.abs(dx)+Math.abs(dy))continue;
+      if(Math.max(Math.abs(x),Math.abs(y))>(b.feature?.diameter/2||b.radius)*1.5+Math.abs(dx)+Math.abs(dy))continue;
       for(let f=0;f<rays.length;f++){
         const [X,Y]=rays[f],det=X*dy-Y*dx;
         if(Math.abs(det)<1e-12)continue;
@@ -72,11 +72,13 @@ export function inspectBore({positions:p,indices:t},b){
         if(radius>=0)distances[f]=Math.min(distances[f],radius);
       }
     }
-    for(const radius of distances){
+    for(const [k,radius] of distances.entries()){
       if(!Number.isFinite(radius))continue;
+      const desired=target?target(depth,(k+.137)/48):b.radius;
+      error=Math.max(error,Math.abs(desired-radius));
       count++;low=Math.min(low,radius);high=Math.max(high,radius);
     }
   }
   return {radius:b.radius,count,low:count?low:null,high:count?high:null,
-    error:count===240?Math.max(b.radius-low,high-b.radius):null};
+    error:count===depths.length*48?error:null};
 }

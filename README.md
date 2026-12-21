@@ -1,4 +1,6 @@
-# Design X3D · v0.20
+# Design X3D · v0.21
+
+**New in v0.21** — [Edit the mounting details](http://127.0.0.1:5230/bores.html?features=mounts) or [inspect the thread](http://127.0.0.1:5230/bores.html?features=thread). Select a bore and choose **Cutaway** to inspect the inside of a machined feature. The editor supports counterbores, countersinks, bearing seats, spotfaces and a custom helical thread. Save features locally, export a closed STL or keep the cuts live in Blender. See the [machining guide](docs/machining.md) for measurements and limits.
 
 **New in v0.20** — [Inspect the Boolean cuts](http://127.0.0.1:5230/bores.html) in the optimised arm. Compare the subdivided surface before and after drilling, look through the bores and export the cut STL. Open **Bore cuts** on a saved wrap to use your own features. The [Blender guide](docs/bore-cuts.md) shows how to keep the three operations editable.
 

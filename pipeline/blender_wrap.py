@@ -10,7 +10,7 @@ from pathlib import Path
 
 import bpy
 import bmesh
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 
@@ -28,7 +28,7 @@ def read_cage(cage):
     points, quads = [], []
     bores = []
     for line in cage.read_text(encoding="utf-8").splitlines():
-        if line.startswith("# design-x3d-bores-v1 "):
+        if line.startswith(("# design-x3d-bores-v1 ", "# design-x3d-bores-v2 ")):
             bores = json.loads(line.split(" ", 2)[2])
             if not isinstance(bores, list) or len(bores) > 64:
                 raise ValueError("Invalid through-bore list.")
@@ -42,6 +42,54 @@ def read_cage(cage):
                 raise ValueError("Expected quad faces.")
             quads.append(tuple(int(v) - 1 for v in bits[1:]))
     return points, quads, bores
+
+
+def profiled_tool(feature, n, radius, height, span):
+    """Rebuild the same axial sections as the browser, including the thread seam."""
+    thread = feature["kind"] == "thread"
+    if thread:
+        pitch, flank, major = feature["pitch"], feature["flank"], feature["diameter"] / 2
+        if not (0 < pitch <= span / 2 and height / pitch <= 96 and 0 < flank <= .4 and radius < major <= radius * 10):
+            raise ValueError("Invalid helical cutter.")
+    else:
+        rings = feature["rings"]
+        if (len(rings) != 4 or any(not (-height/2-.001 <= z <= height/2+.001 and radius <= r <= 10*radius)
+                                   for z, r in rings)):
+            raise ValueError("Invalid cutter profile.")
+    points, faces, columns = [], [], []
+    for i in range(n):
+        angle = math.tau * i / n
+        if thread:
+            rings = [(-height/2, radius)]
+            for k in range(-math.ceil(height/pitch)-1, math.ceil(height/pitch)+1):
+                for phase, r in [(.4375-flank, radius), (.4375, major), (.5625, major), (.5625+flank, radius)]:
+                    z = (k + i/n + phase) * pitch - span / 2
+                    if abs(z) < height/2 - .0001*pitch:
+                        rings.append((z, r))
+            rings.append((height/2, radius))
+        column = []
+        for z, r in rings:
+            column.append(len(points))
+            points.append((r * math.cos(angle), r * math.sin(angle), z))
+        columns.append(column)
+    for i, left in enumerate(columns):
+        right = columns[(i+1) % n]
+        if thread:
+            j = k = 0
+            while j+1 < len(left) or k+1 < len(right):
+                a, b = left[j], right[k]
+                if k+1 == len(right) or (j+1 < len(left) and points[left[j+1]][2] < points[right[k+1]][2]):
+                    j += 1
+                    faces.append((a, b, left[j]))
+                else:
+                    k += 1
+                    faces.append((a, b, right[k]))
+        else:
+            for j in range(1, len(left)):
+                faces.append((left[j-1], right[j-1], right[j], left[j]))
+    faces.append(tuple(col[0] for col in reversed(columns)))
+    faces.append(tuple(col[-1] for col in columns))
+    return points, faces
 
 
 def install_cutters(obj, bores):
@@ -67,6 +115,10 @@ def install_cutters(obj, bores):
                   for z in (-height / 2, height / 2) for j in range(n)]
         faces = [(j, (j+1) % n, n+(j+1) % n, n+j) for j in range(n)]
         faces.extend([tuple(reversed(range(n))), tuple(range(n, 2*n))])
+        feature = b.get("feature")
+        if feature:
+            points, faces = profiled_tool(feature, n, radius, height, high-low)
+            name = f"{i:02}  |  {feature['kind'].title()}  Ø {feature['diameter']:g} mm"
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata(points, [], faces)
         mesh.update()
@@ -75,11 +127,18 @@ def install_cutters(obj, bores):
         axis.normalize()
         tool.location = center + axis * ((low + high) / 2)
         tool.rotation_mode = "QUATERNION"
-        tool.rotation_quaternion = axis.to_track_quat("Z", "Y")
+        # Match the browser's zero-angle direction for the helical phase.
+        u = Vector((-axis.y, axis.x, 0))
+        u = u.normalized() if u.length > 1e-10 else Vector((1, 0, 0))
+        tool.rotation_quaternion = Matrix((u, axis.cross(u), axis)).transposed().to_quaternion()
         tool.display_type = "WIRE"
         tool.hide_render = True
         tool.hide_set(True)
         tool["nominal_diameter_mm"] = radius * 2
+        if feature:
+            for key, value in feature.items():
+                if key != "rings":
+                    tool["design_" + key] = value
         mod = obj.modifiers.new(name, "BOOLEAN")
         mod.operation = "DIFFERENCE"
         mod.solver = "EXACT"
@@ -127,7 +186,7 @@ def main():
     obj = bpy.data.objects.new("01   Editable cage", mesh)
     scene.collection.objects.link(obj)
     obj.color = (.055, .53, .49, 1)
-    obj["geometry"] = "Design surface in mm." + (" Inspect 03 for final mounting features and FEA geometry." if references else "")
+    obj["geometry"] = "Design surface in mm." + (" Object 03 is a separate FEA reference. New cuts require their own analysis." if references else "")
     for f in mesh.polygons:
         f.use_smooth = True
     modifier = obj.modifiers.new("Catmull-Clark  |  2 levels", "SUBSURF")

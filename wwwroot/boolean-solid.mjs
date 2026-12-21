@@ -3,7 +3,7 @@ import {frame} from "./bores.mjs";
 import {closedShell,checkCage} from "./manifold.mjs";
 import {subdivide,quadMesh} from "./wrap.mjs";
 import {readStl} from "./mesh.js";
-import {inspectBore} from "./fairness.mjs";
+import {cutterMesh,inspectProfile} from "./machining.mjs";
 
 let module;
 // Extend a slightly undersized gauge beyond both cutter ends. Radial
@@ -17,6 +17,28 @@ function clearPassage(Manifold,part,b){
     placed=gauge.transform(matrix);common=part.intersect(placed);
     return common.status()==="NoError"&&common.isEmpty();
   }finally{common?.delete();placed?.delete();gauge.delete();}
+}
+// Require a continuous annulus just behind the shoulder, extending a
+// little beyond its diameter. A missing patch can hide between probe rays.
+function backing(Manifold,part,b){
+  const f=b.feature;
+  if(!f)return true;
+  const R=f.diameter/2,T=b.high-b.low,h=Math.min(.4,T*.04,R*.04);
+  const thread=f.kind==="thread";
+  const height=thread ? .6*T : h;
+  const z=thread?0:(f.side==="high"?-1:1)*(f.floor-T/2+.6*h);
+  const basis=frame(b);
+  basis[3]=basis[3].map((x,i)=>x+z*b.axis[i]);
+  const r=thread?R+.05*h:b.radius+.05*h;
+  const outer=Manifold.cylinder(height,R+h,R+h,b.segments,true);
+  const inner=Manifold.cylinder(height+h,r,r,b.segments,true);
+  let ring,placed,missing;
+  try{
+    ring=outer.subtract(inner);
+    placed=ring.transform(basis.flatMap((v,i)=>[...v,i===3?1:0]));
+    missing=placed.subtract(part);
+    return missing.status()==="NoError"&&missing.isEmpty();
+  }finally{missing?.delete();placed?.delete();ring?.delete();inner.delete();outer.delete();}
 }
 function binary({vertProperties:p,triVerts:t}){
   const out=new DataView(new ArrayBuffer(84+50*t.length/3));
@@ -47,29 +69,39 @@ export async function booleanSolid(cage,bores){
   try{
     const original=part.volume();
     if(!(original>0)||part.status()!=="NoError")throw Error("Invalid starting subdivision surface.");
-    const removed=[];
+    const removed=[],tools=new Map();
     for(const b of bores){
       const matrix=frame(b).flatMap((v,i)=>[...v,i===3?1:0]);
-      const raw=Manifold.cylinder(b.high-b.low+2*b.extra,b.radius,b.radius,b.segments,true);
-      let cutter;
+      const raw=b.feature?new Manifold(new Mesh(cutterMesh(b))):
+        Manifold.cylinder(b.high-b.low+2*b.extra,b.radius,b.radius,b.segments,true);
+      let cutter,tagged;
       try{
-        cutter=raw.transform(matrix);
+        // Keep the generating tool ID on every new triangle for inspection.
+        // Assign IDs before placement so each tool has its own identity.
+        tagged=raw.asOriginal();
+        tools.set(tagged.originalID(),removed.length+1);
+        cutter=tagged.transform(matrix);
         const prev=part.volume(),cut=part.subtract(cutter);
         part.delete();part=cut;
         if(part.status()!=="NoError"||part.isEmpty())throw Error("Boolean failed for bore "+(removed.length+1)+".");
         removed.push(prev-part.volume());
-      }finally{raw.delete();cutter?.delete();}
+      }finally{raw.delete();tagged?.delete();cutter?.delete();}
     }
     const result=part.getMesh();
+    const faceTools=new Uint8Array(result.triVerts.length/3);
+    result.runOriginalID.forEach((id,i)=>{
+      if(tools.has(id))faceTools.fill(tools.get(id),result.runIndex[i]/3,result.runIndex[i+1]/3);
+    });
     const bytes=binary(result),mesh=readStl(bytes);
     const shell=closedShell(mesh.positions.length/3,mesh.indices);
     const checks=bores.map((b,i)=>{
-      const probe=inspectBore(mesh,b);
-      const tolerance=Math.max(.001,b.radius*.0001);
+      const probe=inspectProfile(mesh,b);
+      const tolerance=Math.max(.001,(b.feature?.diameter/2||b.radius)*.0001);
       const clear=clearPassage(Manifold,part,b);
-      return {...probe,removed:removed[i],tolerance,clear,
-        ok:clear&&probe.count===240&&probe.error!=null&&probe.error<=tolerance&&removed[i]>0};
+      const supported=backing(Manifold,part,b);
+      return {...probe,removed:removed[i],tolerance,clear,supported,
+        ok:clear&&supported&&probe.error!=null&&probe.error<=tolerance&&removed[i]>0};
     });
-    return {bytes,checks,shell,volume:part.volume(),original};
+    return {bytes,faceTools,checks,shell,volume:part.volume(),original};
   }finally{part.delete();}
 }
