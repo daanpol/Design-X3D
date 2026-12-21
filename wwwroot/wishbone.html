@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MX-5 front wishbone · Design X3D</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="wishbone.css">
+  <script type="module" src="wishbone.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img src="mark.svg" width="32" height="32" alt="">Design X3D</a>
+  <nav><a href="studio.html">Workspace</a><a href="repair.html">Bearing study</a><a href="wishbone.html" aria-current="page">Suspension</a></nav>
+  <span id="saved">Recorded study · 0.26</span>
+</header>
+<main>
+  <div class="top">
+    <div><small>1990 MAZDA MX-5 &nbsp; / &nbsp; NA &nbsp; / &nbsp; FRONT LEFT</small><h1>Lower wishbone</h1></div>
+    <div class="buttons"><button id="csv">Joint forces ↓</button><button id="download" disabled>Concept STL ↓</button></div>
+  </div>
+  <div class="layout">
+    <section class="frame">
+      <div class="toolbar">
+        <div class="buttons" id="modes">
+          <button value="loads">Loads</button><button value="part">Solid</button><button value="shape">Before / after</button><button value="stress">Both solvers</button><button value="relief" hidden>Clevis detail</button>
+        </div>
+        <div class="buttons"><button id="plan">Top</button><button id="reset">Orbit ↺</button></div>
+      </div>
+      <div id="stage">
+        <canvas id="model" aria-label="Interactive 3D wishbone. Drag to rotate and scroll to zoom."></canvas>
+        <svg id="arrows" aria-hidden="true"></svg>
+        <div id="caption"></div>
+        <div id="scale" hidden>0 <i></i><span></span></div>
+        <div id="busy" role="status">Checking finished geometry and solution data…</div>
+      </div>
+      <div id="note"></div>
+    </section>
+    <aside>
+      <div class="row"><h2>Load case</h2><small id="caseNo"></small></div>
+      <select id="cases" aria-label="Road event"></select>
+      <p id="scenario"></p>
+      <div id="road"></div>
+      <h2>Forces on the arm · kN</h2>
+      <table id="forces"></table>
+      <p>+X forward &nbsp; / &nbsp; +Y outboard &nbsp; / &nbsp; +Z up</p>
+      <hr>
+      <div class="row"><h2>Finished arm</h2><div id="which" class="buttons"><button value="0">Start</button><button value="1">Light</button><button value="2" hidden>Final</button></div></div>
+      <div id="mass"></div>
+      <table id="results"></table>
+      <p class="warning">Concept only. Estimated pickups and loads. No vehicle fit, contact or fatigue validation.</p>
+    </aside>
+  </div>
+  <div class="cards">
+    <section>
+      <div class="row"><h2>01 &nbsp; From road to joint</h2><small>Front view · YZ</small></div>
+      <svg id="suspension" viewBox="0 0 490 286" aria-label="Front projection of the tyre, upright, two wishbones and coilover"></svg>
+      <p id="balance"></p>
+      <details>
+        <summary>Assumptions and sensitivity</summary>
+        <p>1,080 kg with driver · 51% front · 2,266 mm wheelbase · 1,410 mm front track. Assumed CG height 460 mm, 71% front braking, 55% front lateral transfer and 28% bar share. Both inboard sleeves are clamped over their central bands in FEA.</p>
+        <p>The table shows the range of joint forces for this event across 32 combinations of CG height, roll split, bar share, lower damper position and rack height. The structural runs use the central assumptions.</p>
+        <table id="ranges"></table>
+        <p>Local hardpoints in mm. The front bushing is the origin. Arm locations are approximate donor measurements. Steering, spring and anti-roll positions are design assumptions.</p>
+        <table id="points"></table>
+      </details>
+    </section>
+    <section>
+      <div class="row"><h2>02 &nbsp; Shape search</h2><small>4.2 mm H8</small></div>
+      <p id="rule"></p>
+      <div class="scroll"><table id="rank"></table></div>
+      <p>Choose a shape to inspect its geometry above. Only the models in the finished arm selector have machined bores and two-solver results. All masses refer to modelled aluminium alone.</p>
+    </section>
+  </div>
+  <section id="refinement" hidden>
+    <div class="row"><h2>Clevis refinement</h2><button id="hot">Inspect stress ↗</button></div>
+    <p id="reason"></p>
+    <div class="scroll"><table id="trials"></table></div>
+  </section>
+  <section id="check">
+    <div class="row"><h2>03 &nbsp; Recheck the machined arm</h2><a href="examples/mx5/study.json" download>Study data ↓</a></div>
+    <p id="grid"></p>
+    <div class="scroll"><table id="all"></table></div>
+    <p id="limits"></p>
+    <p>Displacement is the largest sampled magnitude. P95 is the volume-weighted 95th percentile of von Mises stress. Element-centre peaks depend on the mesh and idealised fixtures. Surface colours are projections. The search limits are comparison targets, with no material allowable or safety factor implied.</p>
+  </section>
+</main>
+<footer><span>Design X3D · 0.26</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/wishbone.md">Methods, sources and limitations ↗</a></footer>
+</body>
+</html>

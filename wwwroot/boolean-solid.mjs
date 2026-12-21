@@ -42,7 +42,7 @@ function containsRing(Manifold,part,b,z,height,r,outerRadius){
     return missing.status()==="NoError"&&missing.isEmpty();
   }finally{missing?.delete();placed?.delete();ring?.delete();inner.delete();outer.delete();}
 }
-function binary({vertProperties:p,triVerts:t}){
+export function binary({vertProperties:p,triVerts:t}){
   const out=new DataView(new ArrayBuffer(84+50*t.length/3));
   out.setUint32(80,t.length/3,true);
   let k=84;

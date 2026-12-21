@@ -1,4 +1,6 @@
-# Design X3D · v0.25
+# Design X3D · v0.26
+
+**New in v0.26** — [Explore the MX-5 front lower wishbone](http://127.0.0.1:5230/wishbone.html). Trace seven road events through the upright, inspect ten shapes, then compare WebGPU and NGSolve on the machined concepts. The [study notes](docs/wishbone.md) separate donor measurements from design assumptions and explain the limits of the checks. This is a concept study for simulation, with no vehicle-fit or road-use approval.
 
 **New in v0.25** — [Replay the bearing correction](http://127.0.0.1:5230/repair.html?replay=1). See where stress concentrated, how the subdivision cage grew around the fixed cut and how both solvers checked the finished STL. The refined radial seat peak fell from 25.89 to 20.61 MPa at a cost of 2.99 g. [Inspect the method, animation and limitations](docs/seat-correction.md).
 

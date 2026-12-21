@@ -90,7 +90,7 @@ void main(){
     }
   }
 }`;
-export function structureView(canvas,mark){
+export function structureView(canvas,mark,overlay){
   const gl=canvas.getContext("webgl2",{alpha:true,antialias:true,stencil:true});
   if(!gl)throw Error("3D inspection requires WebGL 2.");
   const pr=gl.createProgram();
@@ -144,6 +144,13 @@ export function structureView(canvas,mark){
     const pane=split?w/2:w;
     const sc=zoom*Math.min(pane*1.74/dx,h*1.51/dy);
     frame={w,h,sc,c,s,a,b};
+    if(overlay&&scene&&!pick){
+      const span=Math.max(...scene.dims)*scene.h;
+      overlay(([x,y,z])=>{
+        const [u,v,t]=[x,y,z].map((p,i)=>(p-scene.origin[i]-.5*scene.dims[i]*scene.h)/span);
+        return [(pane+sc*(c*u-s*v))/(2*px),(h-sc*(s*b*u+c*b*v+a*t))/(2*px)];
+      });
+    }
     gl.uniform1i(uni("positionPick"),indexed?1:0);
     gl.uniform1i(uni("wire"),wire?1:0);
     gl.uniform3f(uni("scale"),sc/pane,sc/h,-.85);

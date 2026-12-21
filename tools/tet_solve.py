@@ -46,13 +46,13 @@ def patches(p, faces):
     return tags, measures
 
 
-def fem_mesh(p,t,faces,tags):
+def fem_mesh(p,t,faces,tags,names=("free","bottom","top","seat","step")):
     m = net.Mesh(dim=3)
     m.AddPoints(np.ascontiguousarray(p))
     region = m.AddRegion("aluminium",dim=3)
     # Netgen's tetrahedral corner ordering is opposite to VTK.
     m.AddElements(3,region,np.ascontiguousarray(t[:,[0,2,1,3]],np.int32))
-    for k,name in enumerate(["free","bottom","top","seat","step"]):
+    for k,name in enumerate(names):
         idx = m.AddRegion(name,dim=2)
         m.AddElements(2,idx,np.ascontiguousarray(faces[tags==k],np.int32))
     m.Compress()
