@@ -161,7 +161,7 @@ export function filter(g){
   }
   return {weights,ids};
 }
-function update(rho,energy,zones,nb,target){
+function update(rho,energy,zones,nb,target,preference){
   const grad=rho.map((v,i)=>{
     let a=0,b=0;
     for(let k=0;k<nb.weights.length;k++){
@@ -169,7 +169,8 @@ function update(rho,energy,zones,nb,target){
       if(j<0)continue;
       a+=w*rho[j]**3*energy[j];b+=w;
     }
-    return Math.sqrt(Math.max(1.e-30,a/(Math.max(.01,v)*b)));
+    const sensitivity=Math.sqrt(Math.max(1.e-30,a/(Math.max(.01,v)*b)));
+    return preference?sensitivity*preference[i]:sensitivity;
   });
   const result=rho.slice();
   let lo=0,hi=grad.reduce((m,x)=>Math.max(m,x),0)*200;
@@ -350,7 +351,7 @@ export async function optimise(g,p,s,solve,progress){
     }
     history.push(work);
     progress({step:k,work,rho:Float32Array.from(rho)});
-    if(k<s.steps)rho=update(rho,energy,zones,nb,target);
+    if(k<s.steps)rho=update(rho,energy,zones,nb,target,s.preference);
   }
   const final=await check(binary(g,rho,zones,target));
   p.choose(p.scenarios[0]);

@@ -6,6 +6,8 @@ import {arm,model,edit,machines,preflight,winner,nextStep,refinement} from "./st
 import {turning} from "./fairness.mjs";
 import {create,read,save} from "./projects.mjs";
 import {post,trial} from "./study-runner.mjs";
+import {alignParent,buildRoute} from "./families.mjs";
+import {galleryView,thumbnail} from "./gallery.js";
 
 const $=id=>document.getElementById(id);
 const put=(id,t)=>$(id).textContent=t;
@@ -14,12 +16,17 @@ const displacement=(x,limit)=>Math.abs(x-limit)<.0001?fmt(x,7):fmt(x,4);
 const num=v=>v.toLocaleString("en-US");
 const direction=["−X","+X","−Y","+Y","−Z","+Z"];
 const labels={voxel:"Topology",smooth:"Solid"};
-const title=row=>row.radius?"Blend "+Number(row.radius.toFixed(4))+" mm":labels[row.kind]+" · "+row.keep+"%";
+const title=row=>row.recipe&&!row.reference?row.recipe.name+(row.parent?" · solid":""):row.radius?"Blend "+Number(row.radius.toFixed(4))+" mm":labels[row.kind]+" · "+row.keep+"%";
 const uuid=()=>crypto.randomUUID();
 const tag=(name,value)=>{const el=document.createElement(name);el.textContent=value;return el;};
 const children=(id,...els)=>$(id).replaceChildren(...els);
 const log=(msg,warn=false)=>{put("feedback",msg);$("feedback").classList.toggle("warn",warn);};
 let p,seed,m,view,run,row,file,mesh,controller,tool="orbit",pair=false;
+let browsing=false;
+const gallery=galleryView(id=>guard(async()=>{
+  await select(run.id,id);
+  $("workspace").scrollIntoView({block:"start"});
+})(),show=>{browsing=show;controls();});
 let queue=Promise.resolve();
 function update(mutator,key,value){
   // Serialise saves within this tab. Mutate a copy so a failed transaction
@@ -36,7 +43,8 @@ function update(mutator,key,value){
   queue=result.catch(()=>put("saved","Save failed"));
   return result;
 }
-const current=()=>run&&run.edits===p.edits.length&&JSON.stringify({...run.brief,autonomy:p.brief.autonomy})===JSON.stringify(p.brief);
+const sameBrief=()=>run&&JSON.stringify({...run.brief,autonomy:p.brief.autonomy})===JSON.stringify(p.brief);
+const current=()=>sameBrief()&&run.edits===p.edits.length;
 const minKeep=()=>Math.ceil(100*(m.locks+.01*(m.g.xyz.length-m.locks))/m.g.xyz.length);
 const step=()=>current()?nextStep(run,minKeep(),m.g.h):null;
 const busy=()=>!!controller;
@@ -58,6 +66,15 @@ function controls(){
   const next=step();
   put("run",p.brief.autonomy===0?"Solve one topology →":p.brief.autonomy===1?
     next?"Next · "+title(next)+" →":"Start guided study →":next?"Resume Auto →":p.brief.goal==="surface"?"Compare radii →":"Run Auto →");
+  if(p.brief.goal==="gallery"){
+    put("run",next?(p.brief.autonomy===2?"Resume exploration →":"Next · "+title(next)+" →"):
+      p.brief.autonomy===2?"Explore 20 designs →":"Start exploration →");
+  }
+  gallery(run,row,browsing,locked,sameBrief(),run&&winner(run),p.edits.length);
+  if(run?.brief.goal==="gallery"){
+    $("refiner").hidden=browsing||!file?.bytes;
+    $("finishes").hidden||=!!row?.duplicate||run.items.some(i=>i.parent===row?.id&&i.checked);
+  }
 }
 function describe(){
   const b=p.brief,v=b.autonomy;
@@ -66,6 +83,7 @@ function describe(){
     b.goal==="surface"?"Compare the base solid with three blend radii. Recheck each surface and rank by normal turning.":"Compare three solid designs. Refine near the movement limit with up to two extra trials."][v]);
   put("machineNote",b.machine==="mill"?"One +Z setup · 20 mm reach. Screens column gaps only.":"Fully dense members. Example travel limits. Check supports and feature sizes separately.");
   put("locks",num(m.locks)+" locked cells · "+fmt(100*m.locks/m.g.xyz.length)+"% of source. Locked at every autonomy level.");
+  if(b.goal==="gallery")put("policy",v===2?"Explore 20 layouts or develop four variations. Each distinct solid gets a fresh FEA. Allow about 1 GB of local storage for a full study. Stop to pause.":"Solve one layout per step. Choose a solid to verify or continue through the remaining designs.");
 }
 function loadEditor(){
   const cases=p.brief.loads;
@@ -147,7 +165,9 @@ function tree(){
   p.edits.forEach((e,i)=>entry(1,"▣",(e.cells?"Pad":"Patch")+" "+(i+1)+" · locked",false,
     async()=>{await select(null);log("Lock "+(i+1)+" at ["+e.mark.at.map(x=>fmt(x)).join(", ")+"] mm · radius "+fmt(e.mark.radius)+" mm.");}));
   for(const [i,r] of [...p.runs.entries()].reverse()){
-    entry(1,"R"+(i+1),(r.brief.goal==="surface"?"Surface":"Study")+" · "+r.brief.material.toUpperCase(),r.id===run?.id&&!row,()=>select(r.id));
+    const exploring=r.brief.goal==="gallery";
+    entry(1,"R"+(i+1),(exploring?r.from?.recipe.name||"Gallery":r.brief.goal==="surface"?"Surface":"Study")+" · "+r.brief.material.toUpperCase(),r.id===run?.id&&!row,()=>select(r.id));
+    if(exploring&&r.id!==run?.id)continue;
     const best=winner(r);
     for(const base of r.items.filter(x=>x.kind==="voxel")){
       for(const item of [base,...r.items.filter(x=>x.parent===base.id)]){
@@ -179,7 +199,7 @@ function review(){
     tr.setAttribute("aria-selected",item.id===row?.id);
     tr.dataset.kind=item.kind;
     const first=tag("td","");first.append(name);tr.append(first);
-    const status=item.error?"Failed":item.reasons.length?"Outside brief":best?.id===item.id?(fair?"★ Smoothest":"★ Lightest match"):item.checked?"Meets brief":"Coarse pass";
+    const status=item.error?"Failed":item.duplicate?"Near-duplicate":item.reasons.length?"Outside brief":best?.id===item.id?(fair?"★ Smoothest":"★ Lightest match"):item.checked?"Meets brief":"Coarse pass";
     for(const v of item.error?["—","—","—","—"]:[fmt(item.mass)+" g",fmt(100*(1-item.mass/run.baseline))+"%",displacement(item.move,b.move)+" mm",fmt(item.peak)+" MPa"])tr.append(tag("td",v));
     if(!$("turnHead").hidden)tr.append(tag("td",item.verification?.surface?fmt(item.verification.surface.turn,3):"—"));
     const end=tag("td",status);end.className=item.reasons.length?"issue":"good";tr.append(end);
@@ -234,8 +254,10 @@ function draw(){
   for(const o of $("field").options)o.disabled=o.value==="zebra"?!fine:o.value==="zones"?fine:o.value==="plain"?false:!file;
   if($("field").selectedOptions[0].disabled)$("field").value=fine?"plain":"zones";
   const field=$("field").value;
-  const base=$("against").value==="base"&&file?.base;
-  $("against").hidden=!file?.base;
+  const ancestor=$("against").value==="ancestor";
+  const base=ancestor?file?.ancestor:$("against").value==="base"&&file?.base;
+  $("against").hidden=!file?.base&&!file?.ancestor;
+  for(const opt of $("against").options)opt.hidden=opt.value!=="source"&&!file?.[opt.value];
   const heat=field==="motion"||field==="stress",key=field==="motion"?"maxMove":"peak";
   const peak=heat?Math.max(field==="motion"?row.move:row.peak,pair?(base?base.row[key]??base.row.move:file.original[key]):0):1;
   $("compare").disabled=!file;
@@ -246,7 +268,7 @@ function draw(){
   if(pair){
     const source=base?base.row:file.original;
     const metric=r=>field==="motion"?fmt(r.maxMove??r.move,4)+" mm":field==="stress"?fmt(r.peak)+" MPa":fmt(r.mass)+" g";
-    children("labels",tag("span",(base?"BASE SOLID":"ORIGINAL")+" · "+metric(source)),tag("span","PROPOSAL · "+metric(row)));
+    children("labels",tag("span",(ancestor?"PARENT":base?"BASE SOLID":"ORIGINAL")+" · "+metric(source)),tag("span","PROPOSAL · "+metric(row)));
   }
   if(fine){
     if(!mesh)mesh=readStl(file.bytes);
@@ -266,6 +288,7 @@ function draw(){
   if(heat)children("legend",tag("b","0"),tag("i",""),tag("b",fmt(peak,field==="motion"?4:1)+(field==="motion"?" mm":" MPa")));
   put("stat",fine?"PicoGK · "+num(row.faces)+" faces":g.dims.join(" × ")+" · "+fmt(g.h,2)+" mm");
   put("title",file?(row.radius?"Refined solid · "+Number(row.radius.toFixed(4))+" mm":row.kind==="smooth"?"Smooth solid":"Optimised topology"):seed.sourceName);
+  if(row?.recipe)put("title",row.recipe.name+(row.checked?" · "+Number(row.radius.toFixed(4))+" mm blend":" · topology"));
   put("crumb",run?"STUDY "+(p.runs.indexOf(run)+1)+" / "+(row?row.keep+"% KEEP · ":"")+run.brief.material.toUpperCase():"SOURCE / "+p.edits.length+" MANUAL EDITS");
   metrics();
 }
@@ -276,7 +299,7 @@ function chooseTool(name){
   document.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tool===name));
   $("part").style.cursor=tool==="orbit"?"grab":"crosshair";
 }
-async function select(id,itemId,persist=true){
+async function select(id,itemId,persist=true,browse=!itemId){
   const token=++serial;
   const r=p.runs.find(x=>x.id===id),item=r?.items.find(i=>i.id===itemId);
   const payload=item&&!item.error?await read(item.id,true):null;
@@ -287,12 +310,20 @@ async function select(id,itemId,persist=true){
     const source=readStl(bytes);
     payload.base={row:root,mesh:source,fields,stats:root.verification.surface||turning(source)};
   }
+  if(payload?.bytes&&r.from){
+    const earlier=p.runs.find(a=>a.id===r.from.run).items.find(x=>x.id===r.from.item);
+    if(earlier.checked){
+      const {bytes,fields}=await read(earlier.id,true);
+      payload.ancestor={row:earlier,fields,mesh:readStl(bytes)};
+    }
+  }
   if(token!==serial)return;
-  if(persist)await update(d=>d.selected=id?{id,itemId}:null);
+  if(persist)await update(d=>d.selected=id?{id,itemId,browse}:null);
   if(token!==serial)return;
   run=p.runs.find(x=>x.id===id);row=run?.items.find(i=>i.id===itemId);
-  file=payload;mesh=null;pair=!!file?.base;chooseTool("orbit");
-  $("against").value="base";
+  browsing=browse&&run?.brief.goal==="gallery";
+  file=payload;mesh=null;pair=!!(file?.base||file?.ancestor);chooseTool("orbit");
+  $("against").value=file?.base?"base":file?.ancestor?"ancestor":"source";
   m=model(seed,p.edits.slice(0,run?.edits??p.edits.length),run?.brief??p.brief);
   $("cut").value=0;$("cut").oninput();
   $("field").value=file?"plain":"zones";
@@ -328,19 +359,39 @@ async function mark(i,face){
     log((e.cells?e.cells.length+" cells added. ":"")+"Patch locked in future studies. Earlier studies remain available for review.");
   });
 }
-async function generate(signal,finish){
+async function generate(signal,finish,from){
   await saveBrief();
   const fresh=model(seed,p.edits,p.brief);
   const conflict=preflight(fresh,p.brief);
   if(conflict)throw Error(conflict);
   const mode=p.brief.autonomy;
   if(finish&&!current())throw Error("The brief or locks changed. Start a study before finishing this design.");
-  let next=typeof finish==="object"?finish:finish?{kind:finish,keep:row.keep,parent:row.id}:mode?step():null;
+  const exploring=p.brief.goal==="gallery";
+  if(from&&(!exploring||!sameBrief()))throw Error("The brief changed. Start a new exploration.");
+  let next=null;
+  if(finish)next=typeof finish==="object"?finish:{kind:finish,keep:row.keep,parent:row.id};
+  else if(!from&&(mode||exploring))next=step();
   if(!next){
     const id=uuid(),baseline=fresh.g.xyz.length*fresh.g.h**3*fresh.s.density/1000;
-    await update(d=>d.runs.push({id,baseline,brief:d.brief,edits:d.edits.length,items:[]}));
+    // Keep an unchanged lineage on its first solid's verification grid.
+    // Added pads can change the input envelope and need a new reference.
+    const anchor=from&&current()&&(run.anchor||run.items.find(i=>i.checked));
+    const reference=anchor?{id:anchor.id,verification:{
+      frame:anchor.verification.frame,areaRatios:anchor.verification.areaRatios
+    }}:undefined;
+    await update(d=>d.runs.push({id,baseline,brief:d.brief,edits:d.edits.length,items:[],from,anchor:reference}));
     await select(id);
     next=step();
+  }
+  const masks=new Map();
+  const browse=exploring&&mode===2&&!finish;
+  if(run.from&&!finish){
+    const parent=p.runs.find(r=>r.id===run.from.run);
+    if(parent.edits!==run.edits){
+      const previous=model(seed,p.edits.slice(0,parent.edits),parent.brief);
+      const {final}=await read(run.from.id,true);
+      masks.set(run.from.id,alignParent(previous.g,final.mask,fresh.g));
+    }
   }
   do{
     signal.throwIfAborted();
@@ -348,26 +399,30 @@ async function generate(signal,finish){
     log(prefix+"Preparing simulation…");
     let item,payload;
     try{
-      ({item,payload}=await trial(fresh,run,next,signal,t=>log(prefix+t)));
+      ({item,payload}=await trial(fresh,run,next,signal,t=>log(prefix+t),masks));
+      if(exploring&&!item.duplicate)item.preview=thumbnail(fresh.g,payload);
     }catch(e){
       signal.throwIfAborted();
       item={...next,id:uuid(),error:e.message,reasons:[e.message]};
+      payload=null;
     }
     const id=run.id;
     await update(d=>{
       d.runs.find(r=>r.id===id).items.push(item);
-      d.selected={id,itemId:item.id};
+      d.selected={id,itemId:item.id,browse};
     },payload?item.id:null,payload);
-    await select(id,item.id,false);
+    await select(id,item.id,false,browse);
     next=step();
-    if(item.error&&/WebGPU|fallback|support|force balance|equilibrium/i.test(item.error))break;
+    if(item.error&&/WebGPU|fallback|support|force balance|equilibrium/i.test(item.error)){
+      log(item.error,true);return;
+    }
   }while(mode===2&&!finish&&next);
   signal.throwIfAborted();
   const best=winner(run);
   if(finish&&row.checked){
     log(row.reasons.length?"Outside brief · "+row.reasons.join(" · "):"New solid verified. Compare the surface and FEA before accepting.",!!row.reasons.length);
   }else if(best&&(mode===2&&!finish||!next)){
-    await select(run.id,best.id);
+    await select(run.id,best.id,true,browse);
     if(p.demo===true&&run.brief.goal==="mass"){
       $("field").value="motion";pair=true;draw();controls();
     }
@@ -405,7 +460,7 @@ async function handoff(signal){
   log("STL inspected. Open the CAD or CFD link in Selected revision. Freeform geometry may remain a mesh.");
 }
 async function start(){
-  const url=new URL(location.href),id=url.searchParams.get("project"),demo=url.searchParams.get("refine")==="1"?"surface":url.searchParams.get("demo")==="1";
+  const url=new URL(location.href),id=url.searchParams.get("project"),demo=url.searchParams.get("gallery")==="1"?"gallery":url.searchParams.get("refine")==="1"?"surface":url.searchParams.get("demo")==="1";
   const list=(await read()).sort((a,b)=>b.updated-a.updated);
   p=id?list.find(x=>x.id===id):demo?list.find(x=>x.demo===demo):url.searchParams.has("new")?null:list[0];
   if(id&&!p)throw Error("Project not found in this browser. Open Workspace to see local projects.");
@@ -413,6 +468,7 @@ async function start(){
   if(!p){
     const example=arm(sample(48));
     if(demo==="surface")example.sourceName="Arm · surface study";
+    if(demo==="gallery")example.sourceName="Arm · design families";
     p=await create(example,demo);
     list.unshift(p);
   }
@@ -464,11 +520,20 @@ async function start(){
     await update(d=>d.accepted=id);
     tree();controls();log("Accepted as the project reference. The original, edits and alternatives are still available.");
   });
-  $("smooth").onclick=()=>task(signal=>generate(signal,"smooth"));
+  $("smooth").onclick=()=>task(signal=>generate(signal,row.recipe?buildRoute(row,m.g.h):"smooth"));
+  $("develop").onclick=()=>{
+    if(!sameBrief()||!row?.recipe||row.error||row.duplicate)return;
+    const base=run.items.find(i=>i.id===(row.parent||row.id));
+    const from={id:base.id,run:run.id,item:row.id,recipe:base.recipe,depth:(run.from?.depth||0)+1};
+    $("workspace").scrollIntoView({block:"start"});
+    task(signal=>generate(signal,null,from));
+  };
+  $("back").onclick=guard(()=>select(run.from.run,run.from.item));
   $("refine").onclick=()=>{
     if(!current()||!row?.checked||!$("blend").reportValidity())return;
     const base=file.base?.row??row;
     const proposal=refinement(base,+$("blend").value);
+    if(base.radius&&Math.abs(base.radius-proposal.radius)<1e-6)return guard(()=>select(run.id,base.id))();
     const saved=run.items.find(i=>i.reference===base.id&&i.checked&&Math.abs(i.radius-proposal.radius)<1e-6);
     if(saved)return guard(()=>select(run.id,saved.id))();
     task(signal=>generate(signal,proposal));
@@ -482,10 +547,10 @@ async function start(){
   $("report").onclick=guard(()=>{
     const {g,s,features}=seed;
     const source={name:seed.sourceName,url:seed.sourceUrl,dims:g.dims,origin:g.origin,pitch:g.h,features,s};
-    download("design-review.json",JSON.stringify({version:"0.16",source,project:p},null,2),"application/json");
+    download("design-review.json",JSON.stringify({version:"0.17",source,project:p},(k,v)=>k==="preview"?undefined:v,2),"application/json");
   });
   $("send").onclick=()=>task(handoff);
-  await select(p.selected?.id,p.selected?.itemId,false);
+  await select(p.selected?.id,p.selected?.itemId,false,!!(demo==="gallery"||p.selected?.browse));
   form();put("saved","● Saved locally");
   if(auto)await task(signal=>generate(signal));
   else if(demo===true&&row?.checked){

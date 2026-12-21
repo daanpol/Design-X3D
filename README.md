@@ -1,4 +1,6 @@
-# Design X3D · v0.16
+# Design X3D · v0.17
+
+**New in v0.17** — [Explore 20 structural layouts](http://127.0.0.1:5230/studio.html?gallery=1) under one engineering brief. Browse five design families, sort the verified solids by weight or deflection, then develop four variations from a chosen layout. The [gallery guide](docs/families.md) covers the search, manual edits, contact checks and limitations. The example runs locally and can take several minutes on first use.
 
 **New in v0.16** — [Compare surface blends](http://127.0.0.1:5230/studio.html?refine=1) on the same solid topology. Inspect the base and refined parts side by side, look for ripples in Zebra view, and review the mass, motion, contact and bore checks for each exported mesh. The [surface study](docs/refinement.md) runs independently of the lightest-solid search.
 

@@ -1,0 +1,52 @@
+const assert=require("node:assert/strict");
+const {chromium}=require("playwright");
+const fs=require("node:fs");
+(async()=>{
+  fs.mkdirSync(".work",{recursive:true});
+  const browser=await chromium.launch({channel:"chrome"});
+  const p=await browser.newPage({viewport:{width:1660,height:1090}});
+  const errors=[];
+  p.on("pageerror",e=>errors.push(e.message));
+  const idle=()=>p.waitForFunction(()=>document.querySelector("#run:not([hidden]):enabled"),null,{timeout:150000});
+  const message=t=>p.waitForFunction(t=>document.querySelector("#feedback").innerText.includes(t),t);
+  const title=t=>p.waitForFunction(t=>document.querySelector("#title").innerText.includes(t),t);
+  const path=".work/"+(process.argv[3]||"gallery")+"-locks.json";
+  try{
+    await p.goto("http://127.0.0.1:"+process.argv[2]+"/studio.html?new=1");
+    await idle();await p.selectOption("#goal","gallery");await message("Brief saved");
+    await p.locator("#autonomy").focus();await p.keyboard.press("Home");
+    await p.waitForFunction(()=>document.querySelector("#level").textContent==="Manual");
+    await p.click("#run");await idle();await title("Crown");
+    await p.locator("#tree button").first().click();await p.waitForSelector("#tools");
+    await p.click("[data-tool=pad]");await p.click("#part");await message("cells added");
+    await p.locator("#tree button").filter({hasText:"Gallery"}).first().click();
+    await p.locator("#tree button").filter({hasText:"Crown"}).first().click();await title("Crown");
+    assert.ok(await p.isDisabled("#accept"));
+    assert.match(await p.innerText("#lineage"),/1 current manual/);
+    await p.click("#develop");await idle();await title("Lower sweep");
+    await p.click("#smooth");await idle();await title("blend");
+    assert.match(await p.textContent("#checks"),/0 missing marked centres/);
+    await p.locator("#autonomy").focus();await p.keyboard.press("End");
+    await p.waitForFunction(()=>document.querySelector("#run").innerText.includes("Resume"));
+    await p.click("#run");await p.waitForSelector("#stop");await p.click("#stop");await idle();
+    await message("Stopped");
+    await p.reload();await idle();
+    await p.locator("#autonomy").focus();await p.keyboard.press("ArrowLeft");
+    await p.waitForFunction(()=>document.querySelector("#run").innerText.includes("Upper sweep"));
+    await p.click("#run");await idle();await title("Upper sweep");
+    const d=p.waitForEvent("download");await p.click("#report");await(await d).saveAs(path);
+    const {project}=JSON.parse(fs.readFileSync(path));
+    assert.equal(project.edits.length,1);assert.ok(project.edits[0].cells.length>0);
+    const [root,branch]=project.runs;
+    assert.equal(root.edits,0);assert.equal(branch.edits,1);
+    assert.equal(branch.from.id,root.items[0].id);
+    assert.equal(branch.anchor,undefined);
+    assert.equal(branch.items.length,3);
+    assert.equal(branch.items[1].verification.missing,0);
+    assert.ok(branch.items[2].fromParent>0);
+    assert.equal(project.accepted,null);
+    assert.deepEqual(errors,[]);
+    console.log("Passed parent selection after a new pad, solid recheck, cancellation, reload and guided continuation.");
+  }catch(e){console.error(await p.innerText("#feedback"));throw e;}
+  finally{await browser.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});

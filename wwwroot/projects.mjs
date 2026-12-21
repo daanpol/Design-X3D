@@ -48,6 +48,10 @@ export async function create(seed,demo=false){
     brief.keep=43;
     brief.goal="surface";
   }
+  if(demo==="gallery"){
+    brief.keep=48;
+    brief.goal="gallery";
+  }
   const p={id,name:seed.sourceName,demo,version:0,brief,edits:[],runs:[],selected:null,accepted:null};
   return save(p,id,seed);
 }

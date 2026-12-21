@@ -13,7 +13,7 @@ Launch Design X3D as described in the [README](../README.md). Open [Workspace](h
 
 ## Who decides
 
-**Study goal** chooses between the lightest solid and the smoothest surface. The search below describes **Lightest solid**. For **Smoothest surface**, see the [radius sweep, guard conditions and inspection methods](refinement.md). To refine one existing result, select the finished solid and choose **Refine & verify**.
+**Study goal** selects the search. For **Explore design families**, see [the gallery, branching and similarity checks](families.md). For **Smoothest surface**, see the [radius sweep, guard conditions and inspection methods](refinement.md). The search below describes **Lightest solid**. To refine an existing result, select the finished solid and choose **Refine & verify**.
 
 - **Manual** solves one chosen volume fraction. Select a topology and choose a finish to evaluate it.
 - **Guided** pauses after each step and names the next proposal. You can finish a different candidate, change the brief or switch to Auto.

@@ -1,6 +1,7 @@
 import {finishBody} from "./structure-finish.mjs";
 import {score,finishOptions,millAccess} from "./studio.mjs";
 import {read} from "./projects.mjs";
+import {guide,compareRoute,routes} from "./families.mjs";
 
 function solve(data,signal,progress){
   signal.throwIfAborted();
@@ -22,19 +23,45 @@ function solve(data,signal,progress){
   }).finally(()=>{signal.removeEventListener("abort",stop);worker.terminate();});
 }
 export async function post(url,body,signal,type="application/json"){
-  const response=await fetch(url,{method:"POST",body,signal,headers:{"X-Design-Run":"1","Content-Type":type}});
+  let response;
+  for(let attempt=0;;attempt++){
+    signal.throwIfAborted();
+    response=await fetch(url,{method:"POST",body,signal,headers:{"X-Design-Run":"1","Content-Type":type}});
+    // The local PicoGK gate returns 409 before taking ownership of a
+    // structural job. Never replay a failed solve or an ambiguous POST.
+    if(url!=="/structure/finish"||response.status!==409||attempt===10)break;
+    await response.body?.cancel();
+    await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>{signal.removeEventListener("abort",stop);resolve();},Math.min(2000,250*(attempt+1)));
+      function stop(){clearTimeout(timer);reject(signal.reason);}
+      if(signal.aborted)stop();
+      else signal.addEventListener("abort",stop,{once:true});
+    });
+  }
   if(!response.ok)throw Error(await response.json().catch(()=>"Local generator unavailable."));
   return response;
 }
-export async function trial(m,run,step,signal,progress){
+export async function trial(m,run,step,signal,progress,masks=new Map()){
   const {g,s,zones,features}=m;
   const b=run.brief,mill=b.machine==="mill";
   const item={...step,id:crypto.randomUUID()},start=performance.now();
   let payload;
   if(step.kind==="voxel"){
-    const {result,engine}=await solve({s:{...s,fraction:step.keep/100},g},signal,progress);
+    async function mask(id){
+      if(!masks.has(id))masks.set(id,(await read(id,true)).final.mask);
+      return masks.get(id);
+    }
+    const ancestor=run.from?await mask(run.from.id):null;
+    const preference=step.recipe?guide(g,zones,step.recipe,ancestor):undefined;
+    const {result,engine}=await solve({s:{...s,fraction:step.keep/100,preference},g},signal,progress);
     const {original,final,history}=result;
     if(zones.some((v,i)=>v&&!final.mask[i]))throw Error("A locked voxel is missing. Rejecting this candidate.");
+    if(step.recipe){
+      const siblings=new Map();
+      for(const row of routes(run))siblings.set(row.id,await mask(row.id));
+      Object.assign(item,compareRoute(final.mask,zones,siblings,ancestor));
+      masks.set(item.id,final.mask);
+    }
     Object.assign(item,{engine,mass:final.mass,checks:final.checks,original:original.checks,history,
       span:g.dims.map(v=>v*g.h),hidden:mill?millAccess(g,final.mask):0});
     payload={original,final};
@@ -53,13 +80,19 @@ export async function trial(m,run,step,signal,progress){
     const scale=Math.min(Math.cbrt(1120000*g.h**3/volume),Math.cbrt(2260000/g.cells.length));
     const resFine=Math.min(240,Math.floor(scale*Math.max(...g.dims)));
     const bores=features.filter(f=>f.on&&f.type==="bore"&&f.through);
-    const base=step.reference?run.items.find(i=>i.id===step.reference):null;
+    // Compare every branch on the lattice of the first checked solid.
+    // A custom radius in this gallery must still pass that same test.
+    const base=b.goal==="gallery"?(run.anchor||run.items.find(i=>i.checked)):
+      step.reference?run.items.find(i=>i.id===step.reference):null;
     const previous=base?await read(base.id,true):null;
     const frame=base?.verification.frame;
     const legacy=base&&!previous.keys?{bytes:previous.bytes,res:Math.round(Math.max(...base.span)/base.verification.pitch)}:null;
     const {verification:v,fields,keys}=await solve({s,g,bytes,verify:true,res:resFine,overlay:true,mill,bores,
       frame,keys:previous?.keys,legacy},signal,progress);
-    if(base)v.areaDrift=Math.max(...v.areaRatios.map((a,i)=>Math.abs(a/base.verification.areaRatios[i]-1)));
+    if(base){
+      v.contactReference=base.id;
+      v.areaDrift=Math.max(...v.areaRatios.map((a,i)=>Math.abs(a/base.verification.areaRatios[i]-1)));
+    }
     Object.assign(item,{engine:v.engine,checks:v.checks,span:v.span,hidden:v.hidden,
       verification:v,checked:true,unmapped:fields.misses});
     if(v.missing)throw Error(v.missing+" protected cell centres missing. Keep the voxel design or refine the mesh.");

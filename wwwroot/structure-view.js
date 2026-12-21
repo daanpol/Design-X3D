@@ -100,6 +100,7 @@ export function structureView(canvas,mark){
     if(!count)return;
     const px=Math.min(2,devicePixelRatio);
     const w=Math.round(canvas.clientWidth*px),h=Math.round(canvas.clientHeight*px);
+    if(!w||!h)return;
     if(canvas.width!==w)canvas.width=w;
     if(canvas.height!==h)canvas.height=h;
     if(pick)pickTarget(w,h);
@@ -249,5 +250,6 @@ export function structureView(canvas,mark){
   function reset(){yaw=.46;tilt=.42;zoom=1;paint();}
   canvas.ondblclick=reset;
   new ResizeObserver(()=>paint()).observe(canvas);
-  return {show,reset,surface,cut(t){section=t;paint();}};
+  return {show,reset,surface,cut(t){section=t;paint();},
+    preview(){yaw=.27;tilt=.20;zoom=1.09;paint();return canvas.toDataURL("image/webp",.89);}};
 }

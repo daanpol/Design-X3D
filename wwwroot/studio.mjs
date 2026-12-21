@@ -1,6 +1,7 @@
 import {grid,dirs,lookup,regions} from "./volume.mjs";
 import {armFeatures,protection} from "./interfaces.mjs";
 import {conform} from "./elastic.mjs";
+import {nextRoute} from "./families.mjs";
 
 export const materials={
   al:{E:69000,nu:.33,density:2.7},
@@ -102,7 +103,7 @@ export function score(b,baseline,item){
   if(item.radius>0){
     const surface=item.verification?.surface;
     if(!surface?.turn)reasons.push("surface measurement missing");
-    if(item.verification?.areaDrift>.02)reasons.push("interface area shifted by over 2% relative to the base solid");
+    if(item.verification?.areaDrift>.02)reasons.push("interface area shifted by over 2% relative to the reference solid");
     if(item.verification?.comparison?.some(c=>c.added||c.removed))reasons.push("fixture faces changed on the recheck grid");
     if(surface?.bores.some(h=>h.count!==240||h.error==null||h.error>item.options.pitch*.5))
       reasons.push("bore deviation exceeds half a pitch or a section is incomplete");
@@ -123,7 +124,7 @@ export function winner(run){
       a.verification.surface.turn-b.verification.surface.turn||a.mass-b.mass:a.mass-b.mass)[0];
 }
 export function refinement(base,radius){
-  return {kind:"smooth",parent:base.parent,reference:base.id,keep:base.keep,radius};
+  return {kind:"smooth",parent:base.parent,reference:base.id,keep:base.keep,radius,recipe:base.recipe};
 }
 export function finishOptions(g){
   let pitch=Math.min(g.h/2,.36);
@@ -135,6 +136,7 @@ export function finishOptions(g){
 // towards the lightest admissible solid, reserving room for finish effects.
 export function nextStep(run,min,h){
   const b=run.brief,rows=run.items.filter(r=>r.kind==="voxel");
+  if(b.goal==="gallery")return nextRoute(run,h);
   const valid=rows.filter(r=>!r.error),ok=valid.filter(r=>r.move<=b.move).sort((a,b)=>a.mass-b.mass);
   if(!rows.length)return {kind:"voxel",keep:b.keep};
   if(b.goal==="surface"){
