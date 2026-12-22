@@ -119,7 +119,7 @@ export function interfaceIssues(item){
 
 export function score(b,baseline,item){
   const reasons=[];
-  if(item.radius>0||item.wrap||item.verification?.painted){
+  if(item.radius>0||item.wrap||item.relief||item.verification?.painted){
     reasons.push(...interfaceIssues(item));
   }
   if(item.error)reasons.push(item.error);

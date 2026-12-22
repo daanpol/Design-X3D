@@ -1,0 +1,10 @@
+#reliefPanel{padding:16px;border:1px solid var(--line);border-radius:11px;background:white;margin-top:12px;min-width:0}
+#reliefPanel h2{margin-right:auto}
+#reliefPanel small{margin-left:auto}
+#reliefPanel p{margin:8px 0 0;font-size:13px;line-height:1.55}
+#reliefPanel .issue{color:#97390f}
+#reliefPanel .relief-sites,#reliefPanel .relief-values{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px}
+#reliefPanel .relief-sites{margin:8px 0 12px;color:var(--muted);font-size:13px}
+#reliefPanel .relief-values{margin-top:12px;font:13px/1.5 var(--mono);white-space:pre-wrap}
+#reliefPanel button[aria-pressed=true]{background:var(--teal);color:white;border-color:var(--teal)}
+@media(max-width:680px){#reliefPanel{padding:12px}#reliefPanel .mr-row{gap:6px}#reliefPanel button{font-size:12px;padding:7px}#reliefPanel small{margin-left:0}#reliefPanel .relief-values{font-size:12px}}

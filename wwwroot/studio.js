@@ -19,6 +19,8 @@ import {borePlan} from "./bores.mjs";
 import {cautions,independent,isEvolution} from "./trade-study.mjs";
 import {tradePanel} from "./trade-panel.js";
 import {meshReview} from "./mesh-review.js";
+import {diagnose,attempt} from "./relief.mjs";
+import {reliefPanel} from "./relief-panel.js";
 
 const $=id=>document.getElementById(id);
 const put=(id,t)=>$(id).textContent=t;
@@ -27,7 +29,7 @@ const displacement=(x,limit)=>Math.abs(x-limit)<.0001?fmt(x,7):fmt(x,4);
 const num=v=>v.toLocaleString("en-US");
 const direction=["−X","+X","−Y","+Y","−Z","+Z"];
 const labels={voxel:"Topology",smooth:"Solid"};
-const title=row=>row.cageStep?"Cage · step "+row.cageStep.depth:row.wrap?"Wrap · "+row.wrap.offset+" mm":row.recipe&&!row.reference?row.recipe.name+(row.parent?" · solid":""):row.radius?"Blend "+Number(row.radius.toFixed(4))+" mm":labels[row.kind]+" · "+row.keep+"%";
+const title=row=>row.relief?"Local relief · "+fmt(row.relief.radius,2)+" mm":row.cageStep?"Cage · step "+row.cageStep.depth:row.wrap?"Wrap · "+row.wrap.offset+" mm":row.recipe&&!row.reference?row.recipe.name+(row.parent?" · solid":""):row.radius?"Blend "+Number(row.radius.toFixed(4))+" mm":labels[row.kind]+" · "+row.keep+"%";
 const uuid=()=>crypto.randomUUID();
 const tag=(name,value)=>{const el=document.createElement(name);el.textContent=value;return el;};
 const children=(id,...els)=>$(id).replaceChildren(...els);
@@ -36,6 +38,8 @@ let p,seed,m,view,run,row,file,mesh,controller,tool="orbit",pair=false;
 let browsing=false;
 let editing=false;
 const inspectMesh=meshReview($("meshPanel"));
+const loadLayers=key=>read(key,true);
+const showRelief=reliefPanel($("reliefPanel"),inspectMesh,loadLayers);
 const needsIndependent=()=>run.brief.goal==="frontier"||isEvolution(row,run)||!!row.independent;
 const evolution=evolutionPanel(guard(async id=>{
   await select(run.id,id);
@@ -119,7 +123,7 @@ function controls(){
     $("refiner").hidden=browsing||!file?.bytes;
     $("finishes").hidden||=!!row?.duplicate||run.items.some(i=>i.parent===row?.id&&i.checked);
   }
-  const canEdit=!locked&&current()&&file?.bytes&&!browsing&&!row.wrap;
+  const canEdit=!locked&&current()&&file?.bytes&&!browsing&&!row.wrap&&!row.relief;
   $("wrap").hidden=$("sculpt").hidden=!canEdit;
   $("cageFile").hidden=locked||!file?.cage||browsing;
   $("openBores").hidden=$("cageFile").hidden||!m.features.some(f=>f.type==="bore"&&f.on&&f.through);
@@ -137,8 +141,14 @@ function controls(){
   $("refineP2").disabled=locked||!current();
   const adaptive=solid&&row.independent?.convergence;
   put("meshNote",adaptive?"View the mesh and load history below.":"Use local refinement to check stress peaks on the finished STL.");
-  inspectMesh(adaptive?row:null,key=>read(key,true));
-  if(file?.cage)$("refiner").hidden=true;
+  const eligible=adaptive&&adaptive.status!=="stable"&&adaptive.levels.length>1&&
+    row.verification.frame&&file?.keys&&(!row.wrap||file.cage)&&!row.relief;
+  const study=eligible&&row.repairs?.find(t=>t.key===row.independent.meshKey);
+  const repair=()=>task(signal=>testRelief(signal,study,repair.auto));
+  repair.auto=p.brief.autonomy===2;
+  showRelief(eligible?row:null,study,repair,locked||!current());
+  if(!study?.trials.length)inspectMesh(adaptive?row:null,loadLayers);
+  if(file?.cage||row?.relief)$("refiner").hidden=true;
   if(editing){
     for(const id of ["galleryBar","gallery","refiner","section","legend","tools","field","against","compare"])$(id).hidden=true;
   }else $("field").hidden=$("compare").hidden=false;
@@ -391,6 +401,7 @@ function draw(){
   if(row?.recipe)put("title",row.recipe.name+(row.checked?" · "+Number(row.radius.toFixed(4))+" mm blend":" · topology"));
   if(row?.wrap)put("title","Subdivision · "+row.wrap.quads.toLocaleString("en-US")+" quads");
   if(row?.cageStep)put("title","Optimised cage · step "+row.cageStep.depth);
+  if(row?.relief)put("title",title(row));
   put("crumb",run?"STUDY "+(p.runs.indexOf(run)+1)+" / "+(row?row.keep+"% KEEP · ":"")+run.brief.material.toUpperCase():"SOURCE / "+p.edits.length+" MANUAL EDITS");
   metrics();
 }
@@ -572,7 +583,7 @@ async function handoff(signal){
   log("STL inspected. Open the CAD or CFD link in Selected revision. Freeform geometry may remain a mesh.");
 }
 async function openTool(mode,verify=false){
-  if(busy()||!current()||!file?.bytes||row.wrap)return;
+  if(busy()||!current()||!file?.bytes||row.wrap||row.relief)return;
   editing=true;controls();
   const parentRun=run.id,parentItem=row.id;
   async function close(){
@@ -656,6 +667,51 @@ async function optimiseCage(signal,example=false,automatic=false,evolve=null){
   log(count+" trial"+(count===1?"":"s")+" · "+improved+" improvement"+(improved===1?"":"s")+" saved. "+
     (stalled()?"Search stalled. ":reason?"Last trial rejected · "+reason+". ":"")+
     (alerts.length?"Independent check needs review · "+alerts.join(" · "):row.cageStep?"Inspect Cage movement or Stress before accepting.":"Starting wrap unchanged."),!improved||!!alerts.length);
+}
+
+async function testRelief(signal,study,auto){
+  if(!current()||row.relief||!file.bytes)throw Error("Select the original finished part under the current brief.");
+  const id=row.id,rid=run.id,key=row.independent.meshKey;
+  const plan=await diagnose(m,row,file);
+  signal.throwIfAborted();
+  if(!study){
+    study={key,plan,trials:[]};
+    await update(d=>{
+      const base=d.runs.find(r=>r.id===rid).items.find(t=>t.id===id);
+      (base.repairs??=[]).push(study);
+    });
+    controls();
+    if(!plan.sites.length)return log("Review the flagged regions. No geometry changed.",true);
+    if(!auto)return log("Diagnosis saved. Review the sites before testing the first blend.");
+  }
+  const remaining=plan.radii.slice(study.trials.length);
+  for(const radius of auto?remaining:remaining.slice(0,1)){
+    const files=[];
+    let record,result;
+    try{
+      result=await attempt(m,run,row,file,plan,radius,signal,msg=>log(fmt(radius,2)+" mm · "+msg));
+      const {item,payload,reasons}=result,report=item.independent;
+      report.meshKey=uuid();
+      files.push([report.meshKey,report.layers]);
+      delete report.layers;
+      record={id:item.id,checks:item.checks,independent:report,relief:item.relief,mass:item.mass,reasons};
+      if(!reasons.length)files.push([item.id,payload]);
+    }catch(e){
+      signal.throwIfAborted();
+      record={relief:{radius},error:e.message};
+    }
+    signal.throwIfAborted();
+    await update(d=>{
+      const r=d.runs.find(r=>r.id===rid);
+      const original=r.items.find(t=>t.id===id);
+      original.repairs.find(t=>t.key===key).trials.push(record);
+      if(!record.error&&!record.reasons.length)r.items.push(result.item);
+    },files);
+    tree();review();controls();
+  }
+  const kept=row.repairs.find(t=>t.key===key).trials.filter(t=>!t.error&&!t.reasons.length);
+  log(kept.length?kept.length+" separate revisions ready for review. Original still selected.":
+    "No tested blend passed every check. Original unchanged.",!kept.length);
 }
 
 async function verifySelected(signal,target=row,force=false){
@@ -819,7 +875,7 @@ async function start(){
     const base=file.base?.row??row;
     const proposal=refinement(base,+$("blend").value);
     if(base.radius&&Math.abs(base.radius-proposal.radius)<1e-6)return guard(()=>select(run.id,base.id))();
-    const saved=run.items.find(i=>i.reference===base.id&&i.checked&&Math.abs(i.radius-proposal.radius)<1e-6);
+    const saved=run.items.find(i=>!i.relief&&i.reference===base.id&&i.checked&&Math.abs(i.radius-proposal.radius)<1e-6);
     if(saved)return guard(()=>select(run.id,saved.id))();
     task(signal=>generate(signal,proposal));
   };
@@ -832,7 +888,7 @@ async function start(){
   $("report").onclick=guard(()=>{
     const {g,s,features}=seed;
     const source={name:seed.sourceName,url:seed.sourceUrl,dims:g.dims,origin:g.origin,pitch:g.h,features,s};
-    download("design-review.json",JSON.stringify({version:"0.30",source,project:p},(k,v)=>k==="preview"||k==="flags"?undefined:v,2),"application/json");
+    download("design-review.json",JSON.stringify({version:"0.31",source,project:p},(k,v)=>k==="preview"||k==="flags"?undefined:v,2),"application/json");
   });
   $("send").onclick=()=>task(handoff);
   await select(p.selected?.id,p.selected?.itemId,false,!!(demo==="gallery"||p.selected?.browse));
@@ -845,7 +901,7 @@ async function start(){
     $("field").value="motion";pair=true;draw();controls();
   }
   if(toolDemo==="sculpt"&&row?.wrap)await select(run.id,row.reference);
-  if(toolDemo&&current()&&row?.checked&&!row.wrap){
+  if(toolDemo&&current()&&row?.checked&&!row.wrap&&!row.relief){
     browsing=false;controls();await openTool(toolDemo,toolDemo==="wrap");
   }
 }

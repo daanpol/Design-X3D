@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Local stress relief · Design X3D</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="mesh-review.css">
+  <link rel="stylesheet" href="convergence.css">
+  <link rel="stylesheet" href="relief.css">
+  <script type="module" src="relief.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img src="mark.svg" width="32" height="32" alt="">Design X3D</a>
+  <nav><a href="studio.html">Workspace</a><a href="convergence.html">Mesh review</a><a aria-current="page" href="relief.html">Local stress relief</a></nav>
+  <span>v0.31</span>
+</header>
+<main id="evidence">
+  <div class="row"><div><small>Recorded study &nbsp; / &nbsp; Three-bore arm</small><h1>Does rounding the corners help?</h1></div>
+    <a class="btn" href="studio.html?evolve=1">Open the editable study ↗</a>
+  </div>
+  <p id="subtitle">Loading the checked surfaces…</p>
+  <section id="reliefPanel" hidden></section>
+  <section id="meshPanel" hidden></section>
+  <section id="interpretation" hidden>
+    <div class="row"><h2>Why the original stayed selected</h2><small>Six sites · two loads · three bores</small></div>
+    <p>Both blends reduced the second load’s H8 peak, but raised the first. The three bore checks and all fixture faces on the comparison grid stayed unchanged. Select a blend, change loads and zoom to the stress peak to inspect where it moved.</p>
+    <p>The numbers above compare the original with the selected trial on each solver’s last pass. Refinement stopped with the peak still changing. These values cannot establish a safe load or prove what caused the concentration.</p>
+  </section>
+  <div class="row" id="foot">
+    <a class="btn" href="convergence.html">Inspect the earlier design ↗</a>
+    <a href="relief-arm/results.json" download="Design-X3D-local-relief.json">Trial results ↓</a>
+    <a href="https://github.com/daanpol/Design-X3D/blob/main/docs/relief.md">Method and limits ↗</a>
+  </div>
+</main>
+</body>
+</html>

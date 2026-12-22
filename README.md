@@ -1,4 +1,6 @@
-# Design X3D · v0.30
+# Design X3D · v0.31
+
+[Compare local stress relief trials](http://127.0.0.1:5230/relief.html) on the three-bore arm. Inspect the original and two rounded alternatives under both loads. Studio can now find inside corners near mesh-sensitive peaks, test local PicoGK blends and rerun WebGPU and NGSolve on each finished solid. Both examples failed the checks, so the original stayed selected. [Method, results and limits](docs/relief.md).
 
 [Inspect the recorded mesh refinement study](http://127.0.0.1:5230/convergence.html) on both versions of the arm. Switch loads, compare the four tetrahedral meshes and zoom to a peak. Studio now refines locally when WebGPU and NGSolve disagree. An unresolved stress peak keeps the design on hold. [Method, thresholds and tests](docs/convergence.md).
 

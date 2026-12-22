@@ -63,6 +63,16 @@ export async function trial(m,run,step,signal,progress,masks=new Map(),staged=nu
       const {points,faces}=staged.surface;
       body=JSON.stringify({...JSON.parse(body),wrap:{points:points.flat(),quads:faces.flat()}});
     }
+    if(step.relief){
+      let hold;
+      if(s.frozen||s.voids){
+        const cells=Uint8Array.from(g.cells,i=>s.frozen?.[i]||s.voids?.[i]||0);
+        let binary="";
+        for(let i=0;i<cells.length;i+=16384)binary+=String.fromCharCode(...cells.subarray(i,i+16384));
+        hold=btoa(binary);
+      }
+      body=JSON.stringify({...JSON.parse(body),relief:{...step.relief,hold}});
+    }
     const res=await post("/structure/finish",body,signal);
     const bytes=await res.arrayBuffer();
     const volume=Number(res.headers.get("X-Volume-Cm3"));
@@ -75,7 +85,7 @@ export async function trial(m,run,step,signal,progress,masks=new Map(),staged=nu
     const bores=features.filter(f=>f.on&&f.type==="bore"&&f.through);
     // Compare every branch on the lattice of the first checked solid.
     // A custom radius in this gallery must still pass that same test.
-    const base=step.wrap?run.items.find(i=>i.id===step.reference):run.paint?run.anchor:["gallery","frontier"].includes(b.goal)?(run.anchor||run.items.find(i=>i.checked)):
+    const base=step.wrap||step.relief?run.items.find(i=>i.id===step.reference):run.paint?run.anchor:["gallery","frontier"].includes(b.goal)?(run.anchor||run.items.find(i=>i.checked)):
       step.reference?run.items.find(i=>i.id===step.reference):null;
     const previous=base?await read(base.id,true):null;
     const frame=base?.verification.frame;

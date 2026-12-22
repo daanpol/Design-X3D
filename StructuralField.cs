@@ -12,7 +12,8 @@ sealed record FrozenPatch(byte[] Flags, float Radius, float[] Area, float[]? Rou
 // 2 = fully dense contact or protected cell.
 sealed record StructuralField(int[] Size, float[] Origin, float H, byte[] Flags,
     string Mode, float Pitch, ThroughBore[]? Bores, float Radius = 0,
-    float[]? Round = null, float[]? Cuts = null, FrozenPatch[]? Pins = null, SubdivisionShell? Wrap = null)
+    float[]? Round = null, float[]? Cuts = null, FrozenPatch[]? Pins = null, SubdivisionShell? Wrap = null,
+    BlendPlan? Relief = null)
 {
     sealed class Skin(StructuralField source) : IImplicit
     {
@@ -155,11 +156,21 @@ sealed record StructuralField(int[] Size, float[] Origin, float H, byte[] Flags,
                 !(b.Radius>=0&&b.Radius<=3*H)||b.Area is not {Length:>0}||
                 Invalid(b.Area)||Invalid(b.Round)||Invalid(b.Cuts))==true)
             throw new ArgumentException("Check brush geometry, lock fields and stroke limits.");
+        Relief?.Check(this);
         using var lib = new Library(Pitch);
         var pad = new Vector3(3*Pitch);
         using var wrap=Wrap is null ? null : new SubdivisionEnvelope(lib,this,Wrap);
         IImplicit shape = Round!=null||Cuts!=null||Pins!=null||wrap!=null ? new Sculpted(this,wrap) : new Skin(this);
-        using var voxels = new Voxels(lib,shape,new BBox3(start-pad,end+pad));
+        var bounds3 = new BBox3(start-pad,end+pad);
+        using var closed = Relief==null ? null : new Voxels(lib,shape,bounds3);
+        if(closed!=null)
+        {
+            closed.Offset(Relief!.Radius);
+            closed.Offset(-Relief.Radius);
+        }
+        using var field=closed==null ? null : new ScalarField(closed);
+        if(field!=null)shape=new LocalBlend(this,shape,field,Relief!);
+        using var voxels = new Voxels(lib,shape,bounds3);
         using var mesh = voxels.mshAsMesh();
         if (mesh.nTriangleCount()>1800000)
             throw new ArgumentException("Surface too large. Increase the pitch.");
