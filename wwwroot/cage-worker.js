@@ -1,9 +1,14 @@
 import {direction,propose} from "./cage-search.mjs";
 import {fitWrap} from "./wrap.mjs";
 import {evolveField} from "./organic.mjs";
+import {alternative} from "./alternatives.mjs";
 
 self.onmessage=({data:{m,cage,mesh,stress,origin,settings}})=>{
   try{
+    if(settings.family){
+      postMessage(alternative({m,cage,mesh,stress,origin,family:settings.family,patches:settings.patches}));
+      return;
+    }
     if(!cage){
       postMessage(fitWrap(mesh,settings,true));
       return;

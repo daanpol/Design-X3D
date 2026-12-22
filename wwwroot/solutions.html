@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shape search · Design X3D</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="mesh-review.css">
+  <link rel="stylesheet" href="solutions.css">
+  <script type="module" src="solutions.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img src="mark.svg" width="32" height="32" alt="">Design X3D</a>
+  <nav><a id="studio" href="studio.html">Workspace</a><a href="solutions.html" aria-current="page">Shape search</a><a href="probe.html">Stress probe</a></nav>
+  <span>v0.33</span>
+</header>
+<main id="lab">
+  <div class="row heading">
+    <div><small id="source">Design alternatives</small><h1>Five shapes from one cage</h1></div>
+    <div class="row">
+      <a id="editable" class="btn" href="studio.html?evolve=1" hidden>Open editable arm ↗</a>
+      <button id="compareAll" aria-pressed="false" hidden>Compare all</button>
+      <button id="step" hidden>Next step</button><button id="go" hidden>Run search</button>
+      <button id="stop" hidden>Stop</button><button id="replay" hidden>▶ Replay search</button>
+    </div>
+  </div>
+  <p id="status" role="status">Reading the study…</p>
+  <div id="ready" hidden>
+    <div class="pipeline">
+      <div><b id="built"></b> generated</div><div><b id="tested"></b> H8 screens</div>
+      <div><b id="finalists"></b> finalists</div><div><b id="checked"></b> dual checks</div>
+    </div>
+    <div id="wall" hidden></div>
+    <div class="grid" id="detail">
+      <div id="cards"></div>
+      <section id="model">
+        <div class="row"><h2 id="name"></h2>
+          <div class="row" id="modes"><button data-mode="map">Growth map</button><button data-mode="change">Cage</button><button data-mode="solid">Solid</button><button data-mode="stress">H8 stress</button><button data-mode="p2">P2 stress</button></div>
+        </div>
+        <div class="viewport">
+          <canvas id="modelCanvas" aria-label="Rotate selected alternative"></canvas>
+          <div id="scale"></div><button id="edges" aria-pressed="false">Cage lines</button>
+          <span id="caption"></span>
+        </div>
+        <div class="row" id="morph"><button id="play" aria-label="Replay cage movement">▶</button>
+          <span>Source</span><input id="amount" type="range" min="0" max="100" value="100" aria-label="Cage movement percentage">
+          <output id="percent">100%</output>
+        </div>
+        <div class="row" id="refinement" hidden><select id="loadChoice" aria-label="P2 load"></select><div id="levels" class="row"></div></div>
+        <p id="how"></p>
+        <p id="audit"></p>
+      </section>
+      <section id="evidence">
+        <div class="row"><h2>Decision</h2><span id="rank"></span></div>
+        <h3 id="state"></h3><p id="explain"></p>
+        <div id="summary"></div>
+        <div id="safety"></div>
+        <div class="row"><a class="btn" href="#solver" id="see">Review checks ↓</a><button id="retain" hidden>Keep revision</button></div>
+      </section>
+    </div>
+    <section id="screen">
+      <div class="row"><h2>Screening results</h2><span id="engine"></span></div>
+      <div class="scroll"><table>
+        <thead><tr><th>Design</th><th>Mass · g</th><th>Peak · MPa</th><th>Max motion · mm</th><th>Score ↓</th><th>Decision</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <p>Lower scores rank first. Source = 1. The two best distinct designs within the brief advance to a shifted WebGPU grid and independent NGSolve refinement.</p>
+    </section>
+    <section id="solver">
+      <div class="row"><h2 id="selected"></h2><a class="btn" id="probe" href="probe.html">Compare regions ↗</a></div>
+      <div class="scroll"><table>
+        <thead><tr><th>Load</th><th>Solver</th><th>Source → shape · MPa</th><th>Δ peak</th><th>Source → shape · mm</th><th>Δ motion</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <p id="issues"></p>
+      <details><summary>STL identity and interface checks</summary><p id="hash"></p></details>
+    </section>
+    <section id="meshPanel" hidden></section>
+    <details class="notes">
+      <summary>How the search works</summary>
+      <p>Every family moves the same control mesh using the starting stress field. The growth map projects nearby signed control movements onto the finished part. This visual guide does not measure wall thickness. The cage slider shows control points before the two subdivision passes, PicoGK reconstruction and bore cuts. Intermediate slider positions have no solver results.</p>
+      <p>Each screening term is relative to the starting solid. We use 40% peak stress, 25% maximum displacement, 15% load work and 20% mass. Each mechanical term uses the worst ratio across individual loads. This ranking is a search preference. The verification checks stay independent of it.</p>
+      <p>Finalists must improve the score, preserve contacts, keep all load checks within limits on both H8 grids and pass the independent mesh and solver comparisons. Unresolved stresses block retention. These linear static studies cannot certify a safe load.</p>
+      <p id="displayNote"></p>
+    </details>
+  </div>
+</main>
+<canvas id="photograph" aria-hidden="true"></canvas>
+</body>
+</html>

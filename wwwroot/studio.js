@@ -19,6 +19,7 @@ import {borePlan} from "./bores.mjs";
 import {cautions,independent,isEvolution} from "./trade-study.mjs";
 import {tradePanel} from "./trade-panel.js";
 import {meshReview} from "./mesh-review.js";
+import {families as solutionFamilies} from "./alternatives.mjs";
 import {diagnose,attempt} from "./relief.mjs";
 import {reliefPanel} from "./relief-panel.js";
 
@@ -29,7 +30,7 @@ const displacement=(x,limit)=>Math.abs(x-limit)<.0001?fmt(x,7):fmt(x,4);
 const num=v=>v.toLocaleString("en-US");
 const direction=["−X","+X","−Y","+Y","−Z","+Z"];
 const labels={voxel:"Topology",smooth:"Solid"};
-const title=row=>row.relief?"Local relief · "+fmt(row.relief.radius,2)+" mm":row.cageStep?"Cage · step "+row.cageStep.depth:row.wrap?"Wrap · "+row.wrap.offset+" mm":row.recipe&&!row.reference?row.recipe.name+(row.parent?" · solid":""):row.radius?"Blend "+Number(row.radius.toFixed(4))+" mm":labels[row.kind]+" · "+row.keep+"%";
+const title=row=>row.solution?solutionFamilies.find(([id])=>id===row.solution)?.[1]??"Shape search":row.relief?"Local relief · "+fmt(row.relief.radius,2)+" mm":row.cageStep?"Cage · step "+row.cageStep.depth:row.wrap?"Wrap · "+row.wrap.offset+" mm":row.recipe&&!row.reference?row.recipe.name+(row.parent?" · solid":""):row.radius?"Blend "+Number(row.radius.toFixed(4))+" mm":labels[row.kind]+" · "+row.keep+"%";
 const uuid=()=>crypto.randomUUID();
 const tag=(name,value)=>{const el=document.createElement(name);el.textContent=value;return el;};
 const children=(id,...els)=>$(id).replaceChildren(...els);
@@ -140,6 +141,8 @@ function controls(){
   $("meshBar").hidden=!solid;
   $("refineP2").disabled=locked||!current();
   const adaptive=solid&&row.independent?.convergence;
+  $("openSearch").hidden=locked||!solid||!file?.cage||!row?.wrap||!row.verification?.frame;
+  if(!$("openSearch").hidden)$("openSearch").href="solutions.html?"+new URLSearchParams({project:p.id,run:run.id,item:row.id});
   $("openProbe").hidden=locked||!adaptive||!row.independent.meshKey;
   if(!$("openProbe").hidden)$("openProbe").href="probe.html?"+new URLSearchParams({project:p.id,run:run.id,item:row.id});
   put("meshNote",adaptive?"View the mesh and load history below.":"Use local refinement to check stress peaks on the finished STL.");
@@ -403,7 +406,7 @@ function draw(){
   if(row?.recipe)put("title",row.recipe.name+(row.checked?" · "+Number(row.radius.toFixed(4))+" mm blend":" · topology"));
   if(row?.wrap)put("title","Subdivision · "+row.wrap.quads.toLocaleString("en-US")+" quads");
   if(row?.cageStep)put("title","Optimised cage · step "+row.cageStep.depth);
-  if(row?.relief)put("title",title(row));
+  if(row?.relief||row?.solution)put("title",title(row));
   put("crumb",run?"STUDY "+(p.runs.indexOf(run)+1)+" / "+(row?row.keep+"% KEEP · ":"")+run.brief.material.toUpperCase():"SOURCE / "+p.edits.length+" MANUAL EDITS");
   metrics();
 }
@@ -890,7 +893,7 @@ async function start(){
   $("report").onclick=guard(()=>{
     const {g,s,features}=seed;
     const source={name:seed.sourceName,url:seed.sourceUrl,dims:g.dims,origin:g.origin,pitch:g.h,features,s};
-    download("design-review.json",JSON.stringify({version:"0.32",source,project:p},(k,v)=>k==="preview"||k==="flags"?undefined:v,2),"application/json");
+    download("design-review.json",JSON.stringify({version:"0.33",source,project:p},(k,v)=>k==="preview"||k==="flags"?undefined:v,2),"application/json");
   });
   $("send").onclick=()=>task(handoff);
   await select(p.selected?.id,p.selected?.itemId,false,!!(demo==="gallery"||p.selected?.browse));

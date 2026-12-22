@@ -1,0 +1,58 @@
+const assert=require("node:assert/strict"),fs=require("node:fs");
+const {chromium}=require("playwright");
+
+(async()=>{
+  fs.mkdirSync(".work",{recursive:true});
+  const browser=await chromium.launch({channel:"chrome"});
+  const page=await browser.newPage({viewport:{width:1480,height:1030}});
+  const errors=[];
+  page.on("pageerror",error=>errors.push(error.message));
+  page.on("response",response=>{if(response.status()>=400)errors.push(response.status()+" "+response.url());});
+  const shown=()=>page.waitForSelector(".mr-marker:not([hidden])");
+  const mode=s=>page.click('[data-mode="'+s+'"]');
+  const select=id=>page.click('#cards [data-family="'+id+'"]');
+  try{
+    await page.goto("http://127.0.0.1:"+Number(process.argv[2])+"/solutions.html");
+    await shown();
+    assert.equal(await page.locator("#cards button").count(),6);
+    assert.equal(await page.locator("#screen tbody tr").count(),6);
+    assert.equal(await page.innerText("#checked"),"2");
+    await page.screenshot({path:".work/solutions33.png"});
+    await page.click("#compareAll");
+    assert.equal(await page.locator("#wall button").count(),6);
+    await page.waitForFunction(()=>[...document.querySelectorAll("#wall img")].every(i=>i.complete&&i.naturalWidth));
+    await page.locator("#wall").screenshot({path:".work/five33.png"});
+    await page.locator("#wall button").first().click();
+    await select("ribs");
+    assert.equal(await page.innerText("#state"),"Screen only");
+    assert.equal(await page.locator("#solver tbody tr").count(),2);
+    assert.ok(await page.isDisabled('[data-mode="p2"]'));
+    await mode("change");await page.click("#edges");
+    await page.locator("#amount").press("Home");
+    assert.equal(await page.innerText("#percent"),"0%");
+    await mode("solid");await mode("stress");
+    assert.match(await page.innerText("#caption"),/H8/);
+    await select("transfer");await shown();
+    assert.equal(await page.locator("#solver tbody tr").count(),6);
+    assert.match(await page.innerText("#issues"),/unresolved/);
+    await mode("p2");
+    await page.waitForFunction(()=>document.querySelector("#caption").textContent.includes("47.47"));
+    await page.selectOption("#loadChoice","1");await page.locator("#levels button").first().click();
+    await page.waitForFunction(()=>document.querySelector("#caption").textContent.includes("27.47"));
+    await mode("map");await page.screenshot({path:".work/check33.png",fullPage:true});
+    await page.click("#replay");
+    await page.waitForFunction(()=>document.querySelector("#replay").textContent.includes("Pause"));
+    await page.waitForFunction(()=>document.querySelector("#replay").textContent.includes("Replay"),null,{timeout:46000});
+    assert.equal(await page.innerText("#name").then(v=>v.toLowerCase()),"redistribution");
+    await page.waitForFunction(()=>document.querySelector("#caption").textContent.includes("47.47"));
+    await page.setViewportSize({width:390,height:844});
+    await page.screenshot({path:".work/solutions33-phone.png",fullPage:true});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await page.click("#probe");await page.waitForSelector("#readings tbody tr");
+    assert.match(await page.textContent("#hashes"),/a50eac1f/);
+    await page.locator(".shape").last().selectOption("taper-");
+    await page.waitForFunction(()=>document.querySelector("#hashes").textContent.includes("23ca5058"));
+    assert.deepEqual(errors,[]);
+    console.log("Passed gallery, cage slider, H8, P2, complete replay, mobile and both linked probes.");
+  }finally{await browser.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});

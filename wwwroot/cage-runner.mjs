@@ -4,7 +4,7 @@ import {interfaceIssues} from "./studio.mjs";
 import {settings,judge,signedMotion,loadIssues} from "./cage-search.mjs";
 import {organicSettings,missesFor} from "./organic.mjs";
 
-async function shape(data,signal){
+export async function shape(data,signal){
   signal.throwIfAborted();
   const worker=new Worker("cage-worker.js",{type:"module"});
   let stop;
@@ -23,7 +23,7 @@ async function shape(data,signal){
   }
 }
 
-async function verify(m,run,root,fit,signal,progress){
+export async function verify(m,run,root,fit,signal,progress){
   const {cage,surface}=fit;
   const step={kind:"smooth",wrap:root.wrap??{...fit.opt,quads:cage.faces.length},reference:root.id,
     parent:root.parent,keep:root.keep,recipe:root.recipe,radius:root.radius??0};
