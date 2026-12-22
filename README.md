@@ -1,4 +1,6 @@
-# Design X3D · v0.27
+# Design X3D · v0.28
+
+**New in v0.28** — [Run the Pareto design search](http://127.0.0.1:5230/studio.html?frontier=1) on a two-foot bridge or import your own geometry. Compare competing solid designs, change priorities, inspect the subdivision wrap and cross-check the recommended STL using NGSolve. See the [setup, methods and limits](docs/trade-study.md).
 
 **New in v0.27** — [Explore the titanium redesign](http://127.0.0.1:5230/titanium.html). Compare a material swap with a new open truss, filter 18 designs by mass and movement, and inspect the same seven load cases with two solvers. [Study notes and reproduction steps](docs/titanium.md) explain the higher stress and the limits of this suspension concept.
 

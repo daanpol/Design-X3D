@@ -92,7 +92,7 @@ export async function trial(m,run,step,signal,progress,masks=new Map(),staged=nu
     const bores=features.filter(f=>f.on&&f.type==="bore"&&f.through);
     // Compare every branch on the lattice of the first checked solid.
     // A custom radius in this gallery must still pass that same test.
-    const base=step.wrap?run.items.find(i=>i.id===step.reference):run.paint?run.anchor:b.goal==="gallery"?(run.anchor||run.items.find(i=>i.checked)):
+    const base=step.wrap?run.items.find(i=>i.id===step.reference):run.paint?run.anchor:["gallery","frontier"].includes(b.goal)?(run.anchor||run.items.find(i=>i.checked)):
       step.reference?run.items.find(i=>i.id===step.reference):null;
     const previous=base?await read(base.id,true):null;
     const frame=base?.verification.frame;

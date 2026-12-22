@@ -1,0 +1,65 @@
+const assert=require("node:assert/strict"),crypto=require("node:crypto"),fs=require("node:fs");
+const {chromium}=require("playwright");
+(async()=>{
+  fs.mkdirSync(".work",{recursive:true});
+  const browser=await chromium.launch({channel:"chrome"});
+  const p=await browser.newPage({viewport:{width:1700,height:1160}});
+  const stem=".work/"+(process.argv[3]||"test28")+"-";
+  const errors=[];
+  p.on("pageerror",e=>{errors.push(e.message);console.error(e.message);});
+  const shot=async label=>{await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:stem+label+".png"});};
+  const save=async(button,name)=>{
+    const event=p.waitForEvent("download");
+    await p.click("#"+button);await(await event).saveAs(stem+name);
+  };
+  const idle=()=>p.waitForFunction(()=>document.querySelector("#run:not([hidden]):enabled")&&document.querySelector("#tree button"),null,{timeout:850000});
+  const project=()=>p.evaluate(async()=>{const {read}=await import("./projects.mjs");return read(new URL(location.href).searchParams.get("project"));});
+  try{
+    await p.goto("http://127.0.0.1:"+Number(process.argv[2])+"/studio.html?frontier=1");
+    await idle();
+    console.log(await p.innerText("#feedback"));
+    await shot("app");
+    await p.locator("#trades").screenshot({path:stem+"front.png"});
+    await save("report","study.json");
+    const study=JSON.parse(fs.readFileSync(stem+"study.json")).project;
+    const run=study.runs[0],solids=run.items.filter(r=>r.checked);
+    assert.equal(run.items.filter(i=>i.kind==="voxel").length,5);
+    assert.equal(run.brief.steps,16);
+    assert.ok(solids.length>=4&&run.completed);
+    const choice=solids.find(r=>r.id===study.selected.itemId);
+    console.log(solids.length,"solids",choice.mass,choice.move,choice.peak,choice.independent?.cells);
+    assert.equal(choice.independent?.checks?.length,2);
+    assert.equal(await p.locator("#dual tbody tr").count(),2);
+    assert.ok(await p.isEnabled("#accept"));
+    assert.equal(study.accepted,null);
+    assert.ok(solids.every(i=>i.verification.missing===0&&i.verification.shell.shells===1));
+    await save("stl","choice.stl");
+    assert.equal(crypto.createHash("sha256").update(fs.readFileSync(stem+"choice.stl")).digest("hex"),choice.independent.hash);
+    await save("originalFile","source.stl");
+    if(choice.wrap)await save("cageFile","choice.obj");
+    await p.selectOption("#field","plain");await p.selectOption("#against","source");
+    if(await p.isHidden("#labels"))await p.click("#compare");
+    await p.locator("#stage").screenshot({path:stem+"compare.png"});
+    await p.selectOption("#axis","2");
+    await p.locator("#weights input").evaluateAll(els=>{
+      els.forEach((s,i)=>{s.value=i?0:100;s.dispatchEvent(new Event("input"));});
+      els[0].dispatchEvent(new Event("change"));
+    });
+    await p.waitForFunction(()=>document.querySelector("#feedback").innerText.startsWith("Priorities"));
+    await p.click("#pickBest");
+    await p.waitForFunction(()=>document.querySelector("#alternatives button[aria-pressed=true] small")?.innerText.includes("GPU"));
+    assert.equal((await project()).selected.itemId,solids.filter(i=>!i.reasons.length).sort((a,b)=>a.mass-b.mass)[0].id);
+    assert.ok(await p.isDisabled("#accept"));
+    await p.click("#economics summary");
+    for(const [i,v] of [200,1000,1,10000000].entries())await p.locator("#sn input").nth(i).fill(String(v));
+    await p.click("#applyRates");
+    await p.waitForFunction(()=>document.querySelector("#recommend").textContent.includes("estimated cycles"));
+    await p.reload();await idle();
+    assert.deepEqual((await project()).runs[0].preferences.weights,[100,0,0,0,0]);
+    assert.ok((await p.innerText("#recommend")).includes("estimated cycles"));
+    await p.setViewportSize({width:390,height:844});await shot("phone");
+    assert.ok(await p.evaluate(()=>document.body.scrollWidth<=innerWidth));
+    assert.deepEqual(errors,[]);
+    console.log("Trade study, reweighting, independent solve, exports, persistence and mobile passed");
+  }finally{await browser.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});

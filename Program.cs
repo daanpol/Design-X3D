@@ -32,6 +32,7 @@ foreach (string extension in new[]{".sc",".step",".stl"}) types.Mappings[extensi
 app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = types });
 Revisions.Map(app);
 GeometryApi.Map(app);
+StudioCheck.Map(app);
 TunnelApi.Map(app);
 using var gate = new SemaphoreSlim(1);
 app.MapPost("/infill", async Task<IResult> (HttpContext ctx, float pitch, float shell, float period, float wall) =>

@@ -14,6 +14,8 @@ import {advance,initialWrap,retries} from "./cage-runner.mjs";
 import {panel,movement} from "./cage-panel.js";
 import {closedShell} from "./manifold.mjs";
 import {borePlan} from "./bores.mjs";
+import {cautions,independent} from "./trade-study.mjs";
+import {tradePanel} from "./trade-panel.js";
 
 const $=id=>document.getElementById(id);
 const put=(id,t)=>$(id).textContent=t;
@@ -30,6 +32,21 @@ const log=(msg,warn=false)=>{put("feedback",msg);$("feedback").classList.toggle(
 let p,seed,m,view,run,row,file,mesh,controller,tool="orbit",pair=false;
 let browsing=false;
 let editing=false;
+const tradeView=tradePanel({
+  open:guard(async id=>{await select(run.id,id);$("workspace").scrollIntoView({block:"start"});}),
+  store:guard(async preferences=>{
+    if(!run&&p.brief.goal==="frontier"){
+      await update(d=>d.nextTrade={material:d.brief.material,machine:d.brief.machine,preferences});
+      controls();log("Priorities saved for the next search on this material and machine.");return;
+    }
+    if(!current())return;
+    const rid=run.id;
+    await update(d=>d.runs.find(r=>r.id===rid).preferences=preferences);
+    controls();tree();review();
+    log("Priorities saved. The selected design and all existing solver results are unchanged.");
+  }),
+  verify:()=>task(verifySelected),title,warn:t=>log(t,true)
+});
 const gallery=galleryView(id=>guard(async()=>{
   await select(run.id,id);
   $("workspace").scrollIntoView({block:"start"});
@@ -54,7 +71,11 @@ const sameBrief=()=>run&&JSON.stringify({...run.brief,autonomy:p.brief.autonomy}
 const current=()=>sameBrief()&&run.edits===p.edits.length;
 const minKeep=()=>Math.ceil(100*(m.locks+.01*(m.g.xyz.length-m.locks))/m.g.xyz.length);
 const step=()=>current()?nextStep(run,minKeep(),m.g.h):null;
+const pendingFinish=()=>current()&&p.brief.goal==="frontier"&&p.brief.autonomy===2&&
+  !step()&&winner(run)&&!run.completed;
 const busy=()=>!!controller||editing;
+const planned=()=>p.nextTrade?.material===p.brief.material&&p.nextTrade.machine===p.brief.machine?
+  p.nextTrade.preferences:undefined;
 function controls(){
   const locked=busy();
   for(const id of ["inputs","loadInputs","new","projects","send","report","stl","ply"])$(id).disabled=locked;
@@ -66,7 +87,8 @@ function controls(){
   $("stop").hidden=!controller;
   $("run").hidden=locked;
   $("run").disabled=false;
-  const good=row&&current()&&row.kind==="smooth"&&row.checked&&!row.reasons.length;
+  const good=row&&current()&&row.kind==="smooth"&&row.checked&&!row.reasons.length&&
+    (run.brief.goal!=="frontier"||!cautions(row,run.brief).length);
   $("accept").disabled=locked||!good||p.accepted===row?.id;
   put("accept",p.accepted&&p.accepted===row?.id?"Accepted ✓":"Accept selected");
   $("finishes").hidden=locked||!current()||row?.kind!=="voxel"||!!row.error;
@@ -77,7 +99,12 @@ function controls(){
     put("run",next?(p.brief.autonomy===2?"Resume exploration →":"Next · "+title(next)+" →"):
       p.brief.autonomy===2?"Explore 20 designs →":"Start exploration →");
   }
+  if(p.brief.goal==="frontier")put("run",next?(p.brief.autonomy===2?"Resume search →":"Next · "+title(next)+" →"):
+    pendingFinish()?"Resume final checks →":p.brief.autonomy===2?"Search 5 families →":"Start Pareto study →");
   gallery(run,row,browsing,locked,sameBrief(),run&&winner(run),p.edits.length);
+  const planning=!run&&p.brief.goal==="frontier";
+  tradeView({run:planning?{id:"plan-"+p.brief.material+"-"+p.brief.machine,brief:p.brief,items:[],preferences:planned()}:run,
+    row,busy:locked,active:planning||current(),editing,planning});
   if(run?.brief.goal==="gallery"){
     $("refiner").hidden=browsing||!file?.bytes;
     $("finishes").hidden||=!!row?.duplicate||run.items.some(i=>i.parent===row?.id&&i.checked);
@@ -101,12 +128,14 @@ function controls(){
 }
 function describe(){
   const b=p.brief,v=b.autonomy;
+  $("peakBox").hidden=b.goal!=="frontier";
   put("level",["Manual","Guided","Auto"][v]);
   put("policy",["Solve one budget. Select each finish yourself.","Review each step before running the next one.",
     b.goal==="surface"?"Compare the base solid with three blend radii. Recheck each surface and rank by normal turning.":"Compare three solid designs. Refine near the movement limit with up to two extra trials."][v]);
   put("machineNote",b.machine==="mill"?"One +Z setup · 20 mm reach. Screens column gaps only.":"Fully dense members. Example travel limits. Check supports and feature sizes separately.");
   put("locks",num(m.locks)+" locked cells · "+fmt(100*m.locks/m.g.xyz.length)+"% of source. Locked at every autonomy level.");
   if(b.goal==="gallery")put("policy",v===2?"Explore 20 layouts or develop four variations. Each distinct solid gets a fresh FEA. Allow about 1 GB of local storage for a full study. Stop to pause.":"Solve one layout per step. Choose a solid to verify or continue through the remaining designs.");
+  if(b.goal==="frontier")put("policy",v===2?"Search five families, fit and adjust a cage, then check the recommended STL with NGSolve. Stop to pause.":"Advance one topology or finish at a time. Review the frontier and request the independent check on your selection.");
 }
 function loadEditor(){
   const cases=p.brief.loads;
@@ -138,16 +167,21 @@ function showLoads(){
 }
 function form(){
   const b=p.brief;
+  if(Number.isInteger(b.steps)&&b.steps>0&&b.steps<=100&&
+     !Array.from($("steps").options).some(o=>+o.value===b.steps))$("steps").add(new Option(b.steps,b.steps));
   for(const k of ["save","move","machine","material","steps","keep","autonomy"])$(k).value=b[k];
   ["x","y","z"].forEach((k,i)=>$(k).value=b.travel[i]);
   $("name").value=p.name;
   $("goal").value=b.goal||"mass";
+  $("peakLimit").value=b.peakLimit??"";
   loadEditor();
   describe();
 }
 function values(){
   const b={...p.brief};
   b.goal=$("goal").value;
+  if(b.goal==="frontier")b.peakLimit=+$("peakLimit").value||null;
+  else delete b.peakLimit;
   for(const k of ["move","save","steps","keep","autonomy"])b[k]=+$(k).value;
   b.material=$("material").value;b.machine=$("machine").value;
   b.travel=["x","y","z"].map(k=>+$(k).value);
@@ -223,7 +257,7 @@ function review(){
     tr.setAttribute("aria-selected",item.id===row?.id);
     tr.dataset.kind=item.kind;
     const first=tag("td","");first.append(name);tr.append(first);
-    const status=item.error?"Failed":item.duplicate?"Near-duplicate":item.reasons.length?"Outside brief":best?.id===item.id?(fair?"★ Smoothest":"★ Lightest match"):item.checked?"Meets brief":"Coarse pass";
+    const status=item.error?"Failed":item.duplicate?"Near-duplicate":item.reasons.length?"Outside brief":best?.id===item.id?(fair?"★ Smoothest":b.goal==="frontier"?"★ GPU choice":"★ Lightest match"):item.checked?b.goal==="frontier"?"GPU pass":"Meets brief":"Coarse pass";
     for(const v of item.error?["—","—","—","—"]:[fmt(item.mass)+" g",fmt(100*(1-item.mass/run.baseline))+"%",displacement(item.move,b.move)+" mm",fmt(item.peak)+" MPa"])tr.append(tag("td",v));
     if(!$("turnHead").hidden)tr.append(tag("td",item.verification?.surface?fmt(item.verification.surface.turn,3):"—"));
     const end=tag("td",status);end.className=item.reasons.length?"issue":"good";tr.append(end);
@@ -312,7 +346,7 @@ function draw(){
   if(pair){
     const source=base?base.row:file.original;
     const metric=r=>field==="motion"?fmt(r.maxMove??r.move,4)+" mm":field==="stress"?fmt(r.peak)+" MPa":fmt(r.mass)+" g";
-    children("labels",tag("span",(ancestor?"PARENT":base?row?.cageStep?"STARTING WRAP":"BASE SOLID":"ORIGINAL")+" · "+metric(source)),tag("span","PROPOSAL · "+metric(row)));
+    children("labels",tag("span",(ancestor?"PARENT":base?row?.cageStep?"STARTING WRAP":"BASE SOLID":run.brief.goal==="frontier"?"SOURCE VOXELS":"ORIGINAL")+" · "+metric(source)),tag("span","PROPOSAL · "+metric(row)));
   }
   if(fine){
     if(!mesh)mesh=readStl(file.bytes);
@@ -413,12 +447,13 @@ async function generate(signal,finish,from){
   const conflict=preflight(fresh,p.brief);
   if(conflict)throw Error(conflict);
   const mode=p.brief.autonomy;
+  if(!finish&&!from&&pendingFinish())return completeStudy(signal);
   if(finish&&!current())throw Error("The brief or locks changed. Start a study before finishing this design.");
   const exploring=p.brief.goal==="gallery";
   if(from&&(!exploring||!sameBrief()))throw Error("The brief changed. Start a new exploration.");
   let next=null;
   if(finish)next=typeof finish==="object"?finish:{kind:finish,keep:row.keep,parent:row.id};
-  else if(!from&&(mode||exploring))next=step();
+  else if(!from&&(mode||exploring||p.brief.goal==="frontier"))next=step();
   if(!next){
     const id=uuid(),baseline=fresh.g.xyz.length*fresh.g.h**3*fresh.s.density/1000;
     // Keep an unchanged lineage on its first solid's verification grid.
@@ -427,7 +462,8 @@ async function generate(signal,finish,from){
     const reference=anchor?{id:anchor.id,verification:{
       frame:anchor.verification.frame,areaRatios:anchor.verification.areaRatios
     }}:undefined;
-    await update(d=>d.runs.push({id,baseline,brief:d.brief,edits:d.edits.length,items:[],from,anchor:reference,quick:["sculpt","optimise"].includes(p.demo)&&!p.runs.length}));
+    const preferences=p.brief.goal==="frontier"?planned():undefined;
+    await update(d=>d.runs.push({id,baseline,brief:d.brief,edits:d.edits.length,items:[],from,anchor:reference,preferences,quick:["sculpt","optimise"].includes(p.demo)&&!p.runs.length}));
     await select(id);
     next=step();
   }
@@ -448,7 +484,7 @@ async function generate(signal,finish,from){
     let item,payload;
     try{
       ({item,payload}=await trial(fresh,run,next,signal,t=>log(prefix+t),masks));
-      if(exploring&&!item.duplicate)item.preview=thumbnail(fresh.g,payload);
+      if((exploring||run.brief.goal==="frontier"&&item.checked)&&!item.duplicate)item.preview=thumbnail(fresh.g,payload);
     }catch(e){
       signal.throwIfAborted();
       item={...next,id:uuid(),error:e.message,reasons:[e.message]};
@@ -467,6 +503,7 @@ async function generate(signal,finish,from){
   }while(mode===2&&!finish&&next);
   signal.throwIfAborted();
   const best=winner(run);
+  if(best&&!finish&&!next&&mode===2&&run.brief.goal==="frontier")return completeStudy(signal);
   if(finish&&row.checked){
     log(row.reasons.length?"Outside brief · "+row.reasons.join(" · "):"New solid verified. Compare the surface and FEA before accepting.",!!row.reasons.length);
   }else if(best&&(mode===2&&!finish||!next)){
@@ -548,14 +585,14 @@ async function openTool(mode,verify=false){
   }catch(e){await close();log(e.message,true);}
 }
 
-async function optimiseCage(signal,example=false){
+async function optimiseCage(signal,example=false,automatic=false){
   if(!current()||!row?.checked||!$("rise").reportValidity())return;
-  const allowance=+$("rise").value;
-  const budget=p.brief.autonomy===2?+$("attempts").value:1;
+  const allowance=automatic?2:+$("rise").value;
+  const budget=automatic?Math.max(0,2-(run.cageTrials?.length||0)):p.brief.autonomy===2?+$("attempts").value:1;
   async function recordTrial(result,record){
     signal.throwIfAborted();
     const id=run.id;
-    if(result&&run.brief.goal==="gallery")result.item.preview=thumbnail(m.g,result.payload);
+    if(result&&["gallery","frontier"].includes(run.brief.goal))result.item.preview=thumbnail(m.g,result.payload);
     await update(d=>{
       const study=d.runs.find(r=>r.id===id);
       if(record)(study.cageTrials??=[]).push(record);
@@ -590,15 +627,58 @@ async function optimiseCage(signal,example=false){
     (row.cageStep?"Inspect Cage movement or Stress before accepting.":"Starting wrap unchanged."),!improved);
 }
 
+async function verifySelected(signal){
+  if(!row?.checked||!file?.bytes||!current())throw Error("Select a finished solid under the current brief.");
+  const id=row.id,rid=run.id;
+  log("NGSolve · remeshing the finished STL and checking all load cases. This can take several minutes.");
+  let report;
+  try{report=await independent(m,file.bytes,signal);}
+  catch(e){signal.throwIfAborted();report={error:e.message};}
+  signal.throwIfAborted();
+  await update(d=>{d.runs.find(r=>r.id===rid).items.find(t=>t.id===id).independent=report;});
+  const issues=cautions(row,run.brief);
+  review();controls();
+  log(issues.length?"Independent check needs review · "+issues.join(" · "):
+    "NGSolve finished · "+num(report.cells)+" tetrahedra. Review the two solver results before accepting.",!!issues.length);
+}
+
+async function completeStudy(signal){
+  const rid=run.id;
+  const saveStage=patch=>update(d=>Object.assign(d.runs.find(r=>r.id===rid),patch));
+  if(!run.polished){
+    const root=run.polishFrom||winner(run).id;
+    await saveStage({polishFrom:root});
+    const existing=run.items.filter(i=>i.wrap&&i.checked&&(i.reference===root||
+      run.items.find(j=>j.id===i.reference)?.reference===root)).at(-1);
+    await select(rid,existing?.id||root);
+    let note="";
+    try{
+      await optimiseCage(signal,!existing,true);
+    }catch(e){
+      signal.throwIfAborted();
+      if(/storage|newer revision/i.test(e.message))throw e;
+      note=e.message;
+    }
+    signal.throwIfAborted();
+    await saveStage({polished:true,polishNote:note});
+  }
+  const best=winner(run);
+  await select(rid,best.id);
+  pair=false;$("field").value="stress";draw();
+  if(!row.independent?.checks)await verifySelected(signal);
+  signal.throwIfAborted();
+  await saveStage({completed:true});
+}
+
 async function start(){
   const url=new URL(location.href),id=url.searchParams.get("project"),toolDemo=["wrap","sculpt"].find(k=>url.searchParams.get(k)==="1");
-  const demo=url.searchParams.get("optimise")==="1"?"optimise":toolDemo?"sculpt":url.searchParams.get("gallery")==="1"?"gallery":url.searchParams.get("refine")==="1"?"surface":url.searchParams.get("demo")==="1";
+  const demo=url.searchParams.get("frontier")==="1"?"frontier":url.searchParams.get("optimise")==="1"?"optimise":toolDemo?"sculpt":url.searchParams.get("gallery")==="1"?"gallery":url.searchParams.get("refine")==="1"?"surface":url.searchParams.get("demo")==="1";
   const list=(await read()).sort((a,b)=>b.updated-a.updated);
   p=id?list.find(x=>x.id===id):demo?list.find(x=>x.demo===demo):url.searchParams.has("new")?null:list[0];
   if(id&&!p)throw Error("Project not found in this browser. Open Workspace to see local projects.");
   const auto=demo&&!p;
   if(!p){
-    const example=arm(sample(48));
+    const example=demo==="frontier"?await (await import("./trade-example.mjs")).bridge():arm(sample(48));
     if(demo==="surface")example.sourceName="Arm · surface study";
     if(demo==="gallery")example.sourceName="Arm · design families";
     if(demo==="sculpt")example.sourceName="Arm · surface tools";
@@ -659,6 +739,7 @@ async function start(){
   };
   $("accept").onclick=guard(async()=>{
     if(!current()||row?.kind!=="smooth"||!row.checked||row.reasons.length)return;
+    if(run.brief.goal==="frontier"&&cautions(row,run.brief).length)return;
     const id=row.id;
     await update(d=>d.accepted=id);
     tree();controls();log("Accepted as the project reference. The original, edits and alternatives are still available.");
@@ -690,7 +771,7 @@ async function start(){
   $("report").onclick=guard(()=>{
     const {g,s,features}=seed;
     const source={name:seed.sourceName,url:seed.sourceUrl,dims:g.dims,origin:g.origin,pitch:g.h,features,s};
-    download("design-review.json",JSON.stringify({version:"0.27",source,project:p},(k,v)=>k==="preview"||k==="flags"?undefined:v,2),"application/json");
+    download("design-review.json",JSON.stringify({version:"0.28",source,project:p},(k,v)=>k==="preview"||k==="flags"?undefined:v,2),"application/json");
   });
   $("send").onclick=()=>task(handoff);
   await select(p.selected?.id,p.selected?.itemId,false,!!(demo==="gallery"||p.selected?.browse));

@@ -1,0 +1,29 @@
+#trades{margin-top:14px;background:white;border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+#trades h2,#trades legend{font:600 12px var(--mono);letter-spacing:1px;text-transform:uppercase;margin:0}
+#trades button,#trades input,#trades select{padding:5px 8px;font-size:12px}
+#tradeCount,#tradeKey{font:12px var(--mono);color:var(--teal)}
+#alternatives{display:grid;grid-template-columns:repeat(auto-fit,minmax(114px,1fr));gap:7px;margin:12px 0}
+#alternatives button{background:#f8faf9;padding:5px 4px;display:grid;gap:3px;justify-items:center;align-content:start}
+#alternatives button[aria-pressed=true]{background:#e8f6f1;border:1px solid var(--teal);box-shadow:inset 0 0 0 1px var(--teal)}
+#alternatives img{width:100%;height:68px;object-fit:contain}
+#alternatives span,#alternatives small{font:11px var(--mono);letter-spacing:0}
+#alternatives span{color:#486160}
+#tradeBody{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(232px,1fr);gap:20px;align-items:center}
+#tradePlot{width:100%;display:block;max-height:200px}
+#tradePlot text{font:11px var(--mono);fill:#426261}
+#tradePlot .candidate{cursor:pointer}
+#tradePlot .candidate text{font-size:12px;font-weight:bold}
+#tradePlot .candidate:hover text{fill:var(--orange)}
+#priorities{padding:8px 0}
+#weights label{margin:0;display:grid;align-items:center;grid-template-columns:90px 1fr 24px;gap:5px}
+#weights input{width:100%;accent-color:var(--teal);margin:2px 0}
+#weights output{font:600 12px var(--mono);text-align:right;color:var(--teal)}
+#recommend{padding:10px 12px;border-left:3px solid var(--teal);background:#eff8f5;color:#294a44}
+#economics{margin-top:10px}
+#estimates .row,#sn{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:9px 0}
+#sn{grid-template-columns:repeat(4,minmax(0,1fr))}
+#estimates input{width:100%;display:block}
+#independent{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+#tetStatus{font-size:12px}
+@media(max-width:1190px){#tradeBody{grid-template-columns:1fr;gap:5px}}
+@media(max-width:580px){#sn{grid-template-columns:1fr 1fr}#trades{padding:10px}#alternatives{grid-template-columns:1fr 1fr}}

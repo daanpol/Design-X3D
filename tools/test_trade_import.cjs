@@ -1,0 +1,58 @@
+const assert=require("node:assert/strict"),fs=require("node:fs");
+const {chromium}=require("playwright");
+(async()=>{
+  fs.mkdirSync(".work",{recursive:true});
+  // A hollow cylindrical spacer, machined axially and loaded transversely.
+  const Module=(await import("../wwwroot/vendor/manifold/manifold.mjs")).default;
+  const {binary}=await import("../wwwroot/boolean-solid.mjs");
+  const lib=await Module();lib.setup();
+  const M=lib.Manifold;
+  const shell=M.cylinder(64,16,16,96,true).subtract(M.cylinder(72,5,5,96,true)).rotate([0,90,0]);
+  const input=Buffer.from(binary(shell.getMesh()));
+  const browser=await chromium.launch({channel:"chrome"});
+  const p=await browser.newPage({viewport:{width:1540,height:1200}});
+  const errors=[];
+  p.on("pageerror",e=>{errors.push(e.message);console.error(e.message);});
+  const project=()=>p.evaluate(async()=>{const {read}=await import("./projects.mjs");return read(new URL(location.href).searchParams.get("project"));});
+  const idle=()=>p.waitForFunction(()=>document.querySelector("#run:not([hidden]):enabled")&&document.querySelector("#tree button"),null,{timeout:850000});
+  try{
+    await p.goto("http://127.0.0.1:"+Number(process.argv[2])+"/structure.html?res=32&steps=8");
+    await p.setInputFiles("#file",{name:"spacer.stl",mimeType:"model/stl",buffer:input});
+    await p.waitForFunction(()=>document.querySelector("#name").textContent==="spacer.stl"&&!document.querySelector("#workspace").disabled);
+    await p.selectOption("#material","ti");
+    await p.fill("#force","180");
+    await p.click("#workspace");await p.waitForURL(/studio.html\?project=/);await idle();
+    assert.match(await p.innerText("#contacts"),/1 protected features/);
+    await p.selectOption("#goal","frontier");
+    await p.fill("#save","20");await p.locator("#save").blur();
+    await p.fill("#keep","55");await p.locator("#keep").blur();
+    await p.locator("#weights input").first().fill("65");
+    await p.waitForFunction(()=>document.querySelector("#feedback").innerText.includes("Priorities saved"));
+    await p.click("#run");await idle();
+    const start=await project();
+    assert.equal(start.brief.material,"ti");
+    assert.equal(start.runs[0].preferences.weights[0],65);
+    assert.equal(start.runs[0].items.length,1,await p.innerText("#feedback"));
+    assert.equal(start.runs[0].items[0].kind,"voxel");
+    await p.click("#run");await idle();
+    const second=await project();
+    assert.equal(second.runs[0].items.length,2);
+    const solid=second.runs[0].items[1];
+    assert.ok(solid.checked,solid.error);
+    assert.equal(solid.verification.surface.bores[0].count,240);
+    assert.equal(solid.verification.missing,0);
+    assert.equal(await p.isDisabled("#accept"),true);
+    await p.click("#checkP2");await idle();
+    const checked=(await project()).runs[0].items[1];
+    console.log("Spacer",checked.mass,checked.move,checked.peak,checked.independent?.checks?.[0],await p.innerText("#feedback"));
+    assert.equal(checked.independent.checks?.length,1,checked.independent.error);
+    const dl=p.waitForEvent("download");
+    await p.click("#originalFile");
+    assert.deepEqual(fs.readFileSync(await (await dl).path()),input);
+    await p.fill("#peakLimit","0.1");await p.locator("#peakLimit").blur();
+    await p.waitForFunction(()=>document.querySelector("#why").textContent.includes("Historical"));
+    assert.ok(await p.isDisabled("#checkP2"));
+    assert.ok(await p.isDisabled("#accept"));
+    assert.deepEqual(errors,[]);
+  }finally{await browser.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});

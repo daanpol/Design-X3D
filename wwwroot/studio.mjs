@@ -3,18 +3,20 @@ import {armFeatures,protection} from "./interfaces.mjs";
 import {conform} from "./elastic.mjs";
 import {nextRoute,designs,buildRoute} from "./families.mjs";
 import {paintModel} from "./sculpt.mjs";
+import {propose,compare} from "./trade-study.mjs";
 
 export const materials={
   al:{E:69000,nu:.33,density:2.7},
+  ti:{E:113800,nu:.34,density:4.43},
   steel:{E:200000,nu:.30,density:7.85},
   pla:{E:3200,nu:.35,density:1.24}
 };
 // FFF and mill travel match pipeline/machines.json. These are editable examples.
 export const machines={
-  powder:{travel:[250,250,300],materials:["al","steel"]},
+  powder:{travel:[250,250,300],materials:["al","steel","ti"]},
   h2d:{travel:[325,320,325],materials:["pla"]},
   creatbot:{travel:[1000,1000,1000],materials:["pla"]},
-  mill:{travel:[250,150,80],reach:20,materials:["al","steel","pla"]}
+  mill:{travel:[250,150,80],reach:20,materials:["al","steel","ti","pla"]}
 };
 export function defaults(s){
   const machine=s.material==="pla"?"h2d":"powder";
@@ -78,6 +80,7 @@ export function edit({g,zones,s,features},i,face,radius,pad){
 }
 
 export function preflight(m,b){
+  if(!Number.isInteger(b.steps)||b.steps<1||b.steps>100)return "Choose a positive number of topology iterations, up to 100.";
   if(m.s.voids&&Math.round(m.g.xyz.length*b.keep/100)>m.g.xyz.length-m.s.voids.reduce((a,x)=>a+x,0))
     return "Not enough space after cuts. Lower Initial keep or reduce the new stroke.";
   const preset=machines[b.machine];
@@ -120,6 +123,8 @@ export function score(b,baseline,item){
     reasons.push(...interfaceIssues(item));
   }
   if(item.error)reasons.push(item.error);
+  if(b.goal==="frontier"&&b.peakLimit&&!(item.peak<=b.peakLimit))
+    reasons.push("peak above "+b.peakLimit+" MPa");
   if(!(item.mass>0&&item.mass<=baseline*(1-b.save/100)+1e-6))reasons.push("mass above "+(baseline*(1-b.save/100)).toFixed(1)+" g");
   if(!(item.move>=0&&item.move<=b.move))reasons.push("motion "+Number(item.move).toFixed(7)+" mm exceeds "+b.move+" mm");
   if(item.span?.some((v,i)=>v>b.travel[i]))reasons.push("outside travel");
@@ -130,6 +135,7 @@ export function score(b,baseline,item){
   return reasons;
 }
 export function winner(run){
+  if(run.brief.goal==="frontier")return compare(run).best;
   return run.items.filter(row=>row.checked&&row.kind==="smooth"&&!row.reasons.length)
     .sort((a,b)=>run.brief.goal==="surface"?
       a.verification.surface.turn-b.verification.surface.turn||a.mass-b.mass:a.mass-b.mass)[0];
@@ -153,6 +159,7 @@ export function nextStep(run,min,h){
   }
   const b=run.brief,rows=run.items.filter(r=>r.kind==="voxel");
   if(b.goal==="gallery")return nextRoute(run,h);
+  if(b.goal==="frontier")return propose(run,min,h);
   const valid=rows.filter(r=>!r.error),ok=valid.filter(r=>r.move<=b.move).sort((a,b)=>a.mass-b.mass);
   if(!rows.length)return {kind:"voxel",keep:b.keep};
   if(b.goal==="surface"){

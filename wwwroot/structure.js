@@ -4,17 +4,13 @@ import {protection,recognised,armFeatures} from "./interfaces.mjs";
 import {finishBody} from "./structure-finish.mjs";
 import {readStl} from "./mesh.js";
 import {create} from "./projects.mjs";
+import {materials} from "./studio.mjs";
 const $=id=>document.getElementById(id);
 const put=(id,t)=>$(id).textContent=t;
 const fmt=(x,n=1)=>Number(x).toFixed(n);
 const num=x=>x.toLocaleString("en-US");
 const count=v=>v.reduce((a,b)=>a+(b?1:0),0);
 const url=new URL(location.href);
-const materials={
-  al:{E:69000,nu:.33,density:2.7},
-  steel:{E:200000,nu:.30,density:7.85},
-  pla:{E:3200,nu:.35,density:1.24}
-};
 for(const id of ["fixed","loaded","direction"]){
   const el=$(id);
   ["−X","+X","−Y","+Y","−Z","+Z"].forEach((label,i)=>el.add(new Option(label,i)));
