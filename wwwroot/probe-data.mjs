@@ -1,6 +1,6 @@
 import {read} from "./projects.mjs";
 import {unpack} from "./mesh-review.js";
-import {paired} from "./patch-metrics.mjs";
+import {paired} from "./patch-metrics.mjs?v=36";
 
 const blend=r=>+r.relief.radius.toFixed(3)+" mm relief";
 const label=r=>r.relief?blend(r):r.cageStep?"Cage step "+r.cageStep.depth:
@@ -58,7 +58,7 @@ export async function dataset(params){
     return {entries,source:p.name,project,a:trial?key(row):root?.id??other?.id??key(row),b:trial?key(trial):key(row)};
   }
   if(params.get("study")==="solutions"){
-    const {recording,folder}=await import("./solution-study.mjs");
+    const {recording,folder}=await import("./solution-study.mjs?v=36");
     const {title,generation}=await import("./breeding.mjs");
     const study=await recording();
     const entries=[entry(study.base,"Evolved arm",false,"convergence-arm/")];

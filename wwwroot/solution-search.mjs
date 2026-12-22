@@ -1,5 +1,5 @@
-import {shape,verify} from "./cage-runner.mjs";
-import {auditGrid} from "./study-runner.mjs";
+import {shape,verify} from "./cage-runner.mjs?v=36";
+import {auditGrid} from "./study-runner.mjs?v=36";
 import {read} from "./projects.mjs";
 import {digest} from "./seat-record.mjs";
 import {readStl} from "./mesh.js";
@@ -7,8 +7,9 @@ import {fixtureJob,independent,cautions} from "./trade-study.mjs";
 import {interfaceIssues} from "./studio.mjs";
 import {loadIssues} from "./cage-search.mjs";
 import {convergenceIssues} from "./convergence.mjs";
-import {targets} from "./feedback.mjs";
-import {measure} from "./patch-metrics.mjs";
+import {targets} from "./feedback.mjs?v=36";
+import {trackedTargets,sameCells} from "./sensitivity.mjs";
+import {measure} from "./patch-metrics.mjs?v=36";
 import {unpack} from "./mesh-review.js";
 
 export function scoreVariant(base,item){
@@ -28,11 +29,12 @@ export function scoreVariant(base,item){
 export function shortlist(rows){
   const valid=rows.filter(t=>!t.reasons.length&&t.hash&&Number.isFinite(t.score));
   const seen=new Set();
-  return [...valid].sort((a,b)=>a.score-b.score||a.family.localeCompare(b.family))
+  const response=t=>t.response?t.checks[t.feedback.sites[0].lc].probe.mean:0;
+  return [...valid].sort((a,b)=>response(a)-response(b)||a.score-b.score||a.family.localeCompare(b.family))
     .filter(t=>!seen.has(t.hash)&&seen.add(t.hash)).slice(0,2).map(t=>t.family);
 }
 
-export async function screen(m,run,row,file,family,signal,progress,plan,previous=[]){
+export async function screen(m,run,row,file,family,signal,progress,plan,previous=[],scan){
   const origin=row.cageStep?(await read(row.reference,true)).cage:file.cage;
   const settings={family,patches:fixtureJob(m,"").patches};
   let driver=file;
@@ -52,9 +54,11 @@ export async function screen(m,run,row,file,family,signal,progress,plan,previous
   progress("Building the subdivision cage…");
   const fit=await shape({m:{g:m.g,zones:m.zones,s:{voids:m.s.voids,surfacePaint:m.s.surfacePaint}},
     cage:file.cage,mesh:readStl(driver.bytes),stress:driver.fields.stress,origin,settings},signal);
+  if(plan?.response)fit.site=plan.feedback.sites[0];
   const {item,payload}=await verify(m,run,row,fit,signal,progress);
   const hash=await digest(payload.bytes),v=item.verification;
   const reasons=new Set([...item.reasons,...interfaceIssues(item)]);
+  if(plan?.response&&!sameCells(scan.reference,item.checks[fit.site.lc].probe))reasons.add("Target H8 cells changed");
   if(hash===await digest(file.bytes))reasons.add("Solid unchanged");
   if(previous.some(t=>t.hash===hash))reasons.add("Duplicate of a previous solid");
   if(v.contactReference!==row.id||!v.comparison?.length)reasons.add("Missing fixture comparison");
@@ -70,8 +74,9 @@ export async function screen(m,run,row,file,family,signal,progress,plan,previous
 // Use identical world coordinates on each of the last two passes. This
 // compares a physical region even when the mesh or global peak moves.
 export async function inspectTargets(base,t,parent,parentLayers,childLayers){
+  const sites=t.response?trackedTargets(base,parent).filter(s=>s.lc===t.feedback.sites[0].lc):targets(base,parent);
   if(parent?.hash!==t.feedback.parent||t.independent.hash!==t.hash||
-     JSON.stringify(targets(base,parent))!==JSON.stringify(t.feedback.sites))
+     JSON.stringify(sites)!==JSON.stringify(t.feedback.sites))
     throw Error("Feedback source no longer matches the verified parent.");
   const areas=t.feedback.sites.map(({lc})=>({lc}));
   for(const [key,row,layers] of [["before",parent,parentLayers],["after",t,childLayers]]){
@@ -80,8 +85,8 @@ export async function inspectTargets(base,t,parent,parentLayers,childLayers){
     for(const bytes of layers.slice(-2)){
       const layer=await unpack(bytes,base.checks.length);
       for(const [i,s] of t.feedback.sites.entries()){
-        const {mean,area,max}=measure(layer,s.lc,s.at,s.radius);
-        (areas[i][key]??=[]).push({mean,area,max});
+        const {mean,area,max,faces}=measure(layer,s.lc,s.at,s.radius);
+        (areas[i][key]??=[]).push({mean,area,max,faces});
       }
     }
   }
@@ -90,6 +95,8 @@ export async function inspectTargets(base,t,parent,parentLayers,childLayers){
 
 export function verdict(base,t,brief){
   const reasons=[...t.reasons];
+  if(t.response&&!(t.checks[t.feedback.sites[0].lc]?.probe?.mean<t.response.mean))
+    reasons.push("Target H8 mean did not improve");
   if(!(t.score<1))reasons.push("No screening improvement");
   if(!t.shifted||!t.independent?.convergence||!base.independent?.convergence)
     return [...reasons,"Verification incomplete"];

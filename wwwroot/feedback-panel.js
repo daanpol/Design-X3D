@@ -1,3 +1,4 @@
+import {samplingNote} from "./patch-metrics.mjs?v=36";
 const $=id=>document.getElementById(id);
 const fmt=(x,n=2)=>Number.isFinite(x)?x.toFixed(n):"—";
 const pair=(a,b)=>fmt(a,3)+" → "+fmt(b,3);
@@ -25,6 +26,8 @@ export function targetPanel(t,parent,recorded,onLoad,redraw){
   $("route").setAttribute("visibility","hidden");
   if(!t.feedback)return;
   const {sites}=t.feedback,{routes,adjusted}=t.audit;
+  $("targetLabel").textContent=t.response?"Fixed probe":"Parent P2 peak";
+  $("seedLabel").textContent=t.response?"Leading edit · "+routes[0].label:"Editable control";
   const rows=$("feedbackPanel").querySelector("tbody");
   rows.replaceChildren();
   $("parentLabel").textContent="G"+(t.generation-1)+" "+parent.name+" → G"+t.generation+" "+t.name;
@@ -64,7 +67,12 @@ export function targetPanel(t,parent,recorded,onLoad,redraw){
       fmt(site.peak-site.reference)+" MPa. The first editable control is "+fmt(route.gap)+" mm from that peak. "+
       "The correction reaches "+fmt(route.radius)+" mm along cage edges. "+adjusted+" controls moved across all targets.";
     const note="Fixed probe radius "+fmt(site.radius)+" mm · ";
-    const shiftPeak=peak&&Math.hypot(...site.at.map((x,k)=>x-peak[k]));
+    const warning=region&&samplingNote(region.before.at(-1),region.after.at(-1));
+    $("meshWarning").hidden=!warning;
+    $("meshWarning").textContent=warning??"";
+    if(t.response)$("strategy").textContent="LC"+(site.lc+1)+" · "+adjusted+
+      " controls changed. This check compares the actual P2 surface stress at the same fixed probe on both parts. The H8 scan above uses a volume average.";
+    const shiftPeak=peak&&Math.hypot(...parent.independent.checks[site.lc].peakAt.map((x,k)=>x-peak[k]));
     $("regionNote").textContent=note+(region?"Previous pass mean "+pair(region.before[0].mean,region.after[0].mean)+
       " MPa · Final local maximum "+pair(region.before.at(-1).max,region.after.at(-1).max)+
       " MPa. The global P2 peak moved "+fmt(shiftPeak)+" mm.":"The local mean requires an independent solve. Only the two highest ranked eligible shapes advance.");

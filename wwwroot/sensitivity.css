@@ -1,0 +1,30 @@
+#lab #sweep{margin:14px 0;border-top:3px solid #007569}
+#sweep .trialLayout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:22px;margin-top:12px}
+#lab #sweep .viewport{margin:0;height:clamp(280px,29vh,380px)}
+#anchors{position:absolute;inset:0;pointer-events:none}
+#lab #anchors button{position:absolute;transform:translate(-50%,-50%);padding:0;background:#006864;color:#fff;border:2px solid #fff;width:30px;height:30px;border-radius:50%;box-shadow:0 2px 6px #001c292e;pointer-events:auto;font:600 14px var(--mono)}
+#lab #anchors button.fixed{background:#b3276a;font-size:19px;pointer-events:none}
+#lab #anchors button.highlight{background:#112e39;box-shadow:0 0 0 4px #11b6976b}
+#responses{min-width:552px;width:100%}
+#lab #responses td{font:13px var(--mono);position:relative;padding:11px 8px}
+#responses td.better:after,#responses td.worse:after{content:"";position:absolute;height:3px;bottom:2px;background:#158479;width:calc(var(--extent) * .85);left:8px}
+#responses td.worse:after{background:#d27933}
+#responses td:first-child{color:#006864;font-weight:700}
+#responses tbody tr{cursor:pointer}
+#responses tbody tr.highlight{background:#e2f5ee}
+#scanTitle,#scanProgress,#lab #experiment,#lab #responseNote{font:12px/1.6 var(--mono)}
+#scanProgress{background:#e8f7f4;color:#007569;border-radius:6px;padding:4px 10px}
+#lab #responseNote{color:#005d54;font-weight:600}
+#lab #sweep p{margin:7px 0}
+#lab #sweep .trialLayout>div{min-width:0}
+#zoneCanvas{width:100%;height:100%}
+#predictions:not(:empty){border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
+#predictions>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+#lab #predictions button{display:grid;grid-template-columns:1fr auto;gap:6px;padding:12px;text-align:left;color:#1b353c;white-space:normal}
+#predictions strong{color:#006864}
+#predictions span{font:12px var(--mono);color:var(--muted);grid-column:span 2}
+#lab #predictions button[aria-pressed=true]{border-color:#008576;background:#edf9f5}
+@media(max-width:980px){#predictions>div{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:540px){#lab #predictions button{display:flex;flex-direction:column;align-items:flex-start;padding:8px;font-size:12px}#predictions span{font-size:10px}}
+@media(max-width:1120px){#sweep .trialLayout{grid-template-columns:minmax(0,1fr)}#lab #sweep .viewport{height:310px}}
+@media(max-width:620px){#lab #sweep{padding:10px}#lab #sweep .viewport{height:230px}#lab #anchors button{width:23px;height:23px;font-size:11px}}

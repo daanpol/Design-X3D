@@ -4,12 +4,13 @@ import {signedMotion} from "./cage-search.mjs";
 import {signedColour} from "./cage-panel.js";
 import {meshReview,unpack,triangles} from "./mesh-review.js";
 import {families} from "./alternatives.mjs";
-import {shortlist} from "./solution-search.mjs";
-import {openStudy,nextAction} from "./solution-study.mjs";
+import {shortlist} from "./solution-search.mjs?v=36";
+import {openStudy,nextAction} from "./solution-study.mjs?v=36";
 import {breed,cohort,count,plans,title} from "./breeding.mjs";
 import {lineage} from "./lineage.js";
-import {corrections} from "./feedback.mjs";
-import {targetPanel,projectTarget} from "./feedback-panel.js";
+import {corrections} from "./feedback.mjs?v=36";
+import {scanPanel} from "./sensitivity-panel.js";
+import {targetPanel,projectTarget} from "./feedback-panel.js?v=36";
 
 const $=id=>document.getElementById(id);
 const set=(id,s)=>$(id).textContent=s;
@@ -35,6 +36,11 @@ const leaders=()=>shortlist(population());
 function register(){
   for(let n=2;n<=count(study());n++)for(const p of plans(study(),n)){
     const parents=p.parents.map(id=>title(find(id))).join(" × ");
+    if(p.response){
+      names.set(p.family,[p.name,"G"+(n-1)+" · "+parents+". "+p.response.moves.map(m=>
+        (m.amount<0?"Trim ":"Grow ")+m.label).join(" · ")+". The marker shows the leading edit."]);
+      continue;
+    }
     if(p.feedback){
       names.set(p.family,[p.name,"G"+(n-1)+" · "+parents+". P2 feedback · "+p.feedback.sites.map(s=>"LC"+(s.lc+1)).join(", ")+
         ". Reinforcement spreads over "+p.feedback.width+" cage pitches from the nearest editable region."]);
@@ -217,7 +223,8 @@ function describe(t){
   set("name",name(current));
   set("how",names.get(current)[1]);
   const a=t.audit;
-  set("audit",t.feedback?"From parent · "+a.adjusted+" controls moved · "+a.frozen+" frozen · "+a.routes.map(r=>"LC"+(r.lc+1)+" gap "+fmt(r.gap)+" mm").join(" · "):
+  set("audit",t.response?a.adjusted+" controls moved · "+a.frozen+" frozen · "+a.routes.map(r=>r.label+" at "+fmt(r.gap,1)+" mm").join(" · "):
+    t.feedback?"From parent · "+a.adjusted+" controls moved · "+a.frozen+" frozen · "+a.routes.map(r=>"LC"+(r.lc+1)+" gap "+fmt(r.gap)+" mm").join(" · "):
     a?"From source · "+a.grow+" outward · "+a.trim+" inward · "+a.frozen+" frozen · max "+fmt(a.max,3)+" mm":
     geometry.get("source").cage.faces.length.toLocaleString("en-US")+" control quads");
   set("state",state(t));
@@ -263,6 +270,7 @@ async function choose(id){
     b.closest("tr")?.classList.toggle("active",b.dataset.family===id);
   }
   draw();describe(t);plot();
+  updateScan(t);
   if(parent&&aimed!==round){aimAtEdit();aimed=round;}
   const url=new URL(location.href);
   url.searchParams.set("generation",round);url.searchParams.set("shape",id);
@@ -272,13 +280,21 @@ async function choose(id){
 function plot(){
   lineage(study(),round,current,(n,id)=>switchRound(n,id).catch(failed),!!controller);
 }
+function updateScan(t){
+  const pending=study().pendingScan;
+  const scan=round===count(study())&&pending?pending:study().scans?.[round];
+  scanPanel(scan,app,scan===pending?null:t,scan&&name(scan.parent),id=>{
+    if(!controller){stopReplay();overview(false);choose(id).catch(failed);}
+  }).catch(failed);
+}
 
 // Face the local outward move. A fixed camera can hide small changes
 // entirely when the reinforcement lands on the far side of the part.
 function aimAtEdit(){
   const route=find(current).audit.routes[+$("site").value];
   const point=geometry.get(current).cage.points[route.seed];
-  const axis=route.anchor.map((v,k)=>v-point[k]),length=Math.hypot(...axis);
+  const sign=find(current).response?.moves[0].amount<0?-1:1;
+  const axis=route.anchor.map((v,k)=>sign*(v-point[k])),length=Math.hypot(...axis);
   if(length>1e-8)view.along(axis.map(v=>v/length),1.06);
 }
 
@@ -327,13 +343,22 @@ function cards(){
     b.onclick=()=>{stopReplay();choose(id).catch(failed);};
     list.append(b);
   }
-  const ranked=valid.slice().sort((a,b)=>a.score-b.score);
+  const scan=study().scans?.[round];
+  const mean=t=>t.checks[scan.site.lc].probe?.mean;
+  const ranked=valid.slice().sort((a,b)=>scan?mean(a)-mean(b)||a.score-b.score:a.score-b.score);
+  const header=$("screen").querySelector("thead tr");
+  if(header.cells.length>6)header.deleteCell(5);
+  if(scan)header.insertBefore(el("th","Probe · MPa ↓"),header.cells[5]);
+  header.cells[4].textContent=scan?"Score":"Score ↓";
+  set("ranking",scan?"The two lowest eligible H8 probe means advance. The score still compares each shape with the locked source. The probe baseline is the immediate parent.":
+    "Lower scores rank first. Source = 1. The two best distinct designs within the brief advance to a shifted WebGPU grid and independent NGSolve refinement.");
   for(const t of [base,...ranked]){
     const tr=table.insertRow(),b=el("button",name(t.family));
     b.dataset.family=t.family;tr.insertCell().append(b);
     tr.onclick=()=>{stopReplay();choose(t.family).catch(failed);$("lab").scrollIntoView();};
     for(const v of [fmt(t.mass),fmt(t.peak,3),fmt(Math.max(...t.checks.map(c=>c.maxMove)),5),fmt(t.score??1,4),state(t)])tr.insertCell().textContent=v;
-    if(t.verdict?.length)tr.cells[5].className="warn";
+    if(scan)tr.insertCell(5).textContent=t===base?"—":fmt(mean(t),5);
+    if(t.verdict?.length)tr.lastElementChild.className="warn";
   }
 }
 function overview(on){
@@ -363,8 +388,7 @@ function overview(on){
 }
 
 function method(){
-  const guided=$("method").value==="feedback";
-  set("breed",guided?"Apply feedback":"Breed next generation");
+  set("breed",({sensitivity:"Scan regions",feedback:"Apply feedback",blend:"Breed next generation"})[$("method").value]);
 }
 
 function controls(){
@@ -375,8 +399,9 @@ function controls(){
   if(canPlan){
     $("method").options[0].disabled=!feedback;
     $("method").options[1].disabled=!blend;
+    $("method").options[2].disabled=!feedback;
     if($("method").dataset.round!==String(round)||$("method").selectedOptions[0].disabled){
-      $("method").value=feedback?"feedback":"blend";
+      $("method").value=feedback?"sensitivity":"blend";
       $("method").dataset.round=String(round);
     }
     method();
@@ -388,9 +413,15 @@ function controls(){
   $("retain").disabled=busy;
   if(!todo&&!busy){
     const held=population().filter(t=>t.verdict?.length).length;
-    status((app.recorded?"Recorded study":"Search complete")+" · G"+round+" · "+leaders().length+" finalists · "+held+" on hold. The source stays unchanged.");
+    status((latest&&study().pendingScan?.stop)||(app.recorded?"Recorded study":"Search complete")+" · G"+round+" · "+leaders().length+" finalists · "+held+" on hold. The source stays unchanged.");
   }
   if(todo&&!busy){
+    if(todo.type==="scan"){
+      const s=study().pendingScan;
+      set("step",s.reference?"Test "+s.zones[Math.floor(todo.index/2)].label+(todo.index%2?" outward":" inward"):"Measure parent");
+      status("Sensitivity scan · Each completed pair is saved. The original source stays locked.");
+      return;
+    }
     set("step",todo.type==="reference"?"Verify source":(todo.type==="screen"?"Generate ":"Verify ")+name(todo.family));
     status(app.active?"Step through the search or run all remaining checks. Each completed step is saved locally.":"Older brief or locks. Select a current cage to run a new search.");
   }
@@ -406,21 +437,35 @@ async function run(all,more=null,guided=false){
       signal.throwIfAborted();
       const action=nextAction(study());
       if(!action){
+        if(study().pendingScan?.stop&&more===null)break;
         if(more===null)break;
         if(!(guided?corrections(study()):breed(study())).length){
           failure=guided?"Stopped. No repeatable P2 peak above the source remains in the current finalists.":"Stopped. Fewer than two distinct eligible parents remain.";
           break;
         }
         await app.extend(guided);
-        round=count(study());register();
-        for(const id of geometry.keys())if(id!=="source")geometry.delete(id);
-        cached.clear();mode="map";cards();await choose("source");
+        if(guided==="sensitivity"){
+          await choose(study().pendingScan.parent);
+        }else{
+          round=count(study());register();
+          for(const id of geometry.keys())if(id!=="source")geometry.delete(id);
+          cached.clear();mode="map";cards();await choose("source");
+        }
         if(!more)break;
         if(--more===0)more=null;
         continue;
       }
-      const label=name(action.family??"source");
+      const label=action.type==="scan"?"Sensitivity · "+(action.index+1):name(action.family??"source");
       await app.step(signal,msg=>status(label+" · "+msg));
+      if(action.type==="scan"){
+        if(count(study())!==round){
+          round=count(study());register();
+          for(const id of geometry.keys())if(id!=="source")geometry.delete(id);
+          cached.clear();mode="map";cards();await choose("source");
+        }else updateScan(find(current));
+        if(!all||study().pendingScan?.stop)break;
+        continue;
+      }
       const t=find(action.family??"source");
       if(!t.failed)await load(t.family);
       cards();
@@ -513,7 +558,7 @@ async function start(){
   $("ready").hidden=false;
   await switchRound(n,id==="source"||cohort(study(),n).some(t=>t.family===id&&!t.failed)?id:undefined);
   $("method").onchange=method;
-  $("breed").onclick=()=>run(true,+$("rounds").value,$("method").value==="feedback");
+  $("breed").onclick=()=>run(true,+$("rounds").value,$("method").value==="sensitivity"?"sensitivity":$("method").value==="feedback");
   $("baseline").onchange=()=>compareParent();
   $("aim").onclick=aimAtEdit;
   $("step").onclick=()=>run(false);

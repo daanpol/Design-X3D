@@ -1,4 +1,4 @@
-import {trial,auditGrid} from "./study-runner.mjs";
+import {trial,auditGrid} from "./study-runner.mjs?v=36";
 import {read} from "./projects.mjs";
 import {interfaceIssues} from "./studio.mjs";
 import {settings,judge,signedMotion,loadIssues} from "./cage-search.mjs";
@@ -6,7 +6,7 @@ import {organicSettings,missesFor} from "./organic.mjs";
 
 export async function shape(data,signal){
   signal.throwIfAborted();
-  const worker=new Worker("cage-worker.js",{type:"module"});
+  const worker=new Worker("cage-worker.js?v=36",{type:"module"});
   let stop;
   try{
     return await new Promise((resolve,reject)=>{
@@ -28,7 +28,7 @@ export async function verify(m,run,root,fit,signal,progress){
   const step={kind:"smooth",wrap:root.wrap??{...fit.opt,quads:cage.faces.length},reference:root.id,
     parent:root.parent,keep:root.keep,recipe:root.recipe,radius:root.radius??0};
   const {final}=await read(root.parent,true);
-  const result=await trial(m,run,step,signal,progress,new Map(),{final,surface});
+  const result=await trial(m,run,step,signal,progress,new Map(),{final,surface,site:fit.site});
   result.payload.cage=cage;
   return result;
 }

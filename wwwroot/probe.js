@@ -1,13 +1,14 @@
 import {structureView} from "./structure-view.js";
 import {triangles,sightline} from "./mesh-review.js";
-import {measure,peakSites,paired,change,rankSites} from "./patch-metrics.mjs";
-import {dataset,loadLayers,exportTable} from "./probe-data.mjs";
+import {measure,peakSites,paired,change,rankSites} from "./patch-metrics.mjs?v=36";
+import {dataset,loadLayers,exportTable} from "./probe-data.mjs?v=36";
 
 const $=id=>document.getElementById(id);
 const set=(id,s)=>$(id).textContent=s;
 const fmt=(x,n=2)=>Number.isFinite(x)?x.toFixed(n):"—";
 const pct=x=>x==null?"—":(x>0?"+":"")+fmt(x,1)+"%";
 const level=j=>j?"R"+j:"P2";
+import {samplingNote} from "./patch-metrics.mjs?v=36";
 const params=new URLSearchParams(location.search);
 const button=(id,on)=>$(id).setAttribute("aria-pressed",on);
 const error=e=>{set("status",e.message);$("status").classList.add("warn");};
@@ -153,8 +154,11 @@ function sample(){
   set("finding",empty?"The sphere misses at least one surface. Choose a different point or increase the radius.":
     "B versus A · mean "+pct(mean)+" and local maximum "+pct(max)+"."+
     (mean*max<0?" The average and the highest sample moved in opposite directions.":""));
-  set("coverage",empty?"":a.faces.toLocaleString("en-US")+" and "+b.faces.toLocaleString("en-US")+
-    " intersected triangles. "+(Math.abs(area)>10?"The sampled areas differ by over 10%. Inspect which walls are included.":"Each surface is weighted by its area inside the sphere."));
+  const note=samplingNote(a,b);
+  $("coverage").classList.toggle("warn",!!note);
+  set("coverage",empty?"":(note||a.faces.toLocaleString("en-US")+" and "+b.faces.toLocaleString("en-US")+
+    " intersected triangles. Each surface is weighted by its area inside the sphere.")+
+    (Math.abs(area)>10?" The sampled areas differ by over 10%. Inspect which walls are included.":""));
   plot();scan();
   const url=new URL(location.href);
   for(const [k,v] of Object.entries({a:pair[0].id,b:pair[1].id,pass0:passes[0],pass1:passes[1],lc,

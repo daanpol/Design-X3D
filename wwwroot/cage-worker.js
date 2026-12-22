@@ -3,12 +3,13 @@ import {fitWrap} from "./wrap.mjs";
 import {evolveField} from "./organic.mjs";
 import {alternative,sculptField,limitShrink} from "./alternatives.mjs";
 import {inherit} from "./breeding.mjs";
-import {correct} from "./feedback.mjs";
+import {correct} from "./feedback.mjs?v=36";
+import {applyMoves,selectZones} from "./sensitivity.mjs";
 
 self.onmessage=({data:{m,cage,mesh,stress,origin,settings}})=>{
   try{
     if(settings.plan?.feedback){
-      postMessage(correct(m,cage,origin,mesh,stress,settings));
+      postMessage(correct(m,cage,origin,mesh,stress,settings,settings.scan?selectZones:settings.plan.response?applyMoves:null));
       return;
     }
     if(settings.plan){

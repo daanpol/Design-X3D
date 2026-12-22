@@ -9,7 +9,7 @@ export {post};
 
 function solve(data,signal,progress){
   signal.throwIfAborted();
-  const worker=new Worker("structural-worker.js",{type:"module"});
+  const worker=new Worker("structural-worker.js?v=36",{type:"module"});
   let stop;
   return new Promise((resolve,reject)=>{
     stop=()=>reject(signal.reason);
@@ -26,8 +26,8 @@ function solve(data,signal,progress){
     worker.postMessage(data);
   }).finally(()=>{signal.removeEventListener("abort",stop);worker.terminate();});
 }
-export function auditGrid({s,g},bytes,frame,keys,signal){
-  return solve({s,g,bytes,frame,keys,res:240,verify:true,audit:true},signal,()=>{});
+export function auditGrid({s,g},bytes,frame,keys,signal,site){
+  return solve({s,g,bytes,frame,keys,res:240,verify:true,audit:true,site},signal,()=>{});
 }
 export async function trial(m,run,step,signal,progress,masks=new Map(),staged=null){
   const {g,s,zones,features}=m;
@@ -92,7 +92,7 @@ export async function trial(m,run,step,signal,progress,masks=new Map(),staged=nu
     const legacy=base&&(!previous.keys||!previous.localKeys)
       ?{bytes:previous.bytes,res:frame?240:Math.round(Math.max(...base.span)/base.verification.pitch)}:null;
     const {verification:v,fields,keys}=await solve({s,g,bytes,verify:true,res:resFine,overlay:true,mill,bores,
-      frame,keys:previous?.keys,legacy},signal,progress);
+      frame,keys:previous?.keys,legacy,site:staged?.site},signal,progress);
     if(s.surfacePaint){
       v.painted=true;
       v.locks=[];

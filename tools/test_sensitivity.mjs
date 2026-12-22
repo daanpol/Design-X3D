@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import {sampleRegion} from "../wwwroot/region-sample.mjs";
+import {startScan,validateScan,sensitivities,responsePlans,sameCells} from "../wwwroot/sensitivity.mjs";
+import {inspectTargets,shortlist,verdict,scoreVariant} from "../wwwroot/solution-search.mjs";
+import {openStudy,recording,nextAction} from "../wwwroot/solution-study.mjs";
+import {validateCheck} from "../wwwroot/trade-study.mjs";
+import {samplingNote} from "../wwwroot/patch-metrics.mjs";
+
+// A fixed world-space window survives resizing by an integer cell.
+const frame={origin:[0,0,0],h:1},site={at:[1,.5,.5],radius:.8};
+const grid={...frame,dims:[2,1,1],cells:[0,1]};
+const a=sampleRegion(grid,[2,6],site,frame);
+const b=sampleRegion({...grid,dims:[3,1,1],cells:[-1,0,1],origin:[-1,0,0]},[1,3],site,frame);
+assert.equal(a.mean,4);assert.equal(b.mean,2);
+assert.ok(sameCells(a,b));
+assert.ok(!sameCells(a,{...b,mask:[0,1]}));
+assert.ok(!sameCells(a,sampleRegion({...grid,cells:[0,-1]},[2,6],site,frame)));
+assert.throws(()=>sampleRegion({...grid,origin:[.01,0,0]},[1,2],site,frame),/shifted/);
+assert.throws(()=>sampleRegion(grid,[NaN,2],site,frame),/sample/);
+assert.equal(samplingNote({area:10,faces:40},{area:20,faces:80}),"");
+assert.match(samplingNote({area:10,faces:40},{area:10,faces:10}),/Uneven/);
+
+const file="generations-arm/results.json",get=f=>fs.readFileSync(new URL("../wwwroot/"+f,import.meta.url));
+const tree=JSON.parse(get(file));
+globalThis.fetch=async url=>new Response(url===file?JSON.stringify(tree):get(url));
+const app=await openStudy(new URLSearchParams()),{study}=app,{rows,base,brief}=study;
+const prior={...study,generations:study.generations.slice(0,3)},scan=study.scans[5];
+const parent=rows.find(r=>r.family===scan.parent);
+assert.equal(nextAction(study),null);
+assert.equal(startScan(prior).hash,parent.hash);
+assert.equal(startScan(prior).parent,"g4-spread1");
+assert.deepEqual(scan.site.at,parent.feedback.sites[0].at);
+assert.equal(scan.reference.cells,323);
+assert.equal(scan.tests.length,8);
+validateScan(prior,scan);
+assert.deepEqual(responsePlans(scan),study.generations[3]);
+assert.equal(new Set(scan.tests.map(t=>t.hash)).size,8);
+assert.deepEqual(sensitivities(scan).map(z=>Math.sign(z.amount)),[-1,1,1,-1]);
+for(const [i,t] of scan.tests.entries()){
+  assert.ok(sameCells(t.probe,scan.reference));
+  assert.equal(t.audit.routes[0].seed,scan.zones[Math.floor(i/2)].seed);
+  assert.ok(t.contacts.every(c=>!c.added&&!c.removed));
+  assert.match(t.engine,/WebGPU/);
+}
+const pending=structuredClone(scan);
+pending.tests.pop();
+assert.equal(nextAction({...prior,pendingScan:pending}).index,7);
+assert.deepEqual(responsePlans(pending),[]);
+pending.tests[0].reasons.push("lock");
+assert.equal(sensitivities(pending)[0].slope,undefined);
+const flat=structuredClone(scan);
+for(const t of flat.tests)t.probe.mean=flat.reference.mean;
+assert.deepEqual(responsePlans(flat),[]);
+const group=rows.filter(t=>t.response);
+assert.deepEqual(shortlist(group),["g5-mix","g5-strong"]);
+assert.equal(group.length,4);
+const old=await app.layers(parent.independent.meshKey);
+for(const t of group){
+  assert.equal(scoreVariant(base,t),t.score);
+  assert.deepEqual(t.bores,base.bores);
+  assert.ok(t.contacts.every(c=>!c.added&&!c.removed));
+  assert.equal(t.missing,0);
+  assert.ok(sameCells(scan.reference,t.checks[scan.site.lc].probe));
+  assert.ok(t.checks[scan.site.lc].probe.mean<scan.reference.mean);
+  const {mesh,cage}=await app.geometry(t);
+  assert.equal(cage.points.length,7358);
+  assert.ok(mesh.indices.every(i=>i<mesh.positions.length/3));
+  assert.equal(!!t.independent,shortlist(group).includes(t.family));
+  if(!t.independent)continue;
+  const layers=await app.layers(t.independent.meshKey);
+  validateCheck({hash:t.hash,h:study.scene.h,loads:brief.loads,patches:base.independent.patches,refinement:"always"},{...t.independent,layers});
+  const [region]=await inspectTargets(base,t,parent,old,layers);
+  assert.deepEqual(region,t.regions[0]);
+  assert.deepEqual(verdict(base,t,brief),t.verdict);
+  assert.ok(t.verdict.length>0);
+  assert.deepEqual(t.shifted.after.frame,t.shifted.before.frame);
+  assert.notDeepEqual(t.shifted.after.frame,base.frame);
+  if(t.family==="g5-mix")assert.match(samplingNote(region.before.at(-1),region.after.at(-1)),/Uneven/);
+}
+tree.scans[5].tests[0].probe.mean++;
+await assert.rejects(recording(),/sensitivity/);
+console.log("Passed lattice identity, eight probes, slope signs, resume, four finished solids, two rechecks and P2 region comparisons.");

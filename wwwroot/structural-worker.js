@@ -8,8 +8,9 @@ import {remapContacts,contactKeys,contactSnapshot} from "./structure-finish.mjs"
 import {readStl} from "./mesh.js";
 import {turning,inspectBore} from "./fairness.mjs";
 import {closedShell} from "./manifold.mjs";
+import {sampleRegion} from "./region-sample.mjs";
 
-self.onmessage=async({data:{g,s,bytes,res,verify,overlay,audit,mill,bores=[],frame,keys,legacy}})=>{
+self.onmessage=async({data:{g,s,bytes,res,verify,overlay,audit,mill,bores=[],frame,keys,legacy,site}})=>{
   let gpu;
   try{
     if(verify){
@@ -39,7 +40,8 @@ self.onmessage=async({data:{g,s,bytes,res,verify,overlay,audit,mill,bores=[],fra
           motion[i]=Math.max(motion[i],r.motion[i]);
         }
         const peakAt=fine.xyz[r.stress.indexOf(r.peak)].map((x,k)=>fine.origin[k]+(x+.5)*fine.h);
-        checks.push({peak:r.peak,peakAt,maxMove:r.maxMove,work:r.work,relative:r.relative,force:c.force,direction:c.direction});
+        const probe=site?.lc===checks.length?sampleRegion(fine,r.stress,site,frame):undefined;
+        checks.push({peak:r.peak,peakAt,maxMove:r.maxMove,work:r.work,relative:r.relative,force:c.force,direction:c.direction,...(probe&&{probe})});
       }
       let missing=0;
       if(overlay||audit){

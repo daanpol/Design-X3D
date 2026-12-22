@@ -9,20 +9,21 @@
   <link rel="stylesheet" href="mesh-review.css">
   <link rel="stylesheet" href="solutions.css">
   <link rel="stylesheet" href="lineage.css">
-  <script type="module" src="solutions.js"></script>
+  <link rel="stylesheet" href="sensitivity.css">
+  <script type="module" src="solutions.js?v=36"></script>
 </head>
 <body>
 <header>
   <a class="brand" href="./"><img src="mark.svg" width="32" height="32" alt="">Design X3D</a>
   <nav><a id="studio" href="studio.html">Workspace</a><a href="solutions.html" aria-current="page">Shape search</a><a href="probe.html">Stress probe</a></nav>
-  <span>v0.35</span>
+  <span>v0.36</span>
 </header>
 <main id="lab">
   <div class="row heading">
     <div><small id="source">Design alternatives</small><h1>Generational shape search</h1></div>
     <div class="row">
       <a id="editable" class="btn" href="studio.html?evolve=1" hidden>Open editable arm ↗</a>
-      <select aria-label="Generation method" id="method" hidden><option value="feedback">P2 feedback</option><option value="blend">Blend parents</option></select>
+      <select aria-label="Generation method" id="method" hidden><option value="feedback">P2 feedback</option><option value="blend">Blend parents</option><option value="sensitivity">Sensitivity scan</option></select>
       <select aria-label="Generation budget" id="rounds" hidden><option value="0">Plan only</option><option value="1">1 generation</option><option value="2">2 generations</option><option value="3">3 generations</option></select>
       <button id="breed" hidden>Breed next generation</button>
       <button id="compareAll" aria-pressed="false" hidden>Compare all</button>
@@ -47,6 +48,19 @@
         </section>
       </div>
     </div>
+    <section id="sweep" hidden>
+      <div class="row"><h2>Which regions affect the hotspot?</h2><span id="scanTitle"></span><span id="scanProgress"></span><button id="resetZones">Reset view</button></div>
+      <div class="trialLayout">
+        <div class="viewport"><canvas id="zoneCanvas" aria-label="Rotate parent and explore test regions"></canvas><div id="anchors"></div></div>
+        <div>
+          <p id="experiment"></p>
+          <div class="scroll"><table id="responses"><thead><tr><th>Zone</th><th>In · Δ MPa</th><th>Out · Δ MPa</th><th>MPa/mm</th><th>Edit · mm</th></tr></thead><tbody></tbody></table></div>
+          <p id="responseNote"></p>
+          <p>The pink ring marks the fixed probe. Green bars indicate lower mean stress and orange bars indicate higher stress. The slope uses paired steps. Edit distances are requested before applying cage limits.</p>
+        </div>
+      </div>
+      <div id="predictions"></div>
+    </section>
     <div class="pipeline">
       <div><b id="built"></b> generated</div><div><b id="tested"></b> H8 screens</div>
       <div><b id="finalists"></b> finalists</div><div><b id="checked"></b> dual checks</div>
@@ -81,7 +95,7 @@
         <div class="row" id="refinement" hidden><select id="loadChoice" aria-label="P2 load"></select><div id="levels" class="row"></div></div>
         <div class="row" id="pins" hidden>
           <select id="site" aria-label="Parent hotspot"></select>
-          <span>Parent P2 peak</span><span id="seedLabel">Editable control</span><span id="childLabel">Child P2 peak</span>
+          <span id="targetLabel">Parent P2 peak</span><span id="seedLabel">Editable control</span><span id="childLabel">Child P2 peak</span>
           <button id="aim">Face edit</button><button id="pinsToggle" aria-pressed="true">Hide markers</button>
         </div>
         <p id="how"></p>
@@ -103,6 +117,7 @@
         <tbody></tbody>
       </table></div>
       <p id="regionNote"></p>
+      <p class="warn" id="meshWarning" hidden></p>
     </section>
     <section id="screen">
       <div class="row"><h2>Screening results</h2><span id="engine"></span></div>
@@ -110,7 +125,7 @@
         <thead><tr><th>Design</th><th>Mass · g</th><th>Peak · MPa</th><th>Max motion · mm</th><th>Score ↓</th><th>Decision</th></tr></thead>
         <tbody></tbody>
       </table></div>
-      <p>Lower scores rank first. Source = 1. The two best distinct designs within the brief advance to a shifted WebGPU grid and independent NGSolve refinement.</p>
+      <p id="ranking">Lower scores rank first. Source = 1. The two best distinct designs within the brief advance to a shifted WebGPU grid and independent NGSolve refinement.</p>
     </section>
     <section id="solver">
       <div class="row"><h2 id="selected"></h2><a class="btn" id="probe" href="probe.html">Compare regions ↗</a></div>
@@ -124,6 +139,8 @@
     <section id="meshPanel" hidden></section>
     <details class="notes">
       <summary>How the search works</summary>
+      <p>Sensitivity scan starts with the largest repeatable relative P2 peak increase. It keeps an earlier probe centre if that peak remains inside its radius. It tests opposite movements at up to four regions and measures the selected load on identical H8 cells. The slope is the outward minus inward mean divided by twice the nominal step. A first-order estimate sums each slope times the proposed move. Each new shape is solved again before ranking.</p>
+      <p>H8 uses an average over fixed solid cells. P2 uses the area-weighted average on the boundary inside the same sphere. Compare changes within each solver. Small differences can reflect voxel sampling or unresolved mesh refinement.</p>
       <p>P2 feedback looks for a parent peak above the source under the same load, within one design cell of its position on the preceding mesh. Each eligible parent gets a local and a wider reinforcement. The generator follows connected, editable cage edges. The markers project through the part. The dashed segment shows the distance to the first editable control.</p>
       <p>Every finalist gets fresh H8 and P2 checks. In feedback mode the mean surface stress within each fixed probe must also decrease relative to the parent on the last two passes. Repeated peak locations can still have unresolved magnitudes. Use Blend parents to explore without targeting a peak.</p>
       <p>Blend parents combines two earlier displacement fields with a fresh shape change informed by the lead parent's H8 field. A parent on hold contributes only a shape hypothesis. The two best distinct screens per generation require fresh verification. The plotted frontier uses mass and the chosen H8 measure across all generations. It has no effect on approval.</p>

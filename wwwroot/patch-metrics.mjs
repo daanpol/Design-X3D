@@ -66,6 +66,16 @@ export function change(a,b){
   return Number.isFinite(a)&&a>0&&Number.isFinite(b)?100*(b/a-1):null;
 }
 
+// Density is a warning about how the two surfaces were sampled. Counting
+// clipped triangles cannot establish convergence or quantify discretization error.
+export function samplingNote(a,b){
+  if(!(a?.area>0&&b?.area>0&&a.faces>0&&b.faces>0))return "";
+  const ratio=a.faces*b.area/(b.faces*a.area);
+  if(Math.max(ratio,1/ratio)<2)return "";
+  return "Uneven refinement · "+a.faces+" vs "+b.faces+" intersected triangles. "+
+    "Compare at similar local mesh density before judging a stress change.";
+}
+
 // The same probe centre stays fixed for every pass. Only the displayed
 // mesh changes. Candidate peak sites come from the complete volume solve.
 export function peakSites(pair,lc,h){

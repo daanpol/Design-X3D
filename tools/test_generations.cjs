@@ -13,10 +13,10 @@ const {chromium}=require("playwright");
   try{
     await page.goto("http://127.0.0.1:"+Number(process.argv[2])+"/solutions.html?generation=3");
     await selected("g3-brace");await marker();
-    assert.equal(await page.locator("#treePlot [data-node]").count(),18);
-    assert.equal(await page.locator("#treePlot path").count(),25);
-    assert.equal(await page.locator("#paretoPlot [data-dot]").count(),18);
-    assert.equal(await page.locator("#tabs button").count(),4);
+    assert.equal(await page.locator("#treePlot [data-node]").count(),22);
+    assert.equal(await page.locator("#treePlot path").count(),29);
+    assert.equal(await page.locator("#paretoPlot [data-dot]").count(),22);
+    assert.equal(await page.locator("#tabs button").count(),5);
     assert.equal(await page.locator("#cards button").count(),5);
     assert.equal(await page.innerText("#checked"),"2");
     assert.equal(await page.innerText("#state"),"On hold");

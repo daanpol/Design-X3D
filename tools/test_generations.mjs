@@ -12,9 +12,9 @@ const tree=JSON.parse(get(file));
 globalThis.fetch=async url=>new Response(url===file?JSON.stringify(tree):get(url));
 const app=await openStudy(new URLSearchParams()),{study}=app,{rows,base,brief}=study;
 assert.equal(nextAction(study),null);
-assert.equal(count(study),4);
-assert.equal(rows.length,17);
-assert.equal(new Set([base,...rows].map(t=>t.hash)).size,18);
+assert.equal(count(study),5);
+assert.equal(rows.length,21);
+assert.equal(new Set([base,...rows].map(t=>t.hash)).size,22);
 const source=await app.geometry(base);
 let layers=0;
 for(let n=2;n<=3;n++){
@@ -64,4 +64,4 @@ await assert.rejects(recording(),/mismatched child/);
 tree.rows[0].parents.reverse();
 tree.generations[0][0].strength++;
 await assert.rejects(recording(),/lineage/);
-console.log("Passed 4 generations, 17 unique trials, 8 inherited cage previews, 4 shifted checks, 16 P2 layers and lineage tampering tests.");
+console.log("Passed 5 generations, 21 unique trials, 8 inherited cage previews, 4 shifted checks, 16 P2 layers and lineage tampering tests.");

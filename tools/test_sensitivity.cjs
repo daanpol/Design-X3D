@@ -1,0 +1,66 @@
+const assert=require("node:assert/strict"),fs=require("node:fs");
+const {chromium}=require("playwright");
+
+(async()=>{
+  fs.mkdirSync(".work",{recursive:true});
+  const browser=await chromium.launch({channel:"chrome"});
+  const page=await browser.newPage({viewport:{width:1480,height:2380}});
+  const errors=[];
+  page.on("pageerror",error=>errors.push(error.message));
+  page.on("response",response=>{if(response.status()>=400)errors.push(response.status()+" "+response.url());});
+  page.setDefaultTimeout(20000);
+  const selected=id=>page.waitForFunction(id=>new URL(location.href).searchParams.get("shape")===id,id);
+  try{
+    await page.goto("http://127.0.0.1:"+Number(process.argv[2])+"/solutions.html?generation=5");
+    await selected("g5-mix");
+    await page.waitForSelector("#anchors button[style]");
+    assert.equal(await page.locator("#anchors button").count(),5);
+    assert.equal(await page.locator("#responses tbody tr").count(),4);
+    assert.equal(await page.locator("#predictions button").count(),4);
+    assert.equal(await page.innerText("#scanProgress"),"8 / 8 trials");
+    assert.match(await page.textContent("#responseNote"),/9.81401/);
+    assert.match(await page.textContent("#meshWarning"),/Uneven refinement/);
+    assert.equal(await page.inputValue("#baseline"),"g4-spread1");
+    assert.equal(await page.innerText("#state"),"On hold");
+    assert.equal(await page.innerText("#checked"),"2");
+    assert.equal(await page.locator("#screen thead th").count(),7);
+    await page.click('#toggleTree');
+    await page.waitForSelector(".mr-marker:not([hidden])");
+    const height=await page.locator("#feedbackPanel").evaluate(el=>Math.ceil(el.getBoundingClientRect().bottom)+10);
+    await page.screenshot({path:".work/sensitivity36.png",clip:{x:0,y:0,width:1480,height}});
+    await page.click('#anchors [data-zone="C"]');
+    assert.equal(await page.locator('#responses tr.highlight').getAttribute("data-zone"),"C");
+    await page.click('#predictions [data-result="g5-pair"]');await selected("g5-pair");
+    assert.equal(await page.innerText("#state"),"Screen only");
+    await page.click('[data-mode="change"]');await page.locator("#amount").press("Home");
+    assert.equal(await page.innerText("#percent"),"0%");
+    await page.click("#aim");
+    await page.click('#predictions [data-result="g5-strong"]');await selected("g5-strong");
+    await page.click('[data-mode="p2"]');
+    await page.waitForFunction(()=>document.querySelector("#caption").textContent.includes("tets"));
+    await page.selectOption("#loadChoice","1");
+    assert.equal(await page.getAttribute("#route","visibility"),"hidden");
+    await page.locator("#tabs button").nth(3).click();
+    await selected("g4-local1");
+    assert.ok(await page.isHidden("#sweep"));
+    assert.equal(await page.locator("#screen thead th").count(),6);
+    await page.locator("#tabs button").nth(4).click();
+    await selected("g5-mix");
+    await page.setViewportSize({width:390,height:844});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await page.setViewportSize({width:1440,height:1440});
+    await page.click("#feedbackPanel a");
+    await page.waitForSelector("#readings tbody tr");
+    assert.match(await page.textContent("#coverage"),/Uneven refinement/);
+    const params=new URL(page.url()).searchParams;
+    assert.equal(params.get("a"),"g4-spread1-");
+    assert.equal(params.get("b"),"g5-mix-");
+    assert.equal(params.get("scale"),"1");
+    await page.click("#zoom");await page.click("#wire");
+    const h=await page.locator(".analysis").evaluate(el=>Math.ceil(el.getBoundingClientRect().bottom)+10);
+    await page.screenshot({path:".work/probe36.png",clip:{x:0,y:0,width:1440,height:h}});
+    assert.deepEqual(errors,[]);
+    console.log("Passed generation 5, probe cells, interactive zones, movement, P2, generation switches, uneven density warning and mobile layout.");
+  }catch(e){console.error(errors,await page.textContent("#status").catch(()=>""));throw e;}
+  finally{await browser.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});

@@ -40,6 +40,20 @@ export function corrections(study){
 
 // Walk cage edges through movable controls only. Euclidean falloff alone
 // could jump between disconnected walls on opposite sides of a slot.
+export function distances(points,near,free,seed,radius){
+  const dist=points.map(()=>Infinity),queue=[seed];
+  dist[seed]=0;
+  for(let k=0;k<queue.length;k++){
+    const i=queue[k];
+    for(const j of near[i]){
+      if(!free[j])continue;
+      const d=dist[i]+distance(points[i],points[j]);
+      if(d<radius&&d<dist[j]){dist[j]=d;queue.push(j);}
+    }
+  }
+  return dist;
+}
+
 export function reinforce(cage,field,feedback){
   const {free,near,demand}=field,{points,pitch}=cage;
   const offset=points.map(()=>0),routes=[];
@@ -51,16 +65,7 @@ export function reinforce(cage,field,feedback){
       if(d<gap){gap=d;seed=i;}
     });
     if(seed<0||gap>12*pitch)throw Error("No reachable cage region near LC"+(site.lc+1)+" peak within 12 pitches.");
-    const radius=feedback.width*pitch,dist=points.map(()=>Infinity),queue=[seed];
-    dist[seed]=0;
-    for(let k=0;k<queue.length;k++){
-      const i=queue[k];
-      for(const j of near[i]){
-        if(!free[j])continue;
-        const d=dist[i]+distance(points[i],points[j]);
-        if(d<radius&&d<dist[j]){dist[j]=d;queue.push(j);}
-      }
-    }
+    const radius=feedback.width*pitch,dist=distances(points,near,free,seed,radius);
     const gain=feedback.gain*Math.min(1,.5+3*(site.peak/site.reference-1));
     let controls=0;
     dist.forEach((d,i)=>{
@@ -76,7 +81,7 @@ export function reinforce(cage,field,feedback){
   return routes;
 }
 
-export function correct(m,source,origin,mesh,stress,settings){
+export function correct(m,source,origin,mesh,stress,settings,operation){
   const parent=settings.parents[0],{feedback}=settings.plan;
   if(parent.pitch!==source.pitch||parent.points.length!==source.points.length||parent.faces.length!==source.faces.length||
     parent.faces.some((f,i)=>f.length!==source.faces[i].length||f.some((v,j)=>v!==source.faces[i][j])))
@@ -84,10 +89,11 @@ export function correct(m,source,origin,mesh,stress,settings){
   const field=direction(m,parent,mesh,stress,origin);
   field.free=field.free.map((v,i)=>Math.min(v,freedom(m,source.points[i],source.pitch)));
   bufferLocks(field);
-  const routes=reinforce(parent,field,feedback);
+  if(settings.scan)return {zones:operation(parent,field,settings.scan)};
+  const routes=operation?operation(parent,field,settings.plan):reinforce(parent,field,feedback);
   const result=propose(parent,origin,field);
   const movement=signedMotion(source,result.cage);
-  result.audit={...result.audit,routes,adjusted:result.audit.grow,
+  result.audit={...result.audit,routes,adjusted:result.audit.grow+result.audit.trim,
     grow:movement.filter(v=>v>1e-8).length,trim:movement.filter(v=>v< -1e-8).length,
     max:Math.max(...movement.map(Math.abs))};
   return result;

@@ -1,6 +1,8 @@
 import {breed,cohort,count,generation,plans} from "./breeding.mjs";
-import {corrections} from "./feedback.mjs";
-import {screen,shortlist,verifyFinalist,verdict} from "./solution-search.mjs";
+import {corrections} from "./feedback.mjs?v=36";
+import {responsePlans,startScan,validateScan,sameCells} from "./sensitivity.mjs";
+import {scanStep,geometryFailure} from "./scan-runner.mjs";
+import {screen,shortlist,verifyFinalist,verdict} from "./solution-search.mjs?v=36";
 import {read,save} from "./projects.mjs";
 import {model} from "./studio.mjs";
 import {independent} from "./trade-study.mjs";
@@ -11,6 +13,8 @@ const uuid=()=>crypto.randomUUID();
 
 export function nextAction(study){
   if(!study.base.independent?.convergence)return {type:"reference"};
+  const scan=study.pendingScan;
+  if(scan&&!scan.stop)return {type:"scan",index:scan.tests.length};
   const n=count(study),rows=cohort(study,n);
   const pending=plans(study,n).find(p=>!rows.some(t=>t.family===p.family));
   if(pending)return {type:"screen",family:pending.family,plan:n>1?pending:undefined};
@@ -21,7 +25,7 @@ export function nextAction(study){
 }
 
 export async function fetchAsset(url){
-  const res=await fetch(url);
+  const res=await fetch(url,{cache:"no-cache"});
   if(!res.ok)throw Error("Missing study file · "+url);
   return res;
 }
@@ -32,8 +36,11 @@ export async function recording(){
   study.base.independent=original.independent;
   const tree=await (await fetchAsset("generations-arm/results.json")).json();
   if(tree.hash!==study.base.hash)throw Error("Mismatched family tree reference.");
+  study.scans=tree.scans??{};
   for(const plans of tree.generations){
-    const expected=plans[0]?.feedback?corrections(study):breed(study);
+    const scan=study.scans[count(study)+1];
+    if(scan)validateScan(study,scan);
+    const expected=scan?responsePlans(scan):plans[0]?.feedback?corrections(study):breed(study);
     if(!expected.length||nextAction(study)||JSON.stringify(plans)!==JSON.stringify(expected))
       throw Error("The recorded lineage does not match the previous screens.");
     (study.generations??=[]).push(plans);
@@ -41,6 +48,8 @@ export async function recording(){
       const t=tree.rows.find(t=>t.family===plan.family);
       if(!t||Object.keys(plan).some(k=>JSON.stringify(plan[k])!==JSON.stringify(t[k]))||
          t.independent&&t.independent.hash!==t.hash)throw Error("Missing or mismatched child evidence.");
+      if(scan&&!t.reasons.length&&!sameCells(scan.reference,t.checks[scan.site.lc].probe))
+        throw Error("Changed probe cells in recorded child.");
       study.rows.push(t);
     }
   }
@@ -120,21 +129,26 @@ export async function openStudy(params){
       storeReport(q);
       if(target.independent?.checks)(target.priorChecks??=[]).push(target.independent);
       target.independent=next.base.independent=q;
+    }else if(action.type==="scan"){
+      await scanStep(next,m,run,source,file,signal,progress);
     }else if(action.type==="screen"){
       const {family}=action;
+      const scan=next.scans?.[count(next)];
       if(action.plan?.feedback){
         const prior={...study,generations:study.generations.slice(0,-1)};
-        if(JSON.stringify(corrections(prior))!==JSON.stringify(study.generations.at(-1)))
+        if(scan)validateScan(prior,scan);
+        const expected=action.plan.response?responsePlans(scan):corrections(prior);
+        if(JSON.stringify(expected)!==JSON.stringify(study.generations.at(-1)))
           throw Error("Feedback plan no longer matches the parent evidence.");
       }
       try{
-        const {record,item,payload}=await screen(m,run,source,file,family,signal,progress,action.plan,next.rows);
+        const {record,item,payload}=await screen(m,run,source,file,family,signal,progress,action.plan,next.rows,scan);
         next.rows.push(record);
         files.push([record.id,payload]);
         record.candidate=item;
       }catch(e){
         signal.throwIfAborted();
-        if(!/fold|face inverted|locked surface|protected cell|disconnected|pinched|control path|control points|cage region|cage is locked/i.test(e.message))throw e;
+        if(!geometryFailure(e))throw e;
         next.rows.push({...action.plan,family,reasons:[e.message],failed:true});
       }
     }else{
@@ -151,11 +165,18 @@ export async function openStudy(params){
   }
   async function extend(feedback=false){
     if(!active||nextAction(study))throw Error("Complete the current generation first.");
-    const children=feedback?corrections(study):breed(study);
-    if(feedback&&!children.length)throw Error("No repeatable P2 regression in this generation.");
-    if(!children.length)throw Error("Need two distinct eligible parent shapes.");
     const draft=structuredClone(project);
-    (sourceRow(draft).search.generations??=[]).push(children);
+    const next=sourceRow(draft).search;
+    delete next.pendingScan;
+    if(feedback==="sensitivity"){
+      next.pendingScan=startScan(study);
+      if(!next.pendingScan)throw Error("No repeatable P2 regression in this generation.");
+    }else{
+      const children=feedback?corrections(study):breed(study);
+      if(feedback&&!children.length)throw Error("No repeatable P2 regression in this generation.");
+      if(!children.length)throw Error("Need two distinct eligible parent shapes.");
+      (next.generations??=[]).push(children);
+    }
     project=await save(draft);
     study=sourceRow(project).search;
   }
