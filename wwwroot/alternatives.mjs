@@ -126,6 +126,13 @@ export function sculptField(cage,family,f,patches){
     const mean=q.reduce((s,v,i)=>s+free[i]*v*weights[i],0)/area;
     offset=q.map(d=>.63*(d-mean)-.028);
   }else throw Error("Unknown shape family.");
+  f.offset=offset;
+  limitShrink(cage,f,pairs);
+  return audit;
+}
+
+export function limitShrink(cage,f,pairs=opposite(cage,f.normals)){
+  const {points:p,pitch:h}=cage,{free,offset}=f;
   // Limit inward travel where opposing walls are already very close.
   for(const [i,j] of pairs.entries()){
     if(j<i)continue;
@@ -134,8 +141,6 @@ export function sculptField(cage,family,f,patches){
     if(shrink<=limit)continue;
     for(const id of [i,j])if(offset[id]<0)offset[id]*=limit/shrink;
   }
-  f.offset=offset;
-  return audit;
 }
 
 export function alternative({m,cage,mesh,stress,origin,family,patches}){

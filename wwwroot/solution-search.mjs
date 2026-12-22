@@ -29,21 +29,35 @@ export function shortlist(rows){
     .filter(t=>!seen.has(t.hash)&&seen.add(t.hash)).slice(0,2).map(t=>t.family);
 }
 
-export async function screen(m,run,row,file,family,signal,progress){
+export async function screen(m,run,row,file,family,signal,progress,plan,previous=[]){
   const origin=row.cageStep?(await read(row.reference,true)).cage:file.cage;
   const settings={family,patches:fixtureJob(m,"").patches};
+  let driver=file;
+  if(plan){
+    settings.plan=plan;
+    settings.parents=[];
+    for(const id of plan.parents){
+      const parent=previous.find(t=>t.family===id);
+      if(!parent||parent.reasons.length)throw Error("Ineligible parent.");
+      const data=await read(parent.id,true);
+      if(await digest(data.bytes)!==parent.hash)throw Error("Parent geometry changed.");
+      if(!settings.parents.length)driver=data;
+      settings.parents.push(data.cage);
+    }
+  }
   progress("Building the subdivision cage…");
   const fit=await shape({m:{g:m.g,zones:m.zones,s:{voids:m.s.voids,surfacePaint:m.s.surfacePaint}},
-    cage:file.cage,mesh:readStl(file.bytes),stress:file.fields.stress,origin,settings},signal);
+    cage:file.cage,mesh:readStl(driver.bytes),stress:driver.fields.stress,origin,settings},signal);
   const {item,payload}=await verify(m,run,row,fit,signal,progress);
   const hash=await digest(payload.bytes),v=item.verification;
   const reasons=new Set([...item.reasons,...interfaceIssues(item)]);
   if(hash===await digest(file.bytes))reasons.add("Solid unchanged");
+  if(previous.some(t=>t.hash===hash))reasons.add("Duplicate of a previous solid");
   if(v.contactReference!==row.id||!v.comparison?.length)reasons.add("Missing fixture comparison");
   const bores=row.verification.surface.bores;
   if(bores.length!==v.surface.bores.length||bores.some((a,i)=>["radius","count","low","high","error"].some(k=>a[k]!==v.surface.bores[i][k])))
     reasons.add("Bore measurements changed");
-  const record={id:item.id,family,hash,score:scoreVariant(row,item),audit:fit.audit,checks:item.checks,
+  const record={...plan,id:item.id,family,hash,score:scoreVariant(row,item),audit:fit.audit,checks:item.checks,
     engine:item.engine,mass:item.mass,faces:item.faces,move:item.move,peak:item.peak,seconds:item.seconds,
     frame:v.frame,contacts:v.comparison,bores:v.surface.bores,locks:v.locks,missing:v.missing,reasons:[...reasons]};
   return {record,item,payload};

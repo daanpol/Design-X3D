@@ -6,6 +6,8 @@ import {meshReview,unpack,triangles} from "./mesh-review.js";
 import {families} from "./alternatives.mjs";
 import {shortlist} from "./solution-search.mjs";
 import {openStudy,nextAction} from "./solution-study.mjs";
+import {breed,cohort,count,plans,title} from "./breeding.mjs";
+import {lineage} from "./lineage.js";
 
 const $=id=>document.getElementById(id);
 const set=(id,s)=>$(id).textContent=s;
@@ -22,7 +24,19 @@ let lc=0,pass=0,renderId=0;
 const cached=new Map();
 const study=()=>app.study;
 const find=id=>id==="source"?study().base:study().rows.find(t=>t.family===id);
-const leaders=()=>shortlist(study().rows);
+let round=1,switching=false;
+let comparison=null,comparisonId=0;
+const population=()=>cohort(study(),round);
+const expected=()=>plans(study(),round).length;
+const leaders=()=>shortlist(population());
+function register(){
+  for(let n=2;n<=count(study());n++)for(const p of plans(study(),n)){
+    const parents=p.parents.map(id=>title(find(id))).join(" × ");
+    const detail=p.bias?" with local weights adjusted by stress":"";
+    names.set(p.family,[p.name,"G"+(n-1)+" · "+parents+". Base mix "+Math.round(100*p.weight)+"/"+
+      Math.round(100*(1-p.weight))+detail+". Mutation · "+name(p.mutation).toLowerCase()+"."]);
+  }
+}
 const status=(text,warn=false)=>{set("status",text);$("status").classList.toggle("warn",warn);};
 const failed=e=>status(e.message,true);
 const scale=()=>Math.max(.001,...study().rows.map(t=>t.audit?.max||0));
@@ -31,7 +45,7 @@ function state(t){
   if(!t)return "Pending";
   if(t.failed||t.reasons.length)return "Screen failed";
   if(t.verdict)return t.verdict.length?"On hold":t.retained?"Retained":"Ready to review";
-  if(study().rows.length<families.length)return "Screened";
+  if(population().length<expected())return "Screened";
   return leaders().includes(t.family)?"Shortlisted":"Screen only";
 }
 
@@ -96,6 +110,34 @@ async function showP2(t,ticket){
   set("caption",lbl(id)+" · "+series[id].cells.toLocaleString("en-US")+" tets · "+fmt(series[id].checks[lc].peak)+" MPa peak");
 }
 
+function resetComparison(t){
+  comparison=null;
+  comparisonId++;
+  $("baseline").replaceChildren(new Option("Source","source"),...(t.parents??[]).map(id=>
+    new Option("G"+(round-1)+" · "+name(id),id)));
+  set("from","Source");
+  set("difference","Blue trims · Orange adds");
+}
+
+async function compareParent(){
+  stopReplay();
+  const id=$("baseline").value,t=find(current);
+  if(id==="source"){resetComparison(t);draw();return;}
+  const ticket=++comparisonId;
+  set("difference","Loading parent…");
+  try{
+    const parent=find(id),{cage}=await app.geometry(parent);
+    if(ticket!==comparisonId)return;
+    const g=geometry.get(current),shifts=signedMotion(cage,g.cage);
+    comparison={cage,shifts,map:project({...g,shifts}),limit:Math.max(.001,...shifts.map(Math.abs))};
+    set("from",name(id));
+    set("difference","Mass "+delta(parent.mass,t.mass)+" · H8 motion "+delta(parent.move,t.move));
+    draw();
+  }catch(e){
+    if(ticket===comparisonId){resetComparison(t);draw();failed(e);}
+  }
+}
+
 function draw(fraction=1){
   const ticket=++renderId;
   const g=geometry.get(current);
@@ -104,8 +146,9 @@ function draw(fraction=1){
   if(mode==="p2"&&!t.independent)mode="stress";
   document.querySelector('[data-mode="p2"]').disabled=!t.independent;
   $("refinement").hidden=mode!=="p2";
-  const {cage,mesh,stress,shifts}=g,scene=study().scene;
-  const change=mode==="change",limit=scale();
+  const {cage,mesh,stress}=g,scene=study().scene,{shifts,map}=comparison??g;
+  const change=mode==="change",limit=comparison?.limit??scale();
+  $("comparison").hidden=!t.parents||(!change&&mode!=="map");
   $("morph").hidden=!change||current==="source";
   $("edges").hidden=!change;
   $("scale").hidden=mode==="solid";
@@ -114,10 +157,10 @@ function draw(fraction=1){
   for(const b of document.querySelectorAll("[data-mode]"))b.setAttribute("aria-pressed",b.dataset.mode===mode);
   if(mode==="p2")return showP2(t,ticket).catch(failed);
   if(change||mode==="map"){
-    const from=geometry.get("source").cage.points;
+    const from=(comparison??geometry.get("source")).cage.points;
     const points=fraction===1?cage.points:cage.points.map((p,i)=>p.map((x,k)=>from[i][k]+fraction*(x-from[i][k])));
     if(change)view.surface(scene,quadMesh({...cage,points}),false,shifts.map(v=>v*fraction),limit,null,false,wire?cage.faces:null,signedColour);
-    else view.surface(scene,mesh,false,g.map,limit,null,false,null,signedColour);
+    else view.surface(scene,mesh,false,map,limit,null,false,null,signedColour);
     $("scale").replaceChildren("−"+fmt(limit),el("i",""),"+"+fmt(limit)+" mm");
     set("caption",change?"Control cage · before bore cuts":"Cage motion · Blue trims · Orange adds");
   }else{
@@ -164,13 +207,13 @@ function describe(t){
   set("name",name(current));
   set("how",names.get(current)[1]);
   const a=t.audit;
-  set("audit",a?a.grow+" outward · "+a.trim+" inward · "+a.frozen+" frozen · max "+fmt(a.max,3)+" mm":
+  set("audit",a?"From source · "+a.grow+" outward · "+a.trim+" inward · "+a.frozen+" frozen · max "+fmt(a.max,3)+" mm":
     geometry.get("source").cage.faces.length.toLocaleString("en-US")+" control quads");
   set("state",state(t));
   $("state").classList.toggle("warn",!!t.verdict?.length||!!t.reasons?.length);
   const i=leaders().indexOf(current);
-  set("rank",i>=0&&study().rows.length===5?"Finalist "+(i+1):"");
-  set("explain",t===base?"All five alternatives start from this same cage.":t.verdict?.length?
+  set("rank",i>=0&&population().length===expected()?"Finalist "+(i+1):"");
+  set("explain",t===base?"All generations use this locked source and load definition.":t.verdict?.length?
     "The finished STL was checked by both solvers. Open the load results to see what blocked retention.":
     t.verdict?"The two solvers and interface checks passed.":t.reasons.length?t.reasons.join(" · "):
     t.shifted?"Shifted grid complete.":"Ranked on the original H8 grid. Only the top two eligible shapes advance.");
@@ -193,24 +236,51 @@ async function choose(id){
   await load(id);
   if(ticket!==token)return;
   current=id;
+  resetComparison(t);
   pass=(t.independent?.convergence.levels.length??1)-1;
   for(const b of document.querySelectorAll("[data-family]")){
     b.setAttribute("aria-pressed",b.dataset.family===id);
     b.closest("tr")?.classList.toggle("active",b.dataset.family===id);
   }
-  draw();describe(t);
+  draw();describe(t);plot();
+  const url=new URL(location.href);
+  url.searchParams.set("generation",round);url.searchParams.set("shape",id);
+  history.replaceState(null,"",url);
+}
+
+function plot(){
+  lineage(study(),round,current,(n,id)=>switchRound(n,id).catch(failed),!!controller);
+}
+
+async function switchRound(n,id){
+  if(switching||controller)return;
+  switching=true;
+  stopReplay();overview(false);
+  const prior=round;
+  try{
+    const rows=cohort(study(),n);
+    for(const t of rows)if(!t.failed)await load(t.family);
+    round=n;
+    for(const key of geometry.keys())if(key!=="source"&&!rows.some(t=>t.family===key))geometry.delete(key);
+    cached.clear();
+    mode="map";
+    cards();controls();
+    await choose(id??leaders()[0]??"source");
+  }catch(e){round=prior;throw e;}
+  finally{switching=false;}
 }
 
 function cards(){
-  const {base,rows,scene}=study(),valid=rows.filter(t=>!t.failed),leadersNow=leaders();
-  set("built",valid.length+" / 5");
+  const {base,scene}=study(),rows=population(),valid=rows.filter(t=>!t.failed),leadersNow=leaders();
+  set("built",valid.length+" / "+expected());
   set("tested",valid.length);
-  set("finalists",rows.length===5?leadersNow.length:0);
+  set("finalists",rows.length===expected()?leadersNow.length:0);
   set("checked",valid.filter(t=>t.independent).length);
   set("engine",base.engine);
   const list=$("cards"),table=$("screen").querySelector("tbody");
   list.replaceChildren();table.replaceChildren();
-  for(const [id] of names){
+  list.classList.toggle("children",round>1);
+  for(const id of ["source",...plans(study(),round).map(t=>t.family)]){
     const t=find(id),g=geometry.get(id);
     const b=el("button",""),label=el("div","");
     b.disabled=!t||t.failed;b.dataset.family=id;
@@ -242,7 +312,7 @@ function overview(on){
   $("detail").hidden=on;
   if(!on)return;
   stopReplay();
-  const {base,rows,scene}=study();
+  const {base,scene}=study(),rows=population();
   const list=$("wall"),best=leaders(),max=scale();
   list.replaceChildren(el("p","Cage movement projected onto the finished shapes. Blue trims material and orange adds it. Shared scale ±"+fmt(max)+" mm."));
   for(const t of [base,...rows.filter(t=>!t.failed)]){
@@ -261,15 +331,16 @@ function overview(on){
 }
 
 function controls(){
-  const todo=nextAction(study()),busy=!!controller;
+  const latest=count(study())===round,todo=latest&&nextAction(study()),busy=!!controller;
+  $("breed").hidden=$("rounds").hidden=busy||!latest||!app.active||!!todo||!breed(study()).length;
   $("compareAll").hidden=!!todo||busy;
   $("replay").hidden=busy||!!todo;
   $("stop").hidden=!busy;
   $("step").hidden=$("go").hidden=busy||!todo||!app.active;
   $("retain").disabled=busy;
   if(!todo&&!busy){
-    const held=study().rows.filter(t=>t.verdict?.length).length;
-    status((app.recorded?"Recorded study":"Search complete")+" · "+leaders().length+" finalists · "+held+" on hold. The source remains selected in Studio.");
+    const held=population().filter(t=>t.verdict?.length).length;
+    status((app.recorded?"Recorded study":"Search complete")+" · G"+round+" · "+leaders().length+" finalists · "+held+" on hold. The source stays unchanged.");
   }
   if(todo&&!busy){
     set("step",todo.type==="reference"?"Verify source":(todo.type==="screen"?"Generate ":"Verify ")+name(todo.family));
@@ -277,13 +348,25 @@ function controls(){
   }
 }
 
-async function run(all){
-  if(controller||!app.active)return;
+async function run(all,more=null){
+  if(controller||switching||!app.active||round!==count(study()))return;
+  stopReplay();overview(false);
   controller=new AbortController();const {signal}=controller;
-  controls();let failure;
+  controls();plot();let failure;
   try{
-    do{
-      const action=nextAction(study());if(!action)break;
+    while(true){
+      signal.throwIfAborted();
+      const action=nextAction(study());
+      if(!action){
+        if(more===null||!breed(study()).length)break;
+        await app.extend();
+        round=count(study());register();
+        for(const id of geometry.keys())if(id!=="source")geometry.delete(id);
+        cached.clear();mode="map";cards();await choose("source");
+        if(!more)break;
+        if(--more===0)more=null;
+        continue;
+      }
       const label=name(action.family??"source");
       await app.step(signal,msg=>status(label+" · "+msg));
       const t=find(action.family??"source");
@@ -291,11 +374,12 @@ async function run(all){
       cards();
       await choose(t.failed?"source":t.family);
       signal.throwIfAborted();
-    }while(all&&nextAction(study()));
+      if(!all)break;
+    }
   }catch(e){failure=signal.aborted?"Stopped. You can resume from the last saved step.":e.message;}
   finally{
     controller=null;controls();
-    if(current)describe(find(current));
+    if(current){describe(find(current));plot();}
     if(failure)status(failure,true);
   }
 }
@@ -323,8 +407,10 @@ async function replay(){
   overview(false);
   if($("replay").textContent.startsWith("Pause")){stopReplay();controls();return;}
   const run=++sequence;
+  if(!$("lineage").hidden&&!$("plots").hidden&&$("modelCanvas").getBoundingClientRect().bottom>innerHeight)
+    $("toggleTree").click();
   set("replay","Pause replay");
-  const queue=[...study().rows.filter(t=>!t.failed).map(t=>[t.family,"change"]),...leaders().map(id=>[id,"stress"])];
+  const queue=[...population().filter(t=>!t.failed).map(t=>[t.family,"change"]),...leaders().map(id=>[id,"stress"])];
   async function next(i){
     if(run!==sequence)return;
     if(i===queue.length){stopReplay();controls();return;}
@@ -333,7 +419,7 @@ async function replay(){
     if(run!==sequence)return;
     const advance=()=>setTimeout(()=>next(i+1).catch(failed),field==="change"?1250:3200);
     if(field==="change"){
-      status("Replay · "+(i+1)+" / 5 · "+name(id)+" · "+names.get(id)[1]);
+      status("Replay · G"+round+" · "+(i+1)+" / "+expected()+" · "+name(id)+" · "+names.get(id)[1]);
       animate(()=>{mode="map";draw();advance();});
     }else{
       const t=find(id);
@@ -355,7 +441,9 @@ async function replay(){
 
 async function start(){
   app=await openStudy(params);
-  const {base,rows}=study();
+  const {base}=study();
+  register();
+  $("rounds").value=app.auto?"1":"0";
   $("loadChoice").replaceChildren(...base.checks.map((c,i)=>new Option("LC"+(i+1)+" · "+c.force+" N "+
     ["−X","+X","−Y","+Y","−Z","+Z"][c.direction],String(i))));
   $("loadChoice").onchange=()=>{stopReplay();lc=+$("loadChoice").value;draw();};
@@ -366,10 +454,13 @@ async function start(){
   view=structureView($("modelCanvas"));photo=structureView($("photograph"));
   view.along([-.29,1,-.28],1.06);
   await load("source");
-  for(const t of rows)if(!t.failed)await load(t.family);
+  const requested=Number(params.get("generation"));
+  const n=Number.isInteger(requested)&&requested>=1&&requested<=count(study())?requested:app.recorded?1:count(study());
+  const id=params.get("shape");
   $("ready").hidden=false;
-  cards();controls();
-  await choose(leaders()[0]??base.family);
+  await switchRound(n,id==="source"||cohort(study(),n).some(t=>t.family===id&&!t.failed)?id:undefined);
+  $("breed").onclick=()=>run(true,+$("rounds").value);
+  $("baseline").onchange=compareParent;
   $("step").onclick=()=>run(false);
   $("compareAll").onclick=()=>overview($("wall").hidden);
   $("go").onclick=()=>run(true);

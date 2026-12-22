@@ -3,24 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Shape search · Design X3D</title>
+  <title>Generational shape search · Design X3D</title>
   <link rel="icon" href="mark.svg">
   <link rel="stylesheet" href="studio.css">
   <link rel="stylesheet" href="mesh-review.css">
   <link rel="stylesheet" href="solutions.css">
+  <link rel="stylesheet" href="lineage.css">
   <script type="module" src="solutions.js"></script>
 </head>
 <body>
 <header>
   <a class="brand" href="./"><img src="mark.svg" width="32" height="32" alt="">Design X3D</a>
   <nav><a id="studio" href="studio.html">Workspace</a><a href="solutions.html" aria-current="page">Shape search</a><a href="probe.html">Stress probe</a></nav>
-  <span>v0.33</span>
+  <span>v0.34</span>
 </header>
 <main id="lab">
   <div class="row heading">
-    <div><small id="source">Design alternatives</small><h1>Five shapes from one cage</h1></div>
+    <div><small id="source">Design alternatives</small><h1>Generational shape search</h1></div>
     <div class="row">
       <a id="editable" class="btn" href="studio.html?evolve=1" hidden>Open editable arm ↗</a>
+      <select aria-label="Generation budget" id="rounds" hidden><option value="0">Plan only</option><option value="1">1 generation</option><option value="2">2 generations</option><option value="3">3 generations</option></select>
+      <button id="breed" hidden>Breed next generation</button>
       <button id="compareAll" aria-pressed="false" hidden>Compare all</button>
       <button id="step" hidden>Next step</button><button id="go" hidden>Run search</button>
       <button id="stop" hidden>Stop</button><button id="replay" hidden>▶ Replay search</button>
@@ -28,6 +31,21 @@
   </div>
   <p id="status" role="status">Reading the study…</p>
   <div id="ready" hidden>
+    <div id="lineage" hidden>
+      <div class="row"><div id="tabs" class="row"></div><button id="toggleTree" aria-expanded="true">Hide lineage</button></div>
+      <div id="plots">
+        <section>
+          <div class="row"><h2>Family tree</h2><span id="ancestry"></span></div>
+          <div class="scroll"><svg id="treePlot" aria-label="Cage parents and children"></svg></div>
+          <p>Follow the highlighted parents back to the locked source. Orange dots mark holds or failed screens. Select any completed shape to inspect it.</p>
+        </section>
+        <section>
+          <div class="row"><h2>Pareto frontier</h2><select aria-label="Frontier objective" id="objective"><option value="move">Motion · mm</option><option value="peak">Peak stress · MPa</option></select></div>
+          <svg id="paretoPlot" viewBox="0 0 450 250" aria-label="Mass versus H8 objective across all generations"></svg>
+          <p id="tradeNote"></p>
+        </section>
+      </div>
+    </div>
     <div class="pipeline">
       <div><b id="built"></b> generated</div><div><b id="tested"></b> H8 screens</div>
       <div><b id="finalists"></b> finalists</div><div><b id="checked"></b> dual checks</div>
@@ -39,13 +57,17 @@
         <div class="row"><h2 id="name"></h2>
           <div class="row" id="modes"><button data-mode="map">Growth map</button><button data-mode="change">Cage</button><button data-mode="solid">Solid</button><button data-mode="stress">H8 stress</button><button data-mode="p2">P2 stress</button></div>
         </div>
+        <div class="row" id="comparison" hidden>
+          <label>Show changes from <select id="baseline" aria-label="Geometry comparison"></select></label>
+          <span id="difference"></span>
+        </div>
         <div class="viewport">
           <canvas id="modelCanvas" aria-label="Rotate selected alternative"></canvas>
           <div id="scale"></div><button id="edges" aria-pressed="false">Cage lines</button>
           <span id="caption"></span>
         </div>
         <div class="row" id="morph"><button id="play" aria-label="Replay cage movement">▶</button>
-          <span>Source</span><input id="amount" type="range" min="0" max="100" value="100" aria-label="Cage movement percentage">
+          <span id="from">Source</span><input id="amount" type="range" min="0" max="100" value="100" aria-label="Cage movement percentage">
           <output id="percent">100%</output>
         </div>
         <div class="row" id="refinement" hidden><select id="loadChoice" aria-label="P2 load"></select><div id="levels" class="row"></div></div>
@@ -80,8 +102,10 @@
     <section id="meshPanel" hidden></section>
     <details class="notes">
       <summary>How the search works</summary>
-      <p>Every family moves the same control mesh using the starting stress field. The growth map projects nearby signed control movements onto the finished part. This visual guide does not measure wall thickness. The cage slider shows control points before the two subdivision passes, PicoGK reconstruction and bore cuts. Intermediate slider positions have no solver results.</p>
-      <p>Each screening term is relative to the starting solid. We use 40% peak stress, 25% maximum displacement, 15% load work and 20% mass. Each mechanical term uses the worst ratio across individual loads. This ranking is a search preference. The verification checks stay independent of it.</p>
+      <p>Each new generation combines two earlier displacement fields with a fresh shape change informed by the lead parent's H8 field. A parent on hold contributes only a shape hypothesis. The two best distinct screens per generation require fresh verification. The plotted frontier uses mass and the chosen H8 measure across all generations. It has no effect on approval.</p>
+      <p>The growth map projects nearby signed control movements onto the finished part. Choose either parent to see the smaller changes on their own colour scale. The cage slider shows control points before the two subdivision passes, PicoGK reconstruction and bore cuts. Intermediate slider positions have no solver results. All verification uses the locked source as its reference.</p>
+      <p>Each screening term is relative to the starting solid. We use 40% peak stress, 25% maximum displacement, 15% load work and 20% mass. Each mechanical term uses the worst ratio across individual loads. Lower scores rank higher.</p>
+      <p>The Pareto line connects eligible screens that no other plotted shape beats on one axis while matching or improving the other. The lower left is better. A shape on hold can still contribute traits to a new experiment. Every child has to pass its own checks.</p>
       <p>Finalists must improve the score, preserve contacts, keep all load checks within limits on both H8 grids and pass the independent mesh and solver comparisons. Unresolved stresses block retention. These linear static studies cannot certify a safe load.</p>
       <p id="displayNote"></p>
     </details>

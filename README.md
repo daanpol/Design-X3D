@@ -1,6 +1,8 @@
-# Design X3D · v0.33
+# Design X3D · v0.34
 
-[Watch five shapes compete](http://127.0.0.1:5230/solutions.html). Replay the cage changes, inspect finished solids, then follow the two finalists through shifted WebGPU and adaptive NGSolve checks. In Studio, select **Explore five shapes** on a checked subdivision cage to run a new search. [Recorded results, ranking and limitations](docs/solutions.md).
+[Explore three generations](http://127.0.0.1:5230/solutions.html?generation=3). Trace a design to its parents, compare mass against displacement or stress, and inspect the two finalists in each generation with WebGPU H8 and NGSolve P2. [Results, method and tests](docs/generations.md).
+
+[Watch five shapes compete](http://127.0.0.1:5230/solutions.html). Replay the cage changes, inspect finished solids, then follow the two finalists through shifted WebGPU and adaptive NGSolve checks. In Studio, select **Evolve generations** on a checked subdivision cage to run a new search. [Recorded results, ranking and limitations](docs/solutions.md).
 
 [Compare the same region on two designs](http://127.0.0.1:5230/probe.html) with the linked stress probe. Click either surface, adjust the radius and inspect the local average, maximum and area above a chosen stress. Switch loads and refinements or export all passes as CSV. In Studio, choose **Compare regions** on a refined design. [Method, recorded results and tests](docs/probe.md).
 

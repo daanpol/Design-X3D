@@ -25,7 +25,7 @@ export function projectEntries(run,source){
     if(row.search){
       add(row.search.base,name+" · source");
       for(const t of row.search.rows)if(t.independent)
-        add(t,name+" · "+t.family,!!t.verdict?.length);
+        add(t,name+" · "+(t.generation?"G"+t.generation+" "+t.name:t.family),!!t.verdict?.length);
     }
     for(const [k,prior] of (row.priorChecks??[]).entries())
       add({...row,independent:prior},name+" · check "+(k+1));
@@ -58,12 +58,12 @@ export async function dataset(params){
     return {entries,source:p.name,project,a:trial?key(row):root?.id??other?.id??key(row),b:trial?key(trial):key(row)};
   }
   if(params.get("study")==="solutions"){
-    const {recording}=await import("./solution-study.mjs");
-    const {families}=await import("./alternatives.mjs");
+    const {recording,folder}=await import("./solution-study.mjs");
+    const {title,generation}=await import("./breeding.mjs");
     const study=await recording();
     const entries=[entry(study.base,"Evolved arm",false,"convergence-arm/")];
     for(const t of study.rows)if(t.independent)
-      entries.push(entry(t,families.find(([id])=>id===t.family)[1],!!t.verdict.length,"solutions-arm/"));
+      entries.push(entry(t,"G"+generation(t)+" · "+title(t),!!t.verdict.length,folder(t)));
     return {entries,a:entries[0].id,b:entries[1].id};
   }
   const [start,final]=await (await fetchFile("convergence-arm/results.json")).json();

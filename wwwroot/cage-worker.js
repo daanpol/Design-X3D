@@ -1,10 +1,22 @@
 import {direction,propose} from "./cage-search.mjs";
 import {fitWrap} from "./wrap.mjs";
 import {evolveField} from "./organic.mjs";
-import {alternative} from "./alternatives.mjs";
+import {alternative,sculptField,limitShrink} from "./alternatives.mjs";
+import {inherit} from "./breeding.mjs";
 
 self.onmessage=({data:{m,cage,mesh,stress,origin,settings}})=>{
   try{
+    if(settings.plan){
+      const {plan,parents,patches}=settings;
+      const field=direction(m,cage,mesh,stress,origin);
+      const audit=sculptField(cage,plan.mutation,field,patches);
+      inherit(cage,parents,plan,field);
+      limitShrink(cage,field);
+      const result=propose(cage,origin,field);
+      Object.assign(result.audit,audit);
+      postMessage(result);
+      return;
+    }
     if(settings.family){
       postMessage(alternative({m,cage,mesh,stress,origin,family:settings.family,patches:settings.patches}));
       return;

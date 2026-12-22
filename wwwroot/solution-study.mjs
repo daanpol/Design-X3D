@@ -1,4 +1,4 @@
-import {families} from "./alternatives.mjs";
+import {breed,cohort,count,generation,plans} from "./breeding.mjs";
 import {screen,shortlist,verifyFinalist,verdict} from "./solution-search.mjs";
 import {read,save} from "./projects.mjs";
 import {model} from "./studio.mjs";
@@ -10,9 +10,10 @@ const uuid=()=>crypto.randomUUID();
 
 export function nextAction(study){
   if(!study.base.independent?.convergence)return {type:"reference"};
-  const pending=families.find(([id])=>!study.rows.some(t=>t.family===id));
-  if(pending)return {type:"screen",family:pending[0]};
-  for(const family of shortlist(study.rows)){
+  const n=count(study),rows=cohort(study,n);
+  const pending=plans(study,n).find(p=>!rows.some(t=>t.family===p.family));
+  if(pending)return {type:"screen",family:pending.family,plan:n>1?pending:undefined};
+  for(const family of shortlist(rows)){
     if(!study.rows.find(t=>t.family===family).independent)return {type:"verify",family};
   }
   return null;
@@ -28,10 +29,25 @@ export async function recording(){
   const original=(await (await fetchAsset("convergence-arm/results.json")).json()).find(r=>r.independent.hash===study.base.hash);
   if(!original)throw Error("Different source for the recorded search.");
   study.base.independent=original.independent;
+  const tree=await (await fetchAsset("generations-arm/results.json")).json();
+  if(tree.hash!==study.base.hash)throw Error("Mismatched family tree reference.");
+  for(const plans of tree.generations){
+    if(nextAction(study)||JSON.stringify(plans)!==JSON.stringify(breed(study)))
+      throw Error("The recorded lineage does not match the previous screens.");
+    (study.generations??=[]).push(plans);
+    for(const plan of plans){
+      const t=tree.rows.find(t=>t.family===plan.family);
+      if(!t||Object.keys(plan).some(k=>JSON.stringify(plan[k])!==JSON.stringify(t[k]))||
+         t.independent&&t.independent.hash!==t.hash)throw Error("Missing or mismatched child evidence.");
+      study.rows.push(t);
+    }
+  }
+  if(nextAction(study))throw Error("Incomplete recorded verification.");
   return study;
 }
+export const folder=t=>generation(t)>1?"generations-arm/":"solutions-arm/";
 async function inflate(name){
-  const res=await fetchAsset("solutions-arm/"+name+".bin");
+  const res=await fetchAsset((name.startsWith("g")?"generations-arm/":"solutions-arm/")+name+".bin");
   return new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
 }
 async function preview(name,faces,pitch){
@@ -64,7 +80,7 @@ export async function openStudy(params){
       geometry:t=>preview(t.family,faces,study.pitch),
       layers:key=>{
         const row=[study.base,...study.rows].find(t=>t.independent?.meshKey===key);
-        const dir=row===study.base?"convergence-arm/":"solutions-arm/";
+        const dir=row===study.base?"convergence-arm/":folder(row);
         return Promise.all(row.independent.convergence.levels.map(async(_,i)=>(await fetchAsset(dir+key+i+".bin")).arrayBuffer()));
       }};
   }
@@ -105,14 +121,14 @@ export async function openStudy(params){
     }else if(action.type==="screen"){
       const {family}=action;
       try{
-        const {record,item,payload}=await screen(m,run,source,file,family,signal,progress);
+        const {record,item,payload}=await screen(m,run,source,file,family,signal,progress,action.plan,next.rows);
         next.rows.push(record);
         files.push([record.id,payload]);
         record.candidate=item;
       }catch(e){
         signal.throwIfAborted();
         if(!/fold|face inverted|locked surface|protected cell|disconnected|pinched|control path|control points|cage region|cage is locked/i.test(e.message))throw e;
-        next.rows.push({family,reasons:[e.message],failed:true});
+        next.rows.push({...action.plan,family,reasons:[e.message],failed:true});
       }
     }else{
       const k=next.rows.findIndex(t=>t.family===action.family),row=next.rows[k];
@@ -125,18 +141,27 @@ export async function openStudy(params){
     project=await save(draft,files);
     study=sourceRow(project).search;
   }
+  async function extend(){
+    if(!active||nextAction(study))throw Error("Complete the current generation first.");
+    const children=breed(study);
+    if(!children.length)throw Error("Need two distinct eligible parent shapes.");
+    const draft=structuredClone(project);
+    (sourceRow(draft).search.generations??=[]).push(children);
+    project=await save(draft);
+    study=sourceRow(project).search;
+  }
   async function retain(t){
     if(!active||!t.independent||!t.candidate||verdict(study.base,t,run.brief).length||
-       !shortlist(study.rows).includes(t.family))throw Error("This option requires review.");
+       !shortlist(cohort(study,generation(t))).includes(t.family))throw Error("This option requires review.");
     const draft=structuredClone(project),items=draft.runs.find(r=>r.id===rid).items;
     if(items.some(x=>x.id===t.id))return;
     if(await digest((await read(t.id,true)).bytes)!==t.hash)throw Error("The verified STL changed.");
-    items.push({...t.candidate,independent:t.independent,solution:t.family});
+    items.push({...t.candidate,independent:t.independent,solution:t.family,solutionName:t.name&&"G"+generation(t)+" · "+t.name});
     sourceRow(draft).search.rows.find(r=>r.id===t.id).retained=true;
     project=await save(draft);
     study=sourceRow(project).search;
   }
-  return {get study(){return study;},active,auto:project.brief.autonomy===2,step,retain,
+  return {get study(){return study;},active,auto:project.brief.autonomy===2,step,retain,extend,
     layers:key=>read(key,true),
     geometry:async t=>{
       const data=t.family==="source"?file:await read(t.id,true);
