@@ -51,7 +51,7 @@ function solverTable(row,run,busy,active){
   const tb=$("dual").tBodies[0];
   tb.replaceChildren();
   $("dual").hidden=!report?.checks;
-  const issues=cautions(row,run.brief);
+  const issues=cautions(row,run.brief,run);
   const p=$("tetStatus");p.className=issues.length?"issue":"";
   if(!report?.checks){
     p.textContent=report?.error||"Use the exact finished STL for a separate tetrahedral solve. A local Python environment with NGSolve is required.";

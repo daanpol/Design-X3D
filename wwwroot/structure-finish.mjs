@@ -108,3 +108,12 @@ export function compareContacts(base,next){
     return {faces:list.length,removed:remaining.size,added:extra};
   });
 }
+
+// Compare in the parent's frame. A saved child may become a new reference
+// after its envelope moves by whole cells, so keep its own local face keys.
+// Grid audits instead reuse a prescribed origin for both solves.
+export function contactSnapshot(fine,contacts,frame,reference,local){
+  const relative=contactKeys(fine,contacts,frame?.origin);
+  return {comparison:reference?compareContacts(reference,relative):null,
+    keys:local&&frame?contactKeys(fine,contacts):relative};
+}

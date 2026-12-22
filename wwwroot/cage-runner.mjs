@@ -2,6 +2,7 @@ import {trial,auditGrid} from "./study-runner.mjs";
 import {read} from "./projects.mjs";
 import {interfaceIssues} from "./studio.mjs";
 import {settings,judge,signedMotion,loadIssues} from "./cage-search.mjs";
+import {organicSettings,missesFor} from "./organic.mjs";
 
 async function shape(data,signal){
   signal.throwIfAborted();
@@ -42,7 +43,7 @@ export async function initialWrap(m,run,parent,mesh,signal,progress){
 }
 
 export function retries(run,row,allowance){
-  return (run.cageTrials||[]).filter(t=>t.from===row.id&&t.allowance===allowance&&!t.to).length;
+  return (run.cageTrials||[]).filter(t=>!t.strategy&&t.from===row.id&&t.allowance===allowance&&!t.to).length;
 }
 
 // Check sensitivity to discretisation before admitting a provisional win.
@@ -73,36 +74,42 @@ async function crossCheck(m,root,bytes,record,limit,cache,signal,progress){
 
 // Compare to the starting wrap on every pass, including after reload.
 // Otherwise small increases in stress could compound across iterations.
-export async function advance({m,run,row,mesh,file,allowance,cache},signal,progress){
+export async function advance({m,run,row,mesh,file,allowance,cache,evolve},signal,progress){
   const started=performance.now();
   const root=row.cageStep?file.base.row:row;
   const origin=row.cageStep?file.base.cage:file.cage;
   const depth=row.cageStep?.depth??0;
-  const misses=retries(run,row,allowance);
-  const params=settings(depth,misses);
+  const misses=evolve?missesFor(run,row,allowance,evolve):retries(run,row,allowance);
+  const params=evolve?organicSettings(depth,misses,evolve):settings(depth,misses);
   const record={root:root.id,from:row.id,depth:depth+1,allowance,params};
+  if(evolve)record.strategy=params.strategy;
   progress("Sampling the last stress field and moving the control points…");
   const {g,zones,s}=m;
-  let result;
+  let result,trace;
   try{
     const fit=await shape({m:{g,zones,s:{voids:s.voids,surfacePaint:s.surfacePaint}},
       cage:file.cage,mesh,stress:file.fields.stress,origin,settings:params},signal);
     record.audit=fit.audit;
+    // Keep attempted positions even when a downstream lock or solve rejects
+    // the proposal. Rejected geometry never becomes an exportable part.
+    if(evolve)trace=Float64Array.from(fit.cage.points.flat());
     result=await verify(m,run,root,fit,signal,progress);
   }catch(e){
     signal.throwIfAborted();
-    if(!/cage folds|face inverted|locked surface changed|protected cell centres missing/i.test(e.message))throw e;
-    return {record:{...record,reasons:[e.message]}};
+    if(!/cage folds|face inverted|locked surface changed|protected cell centres missing|disconnected shells|pinched mesh vertex/i.test(e.message))throw e;
+    return {record:{...record,reasons:[e.message]},trace};
   }
   const {item}=result;
+  if(evolve)record.contacts=item.verification.comparison;
   const decision=judge(root,row,item,run.brief.loads,allowance);
   Object.assign(record,decision,{mass:item.mass,move:item.move,peak:item.peak,turn:item.verification.surface.turn,
     checks:item.checks,cells:item.verification.cells,locks:item.verification.locks,seconds:item.seconds});
   if(!record.reasons.length)await crossCheck(m,root,result.payload.bytes,record,run.brief.move,cache,signal,progress);
   record.seconds=item.seconds=(performance.now()-started)/1000;
-  if(record.reasons.length)return {record};
+  if(record.reasons.length)return {record,trace};
   record.to=item.id;
   const span=Math.max(...signedMotion(origin,result.payload.cage).map(Math.abs));
   item.cageStep={from:row.id,depth:record.depth,score:record.score,allowance,audit:record.audit,span};
-  return {record,result};
+  if(evolve)item.cageStep.strategy=params.strategy;
+  return {record,result,trace};
 }

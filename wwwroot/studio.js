@@ -12,9 +12,11 @@ import {workbench} from "./workbench.js";
 import {cageObj} from "./wrap.mjs";
 import {advance,initialWrap,retries} from "./cage-runner.mjs";
 import {panel,movement} from "./cage-panel.js";
+import {attemptsPerStep,missesFor} from "./organic.mjs";
+import {evolutionPanel,shapeControls} from "./evolution-panel.js";
 import {closedShell} from "./manifold.mjs";
 import {borePlan} from "./bores.mjs";
-import {cautions,independent} from "./trade-study.mjs";
+import {cautions,independent,isEvolution} from "./trade-study.mjs";
 import {tradePanel} from "./trade-panel.js";
 
 const $=id=>document.getElementById(id);
@@ -32,6 +34,11 @@ const log=(msg,warn=false)=>{put("feedback",msg);$("feedback").classList.toggle(
 let p,seed,m,view,run,row,file,mesh,controller,tool="orbit",pair=false;
 let browsing=false;
 let editing=false;
+const evolution=evolutionPanel(guard(async id=>{
+  await select(run.id,id);
+  pair=false;$("field").value="stress";draw();controls();
+  $("stage").scrollIntoView({block:"center"});
+}));
 const tradeView=tradePanel({
   open:guard(async id=>{await select(run.id,id);$("workspace").scrollIntoView({block:"start"});}),
   store:guard(async preferences=>{
@@ -88,7 +95,7 @@ function controls(){
   $("run").hidden=locked;
   $("run").disabled=false;
   const good=row&&current()&&row.kind==="smooth"&&row.checked&&!row.reasons.length&&
-    (run.brief.goal!=="frontier"||!cautions(row,run.brief).length);
+    (!(run.brief.goal==="frontier"||isEvolution(row,run))||!cautions(row,run.brief,run).length);
   $("accept").disabled=locked||!good||p.accepted===row?.id;
   put("accept",p.accepted&&p.accepted===row?.id?"Accepted ✓":"Accept selected");
   $("finishes").hidden=locked||!current()||row?.kind!=="voxel"||!!row.error;
@@ -121,6 +128,7 @@ function controls(){
       await select(run.id,id);
       if(field!=="change"||row.cageStep){$("field").value=field;draw();controls();}
     })});
+  evolution({run,row,file,g:m.g,visible:!$("cagePanel").hidden&&!editing,locked,active:current(),auto:p.brief.autonomy===2});
   if(file?.cage)$("refiner").hidden=true;
   if(editing){
     for(const id of ["galleryBar","gallery","refiner","section","legend","tools","field","against","compare"])$(id).hidden=true;
@@ -129,6 +137,7 @@ function controls(){
 function describe(){
   const b=p.brief,v=b.autonomy;
   $("peakBox").hidden=b.goal!=="frontier";
+  $("evoBox").hidden=b.goal!=="frontier"||v!==2;
   put("level",["Manual","Guided","Auto"][v]);
   put("policy",["Solve one budget. Select each finish yourself.","Review each step before running the next one.",
     b.goal==="surface"?"Compare the base solid with three blend radii. Recheck each surface and rank by normal turning.":"Compare three solid designs. Refine near the movement limit with up to two extra trials."][v]);
@@ -136,6 +145,7 @@ function describe(){
   put("locks",num(m.locks)+" locked cells · "+fmt(100*m.locks/m.g.xyz.length)+"% of source. Locked at every autonomy level.");
   if(b.goal==="gallery")put("policy",v===2?"Explore 20 layouts or develop four variations. Each distinct solid gets a fresh FEA. Allow about 1 GB of local storage for a full study. Stop to pause.":"Solve one layout per step. Choose a solid to verify or continue through the remaining designs.");
   if(b.goal==="frontier")put("policy",v===2?"Search five families, fit and adjust a cage, then check the recommended STL with NGSolve. Stop to pause.":"Advance one topology or finish at a time. Review the frontier and request the independent check on your selection.");
+  if(b.goal==="frontier"&&b.organic&&v===2)put("policy","Evolve the starting cage for up to six trials. Check the first and last wraps with NGSolve. Stop to pause.");
 }
 function loadEditor(){
   const cases=p.brief.loads;
@@ -174,12 +184,15 @@ function form(){
   $("name").value=p.name;
   $("goal").value=b.goal||"mass";
   $("peakLimit").value=b.peakLimit??"";
+  $("autoShape").value=b.organic?"organic":"classic";
   loadEditor();
   describe();
 }
 function values(){
   const b={...p.brief};
   b.goal=$("goal").value;
+  if(b.goal==="frontier"&&$("autoShape").value==="organic")b.organic=true;
+  else delete b.organic;
   if(b.goal==="frontier")b.peakLimit=+$("peakLimit").value||null;
   else delete b.peakLimit;
   for(const k of ["move","save","steps","keep","autonomy"])b[k]=+$(k).value;
@@ -413,6 +426,8 @@ async function select(id,itemId,persist=true,browse=!itemId){
   if(!busy()){
     const msg=row?.error||(row?.checked?"Finished surface rechecked against all load cases. Select Stress or Displacement to inspect.":run?"Select a topology to compare it with the original.":"Drag to orbit. Click a face with Lock patch or Add pad to make a protected edit.");
     if(row?.reasons.length)log("Outside brief · "+row.reasons.join(" · "),true);
+    else if(isEvolution(row,run)&&cautions(row,run.brief,run).length)
+      log("Independent check needs review · "+cautions(row,run.brief,run).join(" · "),true);
     else log(msg);
   }
 }
@@ -463,7 +478,7 @@ async function generate(signal,finish,from){
       frame:anchor.verification.frame,areaRatios:anchor.verification.areaRatios
     }}:undefined;
     const preferences=p.brief.goal==="frontier"?planned():undefined;
-    await update(d=>d.runs.push({id,baseline,brief:d.brief,edits:d.edits.length,items:[],from,anchor:reference,preferences,quick:["sculpt","optimise"].includes(p.demo)&&!p.runs.length}));
+    await update(d=>d.runs.push({id,baseline,brief:d.brief,edits:d.edits.length,items:[],from,anchor:reference,preferences,quick:["sculpt","optimise","evolve"].includes(p.demo)&&!p.runs.length}));
     await select(id);
     next=step();
   }
@@ -585,14 +600,16 @@ async function openTool(mode,verify=false){
   }catch(e){await close();log(e.message,true);}
 }
 
-async function optimiseCage(signal,example=false,automatic=false){
+async function optimiseCage(signal,example=false,automatic=false,evolve=null){
   if(!current()||!row?.checked||!$("rise").reportValidity())return;
   const allowance=automatic?2:+$("rise").value;
-  const budget=automatic?Math.max(0,2-(run.cageTrials?.length||0)):p.brief.autonomy===2?+$("attempts").value:1;
-  async function recordTrial(result,record){
+  const budget=automatic?Math.max(0,(evolve?6:2)-(run.cageTrials?.length||0)):p.brief.autonomy===2?+$("attempts").value:1;
+  async function recordTrial(result,record,trace){
     signal.throwIfAborted();
     const id=run.id;
     if(result&&["gallery","frontier"].includes(run.brief.goal))result.item.preview=thumbnail(m.g,result.payload);
+    const files=result?[[result.item.id,result.payload]]:[];
+    if(trace){record.trace=uuid();files.push([record.trace,trace]);}
     await update(d=>{
       const study=d.runs.find(r=>r.id===id);
       if(record)(study.cageTrials??=[]).push(record);
@@ -600,7 +617,7 @@ async function optimiseCage(signal,example=false,automatic=false){
         study.items.push(result.item);
         d.selected={id,itemId:result.item.id,browse:false};
       }
-    },result?.item.id,result?.payload);
+    },files);
     if(result)await select(id,result.item.id,false,false);
     else controls();
   }
@@ -609,34 +626,40 @@ async function optimiseCage(signal,example=false,automatic=false){
     await recordTrial(start);
   }
   if(!file?.cage)return;
+  const start=row.cageStep?run.items.find(i=>i.id===row.reference):row;
+  if(evolve&&!start.independent?.checks)await verifySelected(signal,start);
   if(!mesh)mesh=readStl(file.bytes);
   let count=0,improved=0,reason="";
   const cache=new Map();
-  for(;count<budget&&retries(run,row,allowance)<3;count++){
+  const stalled=()=>evolve?missesFor(run,row,allowance,evolve)>=attemptsPerStep:retries(run,row,allowance)>=3;
+  for(;count<budget&&!stalled();count++){
     signal.throwIfAborted();
     const progress=t=>log("Cage trial "+(count+1)+" / "+budget+" · "+t);
-    const {record,result}=await advance({m,run,row,mesh,file,allowance,cache},signal,progress);
-    await recordTrial(result,record);
+    const {record,result,trace}=await advance({m,run,row,mesh,file,allowance,cache,evolve},signal,progress);
+    await recordTrial(result,record,trace);
     if(result)improved++;
     reason=record.reasons.join(" · ");
   }
   signal.throwIfAborted();
+  if(evolve&&row.cageStep&&!row.independent?.checks)await verifySelected(signal);
   if(row.cageStep&&example){$("field").value="change";draw();controls();}
+  const alerts=evolve?cautions(row,run.brief,run):[];
   log(count+" trial"+(count===1?"":"s")+" · "+improved+" improvement"+(improved===1?"":"s")+" saved. "+
-    (reason?"Last trial rejected · "+reason+". ":"")+
-    (row.cageStep?"Inspect Cage movement or Stress before accepting.":"Starting wrap unchanged."),!improved);
+    (stalled()?"Search stalled. ":reason?"Last trial rejected · "+reason+". ":"")+
+    (alerts.length?"Independent check needs review · "+alerts.join(" · "):row.cageStep?"Inspect Cage movement or Stress before accepting.":"Starting wrap unchanged."),!improved||!!alerts.length);
 }
 
-async function verifySelected(signal){
-  if(!row?.checked||!file?.bytes||!current())throw Error("Select a finished solid under the current brief.");
-  const id=row.id,rid=run.id;
+async function verifySelected(signal,target=row){
+  if(!target?.checked||!file?.bytes||!current())throw Error("Select a finished solid under the current brief.");
+  const id=target.id,rid=run.id;
+  const bytes=target===row?file.bytes:(await read(id,true)).bytes;
   log("NGSolve · remeshing the finished STL and checking all load cases. This can take several minutes.");
   let report;
-  try{report=await independent(m,file.bytes,signal);}
+  try{report=await independent(m,bytes,signal);}
   catch(e){signal.throwIfAborted();report={error:e.message};}
   signal.throwIfAborted();
   await update(d=>{d.runs.find(r=>r.id===rid).items.find(t=>t.id===id).independent=report;});
-  const issues=cautions(row,run.brief);
+  const issues=cautions(run.items.find(t=>t.id===id),run.brief,run);
   review();controls();
   log(issues.length?"Independent check needs review · "+issues.join(" · "):
     "NGSolve finished · "+num(report.cells)+" tetrahedra. Review the two solver results before accepting.",!!issues.length);
@@ -653,26 +676,33 @@ async function completeStudy(signal){
     await select(rid,existing?.id||root);
     let note="";
     try{
-      await optimiseCage(signal,!existing,true);
+      await optimiseCage(signal,!existing,true,run.brief.organic?{}:null);
     }catch(e){
       signal.throwIfAborted();
       if(/storage|newer revision/i.test(e.message))throw e;
       note=e.message;
     }
     signal.throwIfAborted();
-    await saveStage({polished:true,polishNote:note});
+    await saveStage({polished:true,polishNote:note,evolved:run.brief.organic&&file?.cage?row.id:undefined});
   }
   const best=winner(run);
-  await select(rid,best.id);
+  if(best.id!==row.id)await select(rid,best.id);
+  if(!row.independent)await verifySelected(signal);
+  if(run.evolved&&run.evolved!==row.id)await select(rid,run.evolved);
   pair=false;$("field").value="stress";draw();
-  if(!row.independent?.checks)await verifySelected(signal);
+  if(!row.independent)await verifySelected(signal);
   signal.throwIfAborted();
   await saveStage({completed:true});
+  if(run.evolved){
+    const issues=cautions(row,run.brief,run);
+    log("Showing the last retained wrap · "+(row.cageStep?.depth??0)+" improvements. "+
+      (issues.length?"Review · "+issues.join(" · "):"Finished STL checked by WebGPU and NGSolve. Replay the trials below."),!!issues.length);
+  }
 }
 
 async function start(){
   const url=new URL(location.href),id=url.searchParams.get("project"),toolDemo=["wrap","sculpt"].find(k=>url.searchParams.get(k)==="1");
-  const demo=url.searchParams.get("frontier")==="1"?"frontier":url.searchParams.get("optimise")==="1"?"optimise":toolDemo?"sculpt":url.searchParams.get("gallery")==="1"?"gallery":url.searchParams.get("refine")==="1"?"surface":url.searchParams.get("demo")==="1";
+  const demo=url.searchParams.get("evolve")==="1"?"evolve":url.searchParams.get("frontier")==="1"?"frontier":url.searchParams.get("optimise")==="1"?"optimise":toolDemo?"sculpt":url.searchParams.get("gallery")==="1"?"gallery":url.searchParams.get("refine")==="1"?"surface":url.searchParams.get("demo")==="1";
   const list=(await read()).sort((a,b)=>b.updated-a.updated);
   p=id?list.find(x=>x.id===id):demo?list.find(x=>x.demo===demo):url.searchParams.has("new")?null:list[0];
   if(id&&!p)throw Error("Project not found in this browser. Open Workspace to see local projects.");
@@ -683,6 +713,7 @@ async function start(){
     if(demo==="gallery")example.sourceName="Arm · design families";
     if(demo==="sculpt")example.sourceName="Arm · surface tools";
     if(demo==="optimise")example.sourceName="Arm · cage optimisation";
+    if(demo==="evolve")example.sourceName="Arm · shape evolution";
     p=await create(example,demo);
     list.unshift(p);
   }
@@ -709,6 +740,9 @@ async function start(){
   $("sculpt").onclick=()=>openTool("sculpt");
   $("rise").oninput=controls;
   $("optimise").onclick=()=>task(signal=>optimiseCage(signal));
+  $("evolve").onclick=()=>task(signal=>optimiseCage(signal,false,false,shapeControls()));
+  $("evoCheck").onclick=()=>task(verifySelected);
+  for(const id of ["thickness","bend","fillet"])$(id).onchange=controls;
   $("wire").onclick=()=>{
     $("wire").setAttribute("aria-pressed",$("wire").getAttribute("aria-pressed")!=="true");draw();
   };
@@ -739,7 +773,7 @@ async function start(){
   };
   $("accept").onclick=guard(async()=>{
     if(!current()||row?.kind!=="smooth"||!row.checked||row.reasons.length)return;
-    if(run.brief.goal==="frontier"&&cautions(row,run.brief).length)return;
+    if((run.brief.goal==="frontier"||isEvolution(row,run))&&cautions(row,run.brief,run).length)return;
     const id=row.id;
     await update(d=>d.accepted=id);
     tree();controls();log("Accepted as the project reference. The original, edits and alternatives are still available.");
@@ -771,7 +805,7 @@ async function start(){
   $("report").onclick=guard(()=>{
     const {g,s,features}=seed;
     const source={name:seed.sourceName,url:seed.sourceUrl,dims:g.dims,origin:g.origin,pitch:g.h,features,s};
-    download("design-review.json",JSON.stringify({version:"0.28",source,project:p},(k,v)=>k==="preview"||k==="flags"?undefined:v,2),"application/json");
+    download("design-review.json",JSON.stringify({version:"0.29",source,project:p},(k,v)=>k==="preview"||k==="flags"?undefined:v,2),"application/json");
   });
   $("send").onclick=()=>task(handoff);
   await select(p.selected?.id,p.selected?.itemId,false,!!(demo==="gallery"||p.selected?.browse));

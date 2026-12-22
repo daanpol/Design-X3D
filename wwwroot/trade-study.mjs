@@ -2,6 +2,7 @@ import {frontier} from "./pareto.mjs";
 import {designs,buildRoute} from "./families.mjs";
 import {regions,dirs} from "./volume.mjs";
 import {digest} from "./seat-record.mjs";
+import {post} from "./local-job.mjs";
 
 export const objectives=[
   ["mass","Mass","g",1],["move","Motion","mm",5],["peak","Peak","MPa",2],
@@ -85,24 +86,35 @@ export async function independent(m,bytes,signal){
   const header=new TextEncoder().encode(JSON.stringify(job));
   const prefix=new DataView(new ArrayBuffer(4));
   prefix.setUint32(0,header.byteLength,true);
-  const response=await fetch("/structure/independent",{method:"POST",signal,headers:{
-    "Content-Type":"application/octet-stream","X-Design-Run":"1"},body:new Blob([prefix.buffer,header,bytes])});
-  if(!response.ok)throw Error(await response.json().catch(()=>"Independent solver unavailable. Check your installation."));
+  const response=await post("/structure/independent",new Blob([prefix.buffer,header,bytes]),signal,"application/octet-stream");
   const report=await response.json();
   validateCheck(job,report);
   return report;
 }
 
-export function cautions(item,brief){
+export function isEvolution(item,run){
+  return !!(item?.cageStep&&(item.cageStep.strategy||run?.cageTrials?.some(t=>t.to===item.id&&t.strategy)));
+}
+
+export function cautions(item,brief,run){
   const report=item.independent;
   if(!report)return ["P2 check pending"];
   if(report.error)return [report.error];
   const issues=[];
+  const evolved=isEvolution(item,run);
+  const initial=evolved&&run?.items.find(i=>i.id===item.reference)?.independent?.checks;
+  if(evolved&&!initial)issues.push("Starting wrap needs an independent check");
   report.checks.forEach((c,i)=>{
     const label="LC"+(i+1);
     if(c.maxMove>brief.move)issues.push(label+" P2 motion exceeds the brief");
     if(Math.abs(c.maxMove/item.checks[i].maxMove-1)>.2)issues.push(label+" solver motions differ by over 20%");
     if(brief.peakLimit&&c.peak>brief.peakLimit)issues.push(label+" P2 peak exceeds the brief");
+    if(initial?.[i]){
+      const base=initial[i],cap=item.cageStep.allowance;
+      if(c.maxMove>base.maxMove)issues.push(label+" P2 motion increased");
+      if(c.peak>base.peak*(1+cap/100))
+        issues.push(label+" P2 peak rose "+((c.peak/base.peak-1)*100).toFixed(1)+"% (limit "+cap+"%)");
+    }
   });
   return issues;
 }

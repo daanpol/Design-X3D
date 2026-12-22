@@ -4,6 +4,8 @@ import {read} from "./projects.mjs";
 import {guide,compareRoute,routes} from "./families.mjs";
 import {preferenceFor,patchCheck} from "./sculpt.mjs";
 import {readStl} from "./mesh.js";
+import {post} from "./local-job.mjs";
+export {post};
 
 function solve(data,signal,progress){
   signal.throwIfAborted();
@@ -26,25 +28,6 @@ function solve(data,signal,progress){
 }
 export function auditGrid({s,g},bytes,frame,keys,signal){
   return solve({s,g,bytes,frame,keys,res:240,verify:true,audit:true},signal,()=>{});
-}
-export async function post(url,body,signal,type="application/json"){
-  let response;
-  for(let attempt=0;;attempt++){
-    signal.throwIfAborted();
-    response=await fetch(url,{method:"POST",body,signal,headers:{"X-Design-Run":"1","Content-Type":type}});
-    // The local PicoGK gate returns 409 before taking ownership of a
-    // structural job. Never replay a failed solve or an ambiguous POST.
-    if(url!=="/structure/finish"||response.status!==409||attempt===10)break;
-    await response.body?.cancel();
-    await new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>{signal.removeEventListener("abort",stop);resolve();},Math.min(2000,250*(attempt+1)));
-      function stop(){clearTimeout(timer);reject(signal.reason);}
-      if(signal.aborted)stop();
-      else signal.addEventListener("abort",stop,{once:true});
-    });
-  }
-  if(!response.ok)throw Error(await response.json().catch(()=>"Local generator unavailable."));
-  return response;
 }
 export async function trial(m,run,step,signal,progress,masks=new Map(),staged=null){
   const {g,s,zones,features}=m;
@@ -96,7 +79,8 @@ export async function trial(m,run,step,signal,progress,masks=new Map(),staged=nu
       step.reference?run.items.find(i=>i.id===step.reference):null;
     const previous=base?await read(base.id,true):null;
     const frame=base?.verification.frame;
-    const legacy=base&&!previous.keys?{bytes:previous.bytes,res:Math.round(Math.max(...base.span)/base.verification.pitch)}:null;
+    const legacy=base&&(!previous.keys||!previous.localKeys)
+      ?{bytes:previous.bytes,res:frame?240:Math.round(Math.max(...base.span)/base.verification.pitch)}:null;
     const {verification:v,fields,keys}=await solve({s,g,bytes,verify:true,res:resFine,overlay:true,mill,bores,
       frame,keys:previous?.keys,legacy},signal,progress);
     if(s.surfacePaint){
@@ -121,7 +105,7 @@ export async function trial(m,run,step,signal,progress,masks=new Map(),staged=nu
     Object.assign(item,{engine:v.engine,checks:v.checks,span:v.span,hidden:v.hidden,
       verification:v,checked:true,unmapped:fields.misses});
     if(v.missing)throw Error(v.missing+" protected cell centres missing. Keep the voxel design or refine the mesh.");
-    payload={bytes,fields,keys};
+    payload={bytes,fields,keys,localKeys:true};
   }else throw Error("Generative studies require solid geometry.");
   signal.throwIfAborted();
   item.peak=Math.max(...item.checks.map(c=>c.peak));

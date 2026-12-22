@@ -45,9 +45,10 @@ export async function save(p,key,value){
 export async function create(seed,demo=false){
   const id=crypto.randomUUID(),brief=defaults(seed.s);
   if(demo)brief.autonomy=2;
-  if(demo==="frontier"){
+  if(demo==="frontier"||demo==="evolve"){
     brief.keep=48;
     brief.goal="frontier";
+    if(demo==="evolve")brief.organic=true;
     brief.save=30;
     brief.move=.25;
     brief.peakLimit=null;

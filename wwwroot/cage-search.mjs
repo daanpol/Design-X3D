@@ -88,7 +88,7 @@ export function direction(m,cage,mesh,stress,origin=cage){
   const demand=load.map(x=>Math.tanh(2*(x/avg-1)));
   const lap=p.map((v,i)=>near[i].reduce((s,j)=>s+dot(diff(p[j],v),normals[i]),0)/(h*near[i].length));
   const balance=mean(demand),shrink=mean(lap);
-  return {free,normals,demand: demand.map((x,i)=>free[i]?x-balance:0),lap:lap.map(x=>x-shrink)};
+  return {free,normals,load,near,weights,demand: demand.map((x,i)=>free[i]?x-balance:0),lap:lap.map(x=>x-shrink)};
 }
 
 export function propose(cage,origin,field,{gain=.28,trim=.12,fair=.55}={}){
@@ -96,7 +96,7 @@ export function propose(cage,origin,field,{gain=.28,trim=.12,fair=.55}={}){
   const audit={frozen:0,grow:0,trim:0,max:0};
   const moved=points.map((v,i)=>{
     if(!free[i]){audit.frozen++;return v.slice();}
-    const step=h*free[i]*clamp(gain*(demand[i]-trim)+fair*lap[i],-.4,.4);
+    const step=h*free[i]*clamp(field.offset?.[i]??(gain*(demand[i]-trim)+fair*lap[i]),-.4,.4);
     const delta=diff(v,origin.points[i]).map((x,k)=>x+step*normals[i][k]);
     const factor=Math.min(1,.85*h/(Math.hypot(...delta)||1e-12));
     const next=delta.map((x,k)=>origin.points[i][k]+factor*x);

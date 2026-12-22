@@ -4,7 +4,7 @@ import {gpuSolver} from "./elastic-gpu.mjs";
 import {voxelise,regions,lookup} from "./volume.mjs";
 import {extent,projectField} from "./surface-field.mjs";
 import {millAccess} from "./studio.mjs";
-import {remapContacts,contactKeys,compareContacts} from "./structure-finish.mjs";
+import {remapContacts,contactKeys,contactSnapshot} from "./structure-finish.mjs";
 import {readStl} from "./mesh.js";
 import {turning,inspectBore} from "./fairness.mjs";
 import {closedShell} from "./manifold.mjs";
@@ -16,7 +16,7 @@ self.onmessage=async({data:{g,s,bytes,res,verify,overlay,audit,mill,bores=[],fra
       // Older local projects predate contact snapshots. Recover the exact
       // base grid from their saved STL and recorded verification pitch.
       if(legacy){
-        const base=voxelise(readStl(legacy.bytes),legacy.res,1800000,true);
+        const base=voxelise(readStl(legacy.bytes),legacy.res,1800000,true,frame);
         frame={origin:base.origin,h:base.h};
         keys=contactKeys(base,remapContacts(g,regions(g,s),base));
       }
@@ -25,8 +25,7 @@ self.onmessage=async({data:{g,s,bytes,res,verify,overlay,audit,mill,bores=[],fra
       const fine=voxelise(mesh,res,1800000,true,frame);
       const surface=overlay?{...turning(mesh),bores:bores.map(b=>inspectBore(mesh,b))}:undefined;
       const contacts=remapContacts(g,regions(g,s),fine);
-      const footprint=overlay||audit?contactKeys(fine,contacts,frame?.origin):null;
-      const comparison=keys?compareContacts(keys,footprint):null;
+      const {keys:savedKeys,comparison}=overlay||audit?contactSnapshot(fine,contacts,frame,keys,overlay):{};
       const p=problem(fine,s,contacts);
       if(s.engine==="cpu")throw Error("Select WebGPU to check a fine surface.");
       gpu=await gpuSolver(p,true);
@@ -49,7 +48,7 @@ self.onmessage=async({data:{g,s,bytes,res,verify,overlay,audit,mill,bores=[],fra
           if(lookup(fine,...coord)<0)missing++;
         }
       }
-      postMessage({fields:overlay?projectField(mesh,fine,stress,motion):undefined,keys:footprint,
+      postMessage({fields:overlay?projectField(mesh,fine,stress,motion):undefined,keys:savedKeys,
         verification:{engine:gpu.label,checks,areaRatios:contacts.areaRatios,span:extent(mesh),missing,surface,shell,
         frame:{h:fine.h,origin:fine.origin},comparison,
         hidden:mill?millAccess(fine,new Uint8Array(p.n).fill(1)):0,

@@ -64,7 +64,7 @@ export function panel({run,row,active,locked,auto,choose}){
   }
 }
 
-function signedColour(t){
+export function signedColour(t){
   const end=t<0?[.07,.36,1]:[1,.26,.045];
   return [.83,.9,.91].map((c,k)=>c+(end[k]-c)*Math.abs(t));
 }

@@ -126,6 +126,33 @@
     <div id="benchStats" hidden></div>
     </div>
     <div id="feedback" role="status">Opening local workspace…</div>
+    <section id="evolution" hidden>
+      <div class="row"><h2>Shape evolution</h2><small id="evoState"></small></div>
+      <div id="evoBody">
+        <div id="evoStage">
+          <canvas id="evoCanvas" aria-label="Orbit the uncut subdivision cage, coloured by control point movement"></canvas>
+          <div class="row"><span id="evoKey"></span><button id="evoWire" aria-pressed="false">Cage lines</button></div>
+        </div>
+        <div id="evoReadout">
+          <small id="evoStep"></small>
+          <div id="evoValues"></div>
+          <p id="evoAudit"></p>
+          <p id="evoReason"></p>
+          <button id="evoOpen">Inspect finished STL ↑</button>
+        </div>
+      </div>
+      <div class="row" id="evoTimeline">
+        <button id="evoPlay">▶ Replay</button>
+        <input id="evoSeek" type="range" min="0" max="1" value="0" aria-label="Trial to inspect">
+        <div id="evoTicks" class="row"></div>
+      </div>
+      <p>Uncut cage at actual scale. Blue moves inward, orange outward from the previous saved step. Values are from finished STL checks. In-between frames are visual only.</p>
+      <div id="evoChecks">
+        <div class="row"><h2>Starting wrap → last retained step</h2><button id="evoCheck">Check selected STL</button></div>
+        <div class="overflow"><table><thead><tr><th>Solver</th><th>Case</th><th>Motion · mm</th><th>Change</th><th>Peak · MPa</th><th>Change</th></tr></thead><tbody id="evoCompare"></tbody></table></div>
+        <p id="evoCaution"></p>
+      </div>
+    </section>
     <section id="trades" hidden>
       <div class="row"><h2>Design frontier</h2><span id="tradeCount"></span><button id="pickBest">Show GPU choice</button></div>
       <div id="alternatives"></div>
@@ -168,6 +195,13 @@
         </select>
         <button id="optimise">Optimise cage →</button>
       </div>
+      <div class="row" id="evoTools">
+        <label>Rib thickness <select id="thickness"><option value="0">Off</option><option value="0.5">Half</option><option value="1" selected>Full</option></select></label>
+        <label>Bending <select id="bend"><option value="0">Off</option><option value="0.7" selected>Moderate</option><option value="1">Full</option></select></label>
+        <label>Junction blend <select id="fillet"><option value="0">Off</option><option value="1" selected>Normal</option><option value="2">Strong</option></select></label>
+        <button id="evolve">Evolve shape →</button>
+      </div>
+      <p id="evoNote"></p>
       <div id="sequence" class="row"></div>
       <div id="gains"></div>
       <p id="cageNote"></p>
@@ -201,6 +235,7 @@
         <label>Project name<input id="name" maxlength="60" required></label>
         <label>Study goal<select id="goal"><option value="frontier">Pareto design search</option><option value="gallery">Explore design families</option><option value="mass" selected>Lightest solid</option><option value="surface">Smoothest surface</option></select></label>
         <label id="peakBox" hidden>Peak ceiling · MPa (optional)<input id="peakLimit" type="number" min=".001" step="any" placeholder="No limit"></label>
+        <label id="evoBox" hidden>Automatic refinement<select id="autoShape"><option value="classic">Standard · 2 trials</option><option value="organic">Evolve shape · up to 6 trials</option></select></label>
         <div class="pair">
           <label>Save at least %<input id="save" type="number" required min="1" max="95" step="any"></label>
           <label>Max motion mm<input id="move" type="number" required min=".000001" max="1000" step="any"></label>
@@ -237,6 +272,6 @@
     </form>
   </aside>
 </main>
-<footer><span>Design X3D · 0.28</span><span>Linear elastic screening only · Review fits, manufacturing and strength separately.</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/studio.md">Method ↗</a></footer>
+<footer><span>Design X3D · 0.29</span><span>Linear elastic screening only · Review fits, manufacturing and strength separately.</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/studio.md">Method ↗</a></footer>
 </body>
 </html>
