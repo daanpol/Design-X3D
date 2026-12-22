@@ -1,4 +1,6 @@
-# Design X3D · v0.29
+# Design X3D · v0.30
+
+[Inspect the recorded mesh refinement study](http://127.0.0.1:5230/convergence.html) on both versions of the arm. Switch loads, compare the four tetrahedral meshes and zoom to a peak. Studio now refines locally when WebGPU and NGSolve disagree. An unresolved stress peak keeps the design on hold. [Method, thresholds and tests](docs/convergence.md).
 
 [Replay stress-driven shape evolution](http://127.0.0.1:5230/studio.html?evolve=1) on the three-bore arm or enable **Evolve shape** on a fitted cage. Inspect where the solid grows, trims and bends, see rejected trials roll back, then compare the starting and final finished STLs with two FEA solvers. [Workflow, checks and limitations](docs/evolution.md).
 

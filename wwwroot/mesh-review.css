@@ -1,0 +1,34 @@
+#meshBar{font-size:12px;color:var(--muted);gap:8px;margin-top:12px}
+#meshBar button{padding:5px 10px}
+.mesh-review{padding:16px;border:1px solid var(--line);border-radius:11px;background:white;margin-top:12px;min-width:0}
+.mr-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.mr-row h2{margin:0}
+.mr-row select{margin-left:auto}
+.mr-status{border:1px solid currentColor;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:600}
+.mr-layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(205px,27%,265px);gap:20px;margin-top:14px}
+.mr-view{position:relative;overflow:hidden;border-radius:8px;background:radial-gradient(ellipse at 42% 45%,#fcffff,#e1e9ec);min-height:310px}
+.mr-view canvas{cursor:grab;height:100%;width:100%;position:absolute;inset:0;touch-action:none}
+.mr-marker{pointer-events:none;position:absolute;transform:translate(-50%,-50%);border:2px solid white;box-shadow:0 0 0 2px #e6591b,0 1px 5px 2px #1f2c3155;border-radius:100%;width:19px;height:19px}
+.mr-scale,.mr-buttons{position:absolute;left:12px;top:10px;display:flex;gap:6px}
+.mr-scale{background:#fffd;align-items:center;font:12px var(--mono);pointer-events:none;padding:4px 10px;white-space:pre;border-radius:5px}
+.mr-scale:before{content:"0";order:-2}
+.mr-scale:after{content:"";order:-1;width:85px;height:7px;background:linear-gradient(90deg,#1f3885,#0a9cdb,#1ad6b5,#ffd93b,#f73b14);border-radius:4px}
+.mr-buttons{top:auto;bottom:10px}
+.mesh-review button{font:600 12px "Segoe UI",sans-serif;padding:5px 10px}
+.mr-info{align-self:center;min-width:0}
+.mr-values{margin:8px 0}
+.mr-values .mr-row{font-size:13px;justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0}
+.mr-values b{font:600 15px var(--mono)}
+.mr-info svg{width:100%;display:block;max-height:120px}
+.mr-info text{font:12px var(--mono);text-anchor:middle;fill:#375259}
+.mr-desc{font-size:12px;color:var(--muted);margin:7px 0}
+.mesh-review table{margin-top:12px}
+.mesh-review table :is(td,th){padding:6px 7px;text-align:right;font-size:12px}
+.mesh-review td{font:13px var(--mono)}
+.mesh-review table :is(th,td):first-child{text-align:left}
+.mesh-review tr{cursor:default}
+.mr-selected{background:#eef8f6}
+.mr-source{font:11px var(--mono)}
+.mr-diagnosis{font-size:13px;font-weight:600;color:#2d4545;margin-top:12px}
+@media(max-width:1150px){#workspace .mr-layout{grid-template-columns:1fr}}
+@media(max-width:720px){.mr-layout{grid-template-columns:1fr}.mr-row select{margin-left:0}.mr-view{min-height:275px}.mesh-review{padding:11px}.mr-info svg{max-height:105px}}

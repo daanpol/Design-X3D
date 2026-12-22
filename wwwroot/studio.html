@@ -7,6 +7,7 @@
   <link rel="icon" href="mark.svg">
   <link rel="stylesheet" href="studio.css">
   <link rel="stylesheet" href="trade-study.css">
+  <link rel="stylesheet" href="mesh-review.css">
   <script type="module" src="studio.js"></script>
 </head>
 <body>
@@ -126,6 +127,8 @@
     <div id="benchStats" hidden></div>
     </div>
     <div id="feedback" role="status">Opening local workspace…</div>
+    <div id="meshBar" class="row" hidden><span id="meshNote"></span><button id="refineP2">Refine P2 mesh →</button></div>
+    <section id="meshPanel" hidden></section>
     <section id="evolution" hidden>
       <div class="row"><h2>Shape evolution</h2><small id="evoState"></small></div>
       <div id="evoBody">
@@ -272,6 +275,6 @@
     </form>
   </aside>
 </main>
-<footer><span>Design X3D · 0.29</span><span>Linear elastic screening only · Review fits, manufacturing and strength separately.</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/studio.md">Method ↗</a></footer>
+<footer><span>Design X3D · 0.30</span><span>Linear elastic screening only · Review fits, manufacturing and strength separately.</span><a href="https://github.com/daanpol/Design-X3D/blob/main/docs/studio.md">Method ↗</a></footer>
 </body>
 </html>

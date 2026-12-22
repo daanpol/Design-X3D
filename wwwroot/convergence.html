@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mesh convergence · Design X3D</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="mesh-review.css">
+  <link rel="stylesheet" href="convergence.css">
+  <script type="module" src="convergence.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img src="mark.svg" width="32" height="32" alt="">Design X3D</a>
+  <nav><a href="studio.html">Workspace</a><a href="studio.html?evolve=1">Shape evolution</a><a aria-current="page" href="convergence.html">Mesh review</a></nav>
+  <span>v0.30</span>
+</header>
+<main id="evidence">
+  <div class="row">
+    <div><small>Recorded study &nbsp; / &nbsp; Three-bore arm</small><h1>Can we trust the stress peak?</h1></div>
+    <div id="parts" class="row"><button id="start">Starting wrap</button><button id="final" aria-pressed="true">Evolved · step 2</button></div>
+  </div>
+  <p id="subtitle">Loading the checked surfaces…</p>
+  <section id="meshPanel" hidden></section>
+  <section id="interpretation" hidden>
+    <div class="row"><h2>Why acceptance is on hold</h2><small>Same STL · same loads · finer elements</small></div>
+    <div id="insights"></div>
+    <p>The displacement settles, but the highest stress keeps rising at the fixed end. This can occur near a sharp transition or an idealised constraint. These runs cannot identify the physical cause or establish a safe peak value.</p>
+    <p>Each P2 sequence uses one tetrahedral approximation of the finished STL. Remeshing the original surface, changing the support model or changing the part can produce a different result. All levels preserve the tagged patches of their first mesh.</p>
+  </section>
+  <div class="row" id="foot">
+    <a class="btn" href="studio.html?evolve=1">Open the editable study ↗</a>
+    <a href="convergence-arm/results.json" download="Design-X3D-mesh-history.json">Numerical results ↓</a>
+    <a href="https://github.com/daanpol/Design-X3D/blob/main/docs/convergence.md">Method and limits ↗</a>
+  </div>
+</main>
+</body>
+</html>

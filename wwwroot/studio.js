@@ -18,6 +18,7 @@ import {closedShell} from "./manifold.mjs";
 import {borePlan} from "./bores.mjs";
 import {cautions,independent,isEvolution} from "./trade-study.mjs";
 import {tradePanel} from "./trade-panel.js";
+import {meshReview} from "./mesh-review.js";
 
 const $=id=>document.getElementById(id);
 const put=(id,t)=>$(id).textContent=t;
@@ -34,6 +35,8 @@ const log=(msg,warn=false)=>{put("feedback",msg);$("feedback").classList.toggle(
 let p,seed,m,view,run,row,file,mesh,controller,tool="orbit",pair=false;
 let browsing=false;
 let editing=false;
+const inspectMesh=meshReview($("meshPanel"));
+const needsIndependent=()=>run.brief.goal==="frontier"||isEvolution(row,run)||!!row.independent;
 const evolution=evolutionPanel(guard(async id=>{
   await select(run.id,id);
   pair=false;$("field").value="stress";draw();controls();
@@ -95,9 +98,9 @@ function controls(){
   $("run").hidden=locked;
   $("run").disabled=false;
   const good=row&&current()&&row.kind==="smooth"&&row.checked&&!row.reasons.length&&
-    (!(run.brief.goal==="frontier"||isEvolution(row,run))||!cautions(row,run.brief,run).length);
+    (!needsIndependent()||!cautions(row,run.brief,run).length);
   $("accept").disabled=locked||!good||p.accepted===row?.id;
-  put("accept",p.accepted&&p.accepted===row?.id?"Accepted ✓":"Accept selected");
+  put("accept",p.accepted&&p.accepted===row?.id?(good?"Accepted ✓":"Saved reference · review"):"Accept selected");
   $("finishes").hidden=locked||!current()||row?.kind!=="voxel"||!!row.error;
   const next=step();
   put("run",p.brief.autonomy===0?"Solve one topology →":p.brief.autonomy===1?
@@ -129,6 +132,12 @@ function controls(){
       if(field!=="change"||row.cageStep){$("field").value=field;draw();controls();}
     })});
   evolution({run,row,file,g:m.g,visible:!$("cagePanel").hidden&&!editing,locked,active:current(),auto:p.brief.autonomy===2});
+  const solid=row?.checked&&!editing&&!browsing;
+  $("meshBar").hidden=!solid;
+  $("refineP2").disabled=locked||!current();
+  const adaptive=solid&&row.independent?.convergence;
+  put("meshNote",adaptive?"View the mesh and load history below.":"Use local refinement to check stress peaks on the finished STL.");
+  inspectMesh(adaptive?row:null,key=>read(key,true));
   if(file?.cage)$("refiner").hidden=true;
   if(editing){
     for(const id of ["galleryBar","gallery","refiner","section","legend","tools","field","against","compare"])$(id).hidden=true;
@@ -426,7 +435,7 @@ async function select(id,itemId,persist=true,browse=!itemId){
   if(!busy()){
     const msg=row?.error||(row?.checked?"Finished surface rechecked against all load cases. Select Stress or Displacement to inspect.":run?"Select a topology to compare it with the original.":"Drag to orbit. Click a face with Lock patch or Add pad to make a protected edit.");
     if(row?.reasons.length)log("Outside brief · "+row.reasons.join(" · "),true);
-    else if(isEvolution(row,run)&&cautions(row,run.brief,run).length)
+    else if(row?.independent&&cautions(row,run.brief,run).length)
       log("Independent check needs review · "+cautions(row,run.brief,run).join(" · "),true);
     else log(msg);
   }
@@ -627,7 +636,7 @@ async function optimiseCage(signal,example=false,automatic=false,evolve=null){
   }
   if(!file?.cage)return;
   const start=row.cageStep?run.items.find(i=>i.id===row.reference):row;
-  if(evolve&&!start.independent?.checks)await verifySelected(signal,start);
+  if(evolve&&!start.independent?.convergence)await verifySelected(signal,start,true);
   if(!mesh)mesh=readStl(file.bytes);
   let count=0,improved=0,reason="";
   const cache=new Map();
@@ -641,7 +650,7 @@ async function optimiseCage(signal,example=false,automatic=false,evolve=null){
     reason=record.reasons.join(" · ");
   }
   signal.throwIfAborted();
-  if(evolve&&row.cageStep&&!row.independent?.checks)await verifySelected(signal);
+  if(evolve&&row.cageStep&&!row.independent?.convergence)await verifySelected(signal,row,true);
   if(row.cageStep&&example){$("field").value="change";draw();controls();}
   const alerts=evolve?cautions(row,run.brief,run):[];
   log(count+" trial"+(count===1?"":"s")+" · "+improved+" improvement"+(improved===1?"":"s")+" saved. "+
@@ -649,16 +658,33 @@ async function optimiseCage(signal,example=false,automatic=false,evolve=null){
     (alerts.length?"Independent check needs review · "+alerts.join(" · "):row.cageStep?"Inspect Cage movement or Stress before accepting.":"Starting wrap unchanged."),!improved||!!alerts.length);
 }
 
-async function verifySelected(signal,target=row){
+async function verifySelected(signal,target=row,force=false){
   if(!target?.checked||!file?.bytes||!current())throw Error("Select a finished solid under the current brief.");
   const id=target.id,rid=run.id;
-  const bytes=target===row?file.bytes:(await read(id,true)).bytes;
-  log("NGSolve · remeshing the finished STL and checking all load cases. This can take several minutes.");
+  force||=!!target.independent?.convergence||!!target.priorChecks?.some(c=>c.convergence);
+  if(isEvolution(target,run)){
+    const root=run.items.find(i=>i.id===target.reference);
+    if(!root.independent?.convergence&&!root.independent?.error)await verifySelected(signal,root,true);
+    force=true;
+  }
+  const bytes=id===row.id?file.bytes:(await read(id,true)).bytes;
+  log("NGSolve · "+(id===row.id?"selected STL":"starting wrap")+" · "+
+    (force?"solving and refining stress peaks":"checking all loads and refining on disagreement")+". This can take several minutes.");
   let report;
-  try{report=await independent(m,bytes,signal);}
+  try{report=await independent(m,bytes,signal,target.checks,force,run.brief);}
   catch(e){signal.throwIfAborted();report={error:e.message};}
   signal.throwIfAborted();
-  await update(d=>{d.runs.find(r=>r.id===rid).items.find(t=>t.id===id).independent=report;});
+  const files=[];
+  if(report.layers){
+    report.meshKey=uuid();
+    files.push([report.meshKey,report.layers]);
+    delete report.layers;
+  }
+  await update(d=>{
+    const item=d.runs.find(r=>r.id===rid).items.find(t=>t.id===id);
+    if(item.independent?.checks)(item.priorChecks??=[]).push(item.independent);
+    item.independent=report;
+  },files);
   const issues=cautions(run.items.find(t=>t.id===id),run.brief,run);
   review();controls();
   log(issues.length?"Independent check needs review · "+issues.join(" · "):
@@ -742,6 +768,7 @@ async function start(){
   $("optimise").onclick=()=>task(signal=>optimiseCage(signal));
   $("evolve").onclick=()=>task(signal=>optimiseCage(signal,false,false,shapeControls()));
   $("evoCheck").onclick=()=>task(verifySelected);
+  $("refineP2").onclick=()=>task(signal=>verifySelected(signal,row,true));
   for(const id of ["thickness","bend","fillet"])$(id).onchange=controls;
   $("wire").onclick=()=>{
     $("wire").setAttribute("aria-pressed",$("wire").getAttribute("aria-pressed")!=="true");draw();
@@ -773,7 +800,7 @@ async function start(){
   };
   $("accept").onclick=guard(async()=>{
     if(!current()||row?.kind!=="smooth"||!row.checked||row.reasons.length)return;
-    if((run.brief.goal==="frontier"||isEvolution(row,run))&&cautions(row,run.brief,run).length)return;
+    if(needsIndependent()&&cautions(row,run.brief,run).length)return;
     const id=row.id;
     await update(d=>d.accepted=id);
     tree();controls();log("Accepted as the project reference. The original, edits and alternatives are still available.");
@@ -805,7 +832,7 @@ async function start(){
   $("report").onclick=guard(()=>{
     const {g,s,features}=seed;
     const source={name:seed.sourceName,url:seed.sourceUrl,dims:g.dims,origin:g.origin,pitch:g.h,features,s};
-    download("design-review.json",JSON.stringify({version:"0.29",source,project:p},(k,v)=>k==="preview"||k==="flags"?undefined:v,2),"application/json");
+    download("design-review.json",JSON.stringify({version:"0.30",source,project:p},(k,v)=>k==="preview"||k==="flags"?undefined:v,2),"application/json");
   });
   $("send").onclick=()=>task(handoff);
   await select(p.selected?.id,p.selected?.itemId,false,!!(demo==="gallery"||p.selected?.browse));

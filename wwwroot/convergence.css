@@ -1,0 +1,19 @@
+#evidence{max-width:1160px;margin:26px auto;display:block;padding:0 20px;min-height:auto}
+#evidence h1{font-size:clamp(23px,3vw,34px);line-height:1.2;letter-spacing:-.04em}
+#evidence #subtitle{font-size:14px}
+#evidence .mr-view{min-height:clamp(340px,38vh,510px)}
+#evidence .mr-layout{grid-template-columns:minmax(0,1fr) 270px;gap:24px}
+#evidence .mesh-review{padding:20px;margin-top:18px}
+#evidence table :is(td,th){font-size:13px}
+#evidence .mr-explain{font-size:13px}
+#interpretation{padding:19px 21px;border-radius:10px;background:white;border:1px solid var(--line);margin-top:15px}
+#interpretation p{font-size:14px;max-width:990px}
+#insights{display:grid;grid-template-columns:repeat(3,1fr);margin:14px 0}
+#insights div{display:grid;gap:2px;font:13px var(--mono);color:var(--muted)}
+#insights b{font:600 23px "Segoe UI",sans-serif;letter-spacing:-.5px;color:var(--ink)}
+#insights .issue{color:#aa3e0f}
+#foot{margin:18px 0 32px;gap:16px;justify-content:flex-start}
+#foot a{color:var(--teal);font-size:13px;font-weight:600}
+#foot .btn{margin-right:auto}
+header>span{font:12px var(--mono);color:#85dccc}
+@media(max-width:760px){#evidence{margin:16px auto;padding:0 10px}#evidence .mr-layout,#insights{grid-template-columns:1fr;gap:14px}#evidence .mesh-review{padding:12px}#evidence .mr-view{min-height:290px}#parts{margin-top:6px}#parts button{font-size:12px}#insights b{font-size:18px}#insights div{gap:0}#foot{flex-wrap:wrap}}

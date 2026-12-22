@@ -38,7 +38,8 @@ self.onmessage=async({data:{g,s,bytes,res,verify,overlay,audit,mill,bores=[],fra
           stress[i]=Math.max(stress[i],r.stress[i]);
           motion[i]=Math.max(motion[i],r.motion[i]);
         }
-        checks.push({peak:r.peak,maxMove:r.maxMove,work:r.work,relative:r.relative,force:c.force,direction:c.direction});
+        const peakAt=fine.xyz[r.stress.indexOf(r.peak)].map((x,k)=>fine.origin[k]+(x+.5)*fine.h);
+        checks.push({peak:r.peak,peakAt,maxMove:r.maxMove,work:r.work,relative:r.relative,force:c.force,direction:c.direction});
       }
       let missing=0;
       if(overlay||audit){

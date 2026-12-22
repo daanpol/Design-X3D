@@ -3,6 +3,7 @@ import {designs,buildRoute} from "./families.mjs";
 import {regions,dirs} from "./volume.mjs";
 import {digest} from "./seat-record.mjs";
 import {post} from "./local-job.mjs";
+import {validateSeries,convergenceIssues,disagreement} from "./convergence.mjs";
 
 export const objectives=[
   ["mass","Mass","g",1],["move","Motion","mm",5],["peak","Peak","MPa",2],
@@ -79,10 +80,16 @@ export function validateCheck(job,report){
        !(c.maxMove>0&&c.peak>0&&c.relative>=0&&c.relative<1e-6&&Number.isFinite(c.maxMove+c.peak)))
       throw Error("Independent result changed loads or failed equilibrium.");
   }
+  validateSeries(job,report);
 }
 
-export async function independent(m,bytes,signal){
+export async function independent(m,bytes,signal,checks,force=false,brief={}){
   const job=fixtureJob(m,await digest(bytes));
+  if(checks){
+    job.refinement=force?"always":"auto";
+    job.ceilings={maxMove:brief.move,peak:brief.peakLimit};
+    job.reference=checks.map(({peak,peakAt,maxMove})=>({peak,peakAt,maxMove}));
+  }
   const header=new TextEncoder().encode(JSON.stringify(job));
   const prefix=new DataView(new ArrayBuffer(4));
   prefix.setUint32(0,header.byteLength,true);
@@ -100,10 +107,18 @@ export function cautions(item,brief,run){
   const report=item.independent;
   if(!report)return ["P2 check pending"];
   if(report.error)return [report.error];
-  const issues=[];
+  const issues=convergenceIssues(item);
   const evolved=isEvolution(item,run);
-  const initial=evolved&&run?.items.find(i=>i.id===item.reference)?.independent?.checks;
+  if(!report.convergence&&item.verification?.frame&&
+     (evolved||report.checks.some((c,i)=>disagreement(item.checks[i],c,Infinity))))
+    issues.push("Refine this STL to check convergence");
+  const root=evolved&&run?.items.find(i=>i.id===item.reference);
+  const initial=root?.independent?.checks;
   if(evolved&&!initial)issues.push("Starting wrap needs an independent check");
+  if(evolved&&initial){
+    if(report.convergence&&!root.independent.convergence)issues.push("Refine the starting wrap for comparison");
+    issues.push(...convergenceIssues(root).map(t=>"Starting wrap · "+t));
+  }
   report.checks.forEach((c,i)=>{
     const label="LC"+(i+1);
     if(c.maxMove>brief.move)issues.push(label+" P2 motion exceeds the brief");

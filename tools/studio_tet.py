@@ -10,6 +10,7 @@ import ngsolve as ng
 from scipy.spatial import cKDTree
 from tet_mesh import surface, generate
 from tet_solve import boundary, fem_mesh, stress, mises
+from adaptive_tet import regions_of_interest, solve_series
 
 
 def volume(p,t):
@@ -104,9 +105,15 @@ def solve(p,t,job):
     E,nu=job["E"],job["nu"]
     if not (1<E<1e8 and 0<=nu<.49):
         raise ValueError("Check elastic properties")
+    mesh=fem_mesh(p,t,faces,tags,names,"studio")
+    return solve_series(mesh,job,patches,regions,solve_level)
+
+
+def solve_level(mesh,p,t,job,patches,regions):
+    E,nu=job["E"],job["nu"]
+    loads=job["loads"]
     mu=E/(2*(1+nu))
     lame=E*nu/((1+nu)*(1-2*nu))
-    mesh=fem_mesh(p,t,faces,tags,names,"studio")
     V=ng.VectorH1(mesh,order=2,dirichlet="fixed")
     u,v=V.TnT()
     K=ng.BilinearForm(V,symmetric=True)
@@ -130,7 +137,10 @@ def solve(p,t,job):
         basis.append(g)
     a,b,c,d=p[t].transpose(1,0,2)
     weights=np.einsum("ij,ij->i",b-a,np.cross(c-a,d-a))/6
+    if not np.all(weights>0):
+        raise ValueError("Inverted or flat element after mesh transfer")
     checks=[]
+    fields=[]
     for i,case in enumerate(loads,1):
         direction,force=case["direction"],case["force"]
         if direction not in range(6) or not 0<force<=1e9:
@@ -150,11 +160,24 @@ def solve(p,t,job):
                 or not np.allclose(actual+reaction,0,atol=force*1e-5)):
             raise ValueError("Check force, moment and equilibrium residuals")
         vm=mises(sol,mu,lame)(ip).ravel()
+        if not np.isfinite(vm).all() or vm.max()<=0:
+            raise ValueError("Invalid stress field")
+        fields.append(vm)
+        # A constant field has no unique peak. Ignore roundoff in its
+        # position only, reporting the actual maximum value in all cases.
+        uniform=bool(np.ptp(vm)<=1e-9*vm.max())
+        if uniform:
+            centroid=np.average(centers,axis=0,weights=weights)
+            peak_id=np.argmin(np.linalg.norm(centers-centroid,axis=1))
+        else:
+            peak_id=vm.argmax()
         checks.append(dict(force=force,direction=direction,relative=relative,
                        maxMove=np.linalg.norm(sol(nparts),axis=1).max(),peak=vm.max(),
                        p95=float(np.quantile(vm,.95,method="inverted_cdf",weights=weights)),
-                       peakAt=centers[vm.argmax()].tolist(),reaction=reaction.tolist()))
-    return dict(solver="NGSolve "+ng.__version__,cells=len(t),dofs=V.ndof,patches=patches,checks=checks)
+                       sites=regions_of_interest(centers,vm,job["h"]),
+                       uniform=uniform,localSize=float(np.cbrt(weights[peak_id])),
+                       peakAt=centers[peak_id].tolist(),reaction=reaction.tolist()))
+    return dict(solver="NGSolve "+ng.__version__,cells=len(t),dofs=V.ndof,patches=patches,checks=checks),fields
 
 
 def run():

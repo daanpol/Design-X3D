@@ -34,6 +34,14 @@ const {chromium}=require("playwright");
     assert.equal(study.accepted,null);
     assert.equal(root.independent?.checks?.length,2);
     assert.equal(end.independent?.checks?.length,2);
+    for(const result of [root.independent,end.independent]){
+      assert.ok(result.convergence?.levels.length>=3);
+      assert.equal(result.convergence.levels.at(-1).cells,result.cells);
+      assert.ok(result.meshKey&&!result.layers);
+    }
+    await p.locator("#meshPanel .mr-marker").waitFor();
+    assert.equal(await p.locator("#meshPanel tbody tr").count(),end.independent.convergence.levels.length);
+    await p.locator("#meshPanel").screenshot({path:stem+"adapt.png"});
     assert.equal(await p.locator("#evoCompare tr").count(),4);
     const {cautions}=await import("../wwwroot/trade-study.mjs");
     assert.equal(await p.isDisabled("#accept"),cautions(end,run.brief,run).length>0);
@@ -77,6 +85,7 @@ const {chromium}=require("playwright");
     await p.waitForFunction(()=>document.getElementById("evoPlay").innerText.includes("Replay"),null,{timeout:45000});
     assert.equal(await p.inputValue("#evoSeek"),String(run.cageTrials.findLastIndex(t=>t.to)+1));
     await p.reload();await idle();
+    await p.locator("#meshPanel .mr-marker").waitFor();
     await p.locator("#evoSeek").waitFor();
     assert.equal(await ticks.count(),run.cageTrials.length+1);
     await ticks.first().click();
