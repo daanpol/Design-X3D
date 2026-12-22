@@ -9,3 +9,6 @@ wwwroot/vendor/manifold/* -text
 *.step -text
 *.json text eol=lf
 *.py text eol=lf
+docs/chassis/*.pdf binary
+docs/chassis/*.blend binary
+docs/chassis/*.mp4 binary

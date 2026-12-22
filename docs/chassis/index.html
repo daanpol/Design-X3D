@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NA / 01 • Design X3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10171e;color:#eef6fa;font:16px/1.48 'Segoe UI',sans-serif}
+main{width:min(1260px,94%);margin:0 auto 4rem}header,nav,.metrics,footer{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+header{padding:18px 0;justify-content:space-between}a{color:#93e5d6;text-decoration:none}a:hover{text-decoration:underline}strong{font-size:21px}
+small,.eyebrow{font:13px/1.6 Consolas,monospace;text-transform:uppercase;letter-spacing:1.6px;color:#a6bbc9}h1{font-size:clamp(23px,3vw,34px);line-height:1.1;margin:7px 0 15px}
+nav a,.tabs button{border:1px solid #40505c;border-radius:4px;padding:8px 14px;background:none;color:white;cursor:pointer;font:600 14px 'Segoe UI',sans-serif}
+nav a:first-child,button.on{border-color:#ff693c;background:#ff693c;color:#121820}
+.tabs{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:12px 0}
+.stage{display:grid;place-items:center;overflow:hidden;background:#151e26;border-radius:5px}
+video,img{width:100%;max-height:68vh;display:block;object-fit:contain}
+.metrics{justify-content:space-between;border-top:1px solid #38424c;border-bottom:1px solid #38424c;padding:15px 3px;margin:1.6rem 0}
+.metrics b{display:block;font-size:clamp(23px,2.4vw,36px);font-weight:600;line-height:1.25}
+p{color:#b4c6d1;max-width:92ch;margin:.7rem 0}footer{margin-top:24px;gap:24px}
+@media(max-width:640px){.metrics div{width:47%}header{gap:6px}nav a,.tabs button{padding:5px 8px}small{font-size:10px}p{font-size:14px}}
+</style></head>
+<body><main><header><div><span class="eyebrow">Design X3D &nbsp; / &nbsp; MX-5 package</span><h1>NA / 01 &nbsp; Printed roadster</h1></div>
+<nav><a href="NA01-report.pdf">Full report</a><a href="NA01.blend" download>Blender scene</a><a href="NA01.mp4" download>MP4</a></nav></header>
+<div class="stage"><video controls playsinline preload="metadata" poster="hero.png" src="NA01.mp4"></video><a id="open" target="_blank" rel="noopener" hidden><img alt=""></a></div>
+<div class="tabs"></div><p id="caption" aria-live="polite"></p>
+<div class="metrics"><div><small>Steel reference</small><b>202.2 kg</b></div><div><small>Printed structure</small><b>134.7 kg</b></div><div><small>Member saving</small><b style="color:#ff7745">33.4%</b></div><div><small>Twist stiffness</small><b>8,507 N·m/°</b></div><div><small>Rolling estimate</small><b>€418k</b></div></div>
+<p>The comparison uses two purpose-designed frames. Joints and inserts reduce the estimated structural saving to 58.1 kg. The one-off rolling chassis estimate excludes VAT, bodywork, drivetrain and validation. This is a concept study. The dimensions are unsuitable for fabrication or road use.</p>
+<footer><a href="members.csv">Members</a><a href="motion.csv">Motion samples</a><a href="crosscheck.json">Solver comparison</a><a href="audit.json">Cost inputs</a><a href="time.csv">Time record</a></footer></main>
+<script>
+const views=[['Film','','The design search, clearance correction and staged assembly. Press play for the 26-second film.'],['Car','hero','Assembled roadster with removable bodywork. Open the image for full resolution.'],['Rolling chassis','chassis','The frame, suspension, steering rack, brakes and wheels.'],['Exploded','exploded','Illustrative assembly groups. The powertrain and body are packaging studies.'],['Collage','Collage','Structural masses include each complete family. Purchased hardware is shown separately.'],['Frame','structure','The hoop, floor, cradles and suspension members before hardware installation.'],['Stress','stress','Member stress envelope across twelve loads. The colours describe idealized member sections.'],['Suspension','corner-wide','The final upper arm clears the spring envelope by at least 5.3 mm in the sampled positions.'],['Rear','rear','Rear three-quarter view.']];
+const tabs=document.querySelector('.tabs'),v=document.querySelector('video'),a=document.querySelector('#open'),img=document.querySelector('img');
+for(const [title,src,caption] of views){const b=document.createElement('button');b.textContent=title;b.onclick=()=>{for(const t of tabs.children){t.classList.toggle('on',t===b);t.setAttribute('aria-pressed',String(t===b))}v.style.display=src?'none':'block';a.hidden=!src;if(src){v.pause();a.href=img.src=src+'.png';img.alt=caption}document.querySelector('#caption').textContent=caption};tabs.appendChild(b)}
+tabs.firstChild.click()
+</script></body></html>

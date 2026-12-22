@@ -1,0 +1,294 @@
+id,start,end,group,body,length mm,alloy,OD mm,wall mm,kg,steel reference kg,max screen MPa,governing event,axial 350mm segments
+0,L0r,L0s,Cabin ribs,Frame,381.033,AlSi10Mg,32.0,2.0,0.19177,0.33124,21.268,Heave,2
+1,L0t,L0p,Cabin ribs,Frame,207.241,AlSi10Mg,32.0,2.0,0.1043,0.18016,59.386,Heave,1
+2,L0s,L0b,Cabin ribs,Frame,288.0,AlSi10Mg,32.0,2.0,0.14495,0.25036,45.802,Heave,1
+3,L0r,L0h,Bulkheads,Frame,273.386,AlSi10Mg,82.0,2.75,0.49977,0.78209,26.05,Heave,1
+4,L0h,L0b,Bulkheads,Frame,435.718,AlSi10Mg,82.0,2.75,0.79652,1.24647,7.818,Heave,2
+5,L0b,L0t,Bulkheads,Frame,204.0,AlSi10Mg,82.0,2.75,0.37293,0.58359,39.724,Heave,1
+6,L0b,L0r,Bulkhead web,Frame,480.635,AlSi10Mg,0.0,0.0,0.0,0.0,0.0,Removed,0
+7,L0h,L0p,Bulkheads,Frame,330.31,AlSi10Mg,82.0,2.75,0.60383,0.94493,23.353,Bump FL,1
+8,L0b,L0p,Bulkhead web,Frame,297.733,AlSi10Mg,0.0,0.0,0.0,0.0,0.0,Removed,0
+9,L0s,L1s,Rocker,Frame,400.026,AlSi10Mg,82.0,2.75,0.73128,0.94706,18.64,Heave,2
+10,L0r,L1r,Rocker,Frame,413.832,AlSi10Mg,82.0,2.75,0.75651,0.97975,40.865,Heave,2
+11,L0t,L1t,Keel,Frame,390.0,AlSi10Mg,82.0,2.75,0.71295,1.62304,25.948,Heave,2
+12,L0p,L1p,Keel,Frame,390.0,AlSi10Mg,82.0,2.75,0.71295,1.62304,18.104,Heave,2
+13,L1r,L1s,Cabin ribs,Frame,275.045,AlSi10Mg,32.0,2.0,0.13843,0.2391,49.938,Heave,1
+14,L1t,L1p,Cabin ribs,Frame,207.241,AlSi10Mg,32.0,2.0,0.1043,0.18016,23.565,Heave,1
+15,L1s,L1t,Cabin ribs,Frame,581.0,AlSi10Mg,32.0,2.0,0.29241,0.50507,14.527,Heave,2
+16,L0r,L1s,Sill web,Frame,551.649,AlSi10Mg,74.0,2.5,0.82712,0.47956,32.644,Heave,2
+17,L0s,L1t,Floor diagonal,Frame,627.825,AlSi10Mg,82.0,2.75,1.14771,0.54578,11.62,Heave,2
+18,L0t,L1p,Tunnel web,Frame,441.644,AlSi10Mg,0.0,0.0,0.0,0.0,0.0,Removed,0
+19,L1s,L2s,Rocker,Frame,430.057,AlSi10Mg,82.0,2.75,0.78617,1.01816,24.997,Heave,2
+20,L1r,L2r,Rocker,Frame,430.151,AlSi10Mg,82.0,2.75,0.78635,1.01838,38.416,Heave,2
+21,L1t,L2t,Keel,Frame,430.0,AlSi10Mg,82.0,2.75,0.78607,1.7895,23.755,Heave,2
+22,L1p,L2p,Keel,Frame,430.0,AlSi10Mg,82.0,2.75,0.78607,1.7895,17.42,Heave,2
+23,L2r,L2s,Cabin ribs,Frame,266.047,AlSi10Mg,32.0,2.0,0.1339,0.23128,43.806,Heave,1
+24,L2t,L2p,Cabin ribs,Frame,207.241,AlSi10Mg,32.0,2.0,0.1043,0.18016,32.291,Heave,1
+25,L2s,L2t,Cabin ribs,Frame,588.0,AlSi10Mg,32.0,2.0,0.29593,0.51116,10.318,Heave,2
+26,L1s,L2r,Sill web,Frame,505.767,AlSi10Mg,74.0,2.5,0.75833,0.43967,26.867,Heave,2
+27,L1t,L2s,Floor diagonal,Frame,728.453,AlSi10Mg,82.0,2.75,1.33166,0.63326,12.532,Heave,3
+28,L1p,L2t,Tunnel web,Frame,477.335,AlSi10Mg,0.0,0.0,0.0,0.0,0.0,Removed,0
+29,L2s,L3s,Rocker,Frame,434.305,AlSi10Mg,82.0,2.75,0.79394,1.02822,22.695,Heave,2
+30,L2r,L3r,Rocker,Frame,456.007,AlSi10Mg,82.0,2.75,0.83361,1.0796,31.216,Heave,2
+31,L2t,L3t,Keel,Frame,430.0,AlSi10Mg,82.0,2.75,0.78607,1.7895,26.796,Heave,2
+32,L2p,L3p,Keel,Frame,430.0,AlSi10Mg,82.0,2.75,0.78607,1.7895,19.848,Heave,2
+33,L3r,L3s,Cabin ribs,Frame,405.031,AlSi10Mg,32.0,2.0,0.20385,0.3521,34.83,Heave,2
+34,L3t,L3p,Cabin ribs,Frame,207.241,AlSi10Mg,32.0,2.0,0.1043,0.18016,68.046,Heave,1
+35,L2r,L3s,Sill web,Frame,509.914,AlSi10Mg,74.0,2.5,0.76455,0.44328,24.19,Heave,2
+36,L2s,L3t,Floor diagonal,Frame,728.453,AlSi10Mg,82.0,2.75,1.33166,0.63326,11.918,Heave,3
+37,L2t,L3p,Tunnel web,Frame,477.335,AlSi10Mg,0.0,0.0,0.0,0.0,0.0,Removed,0
+38,L3s,L3b,Cabin ribs,Frame,323.0,AlSi10Mg,32.0,2.0,0.16256,0.28079,41.988,Heave,1
+39,L3r,L3h,Bulkheads,Frame,310.319,AlSi10Mg,82.0,2.75,0.56729,0.88774,20.027,Heave,1
+40,L3h,L3b,Bulkheads,Frame,472.662,AlSi10Mg,82.0,2.75,0.86406,1.35216,6.639,Heave,2
+41,L3b,L3t,Bulkheads,Frame,204.0,AlSi10Mg,82.0,2.75,0.37293,0.58359,42.149,Heave,1
+42,L3b,L3r,Bulkhead web,Frame,521.161,AlSi10Mg,0.0,0.0,0.0,0.0,0.0,Removed,0
+43,L3h,L3p,Bulkheads,Frame,356.856,AlSi10Mg,82.0,2.75,0.65236,1.02087,21.063,Heave,2
+44,L3b,L3p,Bulkhead web,Frame,297.733,AlSi10Mg,0.0,0.0,0.0,0.0,0.0,Removed,0
+45,L3r,LH0,Main hoop,Frame,310.306,AlSi10Mg,78.0,2.5,0.49129,0.26975,6.139,Bump RR,1
+46,LH0,LH1,Main hoop,Frame,191.081,AlSi10Mg,78.0,2.5,0.30253,0.16611,6.413,Heave,1
+47,LH1,LH2,Main hoop,Frame,173.603,AlSi10Mg,78.0,2.5,0.27486,0.15092,14.648,Bump RL,1
+48,L3h,LH1,Hoop stays,Frame,420.252,AlSi10Mg,74.0,2.5,0.63011,0.36533,9.158,Heave,2
+49,FLtower,FLcrown,Cup bridge,Frame,132.544,AlSi10Mg,86.0,7.0,0.61482,0.9937,52.529,Heave,1
+50,L0b,FLrear,Lower rails,Frame,145.055,AlSi10Mg,78.0,2.5,0.22966,0.41496,41.384,Heave,1
+51,FLrear,FLfront,Lower rails,Frame,325.0,AlSi10Mg,78.0,2.5,0.51455,0.92974,28.216,Turn R,1
+52,FLfront,FLrack,Lower rails,Frame,157.877,AlSi10Mg,78.0,2.5,0.24996,0.45164,16.733,Turn R,1
+53,FLrack,FLnose,Lower rails,Frame,306.147,AlSi10Mg,78.0,2.5,0.48471,0.87581,5.848,Brake,1
+54,FLnose,FLend,Lower rails,Frame,306.508,AlSi10Mg,78.0,2.5,0.48528,0.87684,0.928,Bump FL,1
+55,L0h,FLupperRear,Upper rails,Frame,442.336,AlSi10Mg,32.0,2.0,0.22262,0.38453,22.825,Bump FL,2
+56,FLupperRear,FLcrown,Upper rails,Frame,290.885,AlSi10Mg,32.0,2.0,0.1464,0.25287,76.125,Heave,1
+57,FLcrown,FLupperFront,Upper rails,Frame,295.997,AlSi10Mg,32.0,2.0,0.14897,0.25732,30.416,Heave,1
+58,FLupperFront,FLcap,Upper rails,Frame,280.879,AlSi10Mg,32.0,2.0,0.14136,0.24417,38.864,Brake,1
+59,FLcap,FLnose,Upper rails,Frame,237.24,AlSi10Mg,32.0,2.0,0.1194,0.20624,13.057,Heave,1
+60,L0h,FLrear,Corner webs,Frame,425.924,AlSi10Mg,54.0,2.0,0.37156,0.37026,11.019,Trail R,2
+61,FLrear,FLupperRear,Corner webs,Frame,301.586,AlSi10Mg,54.0,2.0,0.26309,0.26217,35.349,Heave,1
+62,FLupperRear,FLfront,Corner webs,Frame,201.442,AlSi10Mg,54.0,2.0,0.17573,0.17512,57.336,Heave,1
+63,FLupperFront,FLrack,Corner webs,Frame,168.861,AlSi10Mg,54.0,2.0,0.14731,0.14679,31.162,Brake,1
+64,FLrack,FLcap,Corner webs,Frame,360.362,AlSi10Mg,54.0,2.0,0.31436,0.31327,16.789,Heave,2
+65,L0s,FLrear,Corner webs,Frame,324.248,AlSi10Mg,54.0,2.0,0.28286,0.28187,38.817,Heave,1
+66,L0r,FLupperRear,Corner webs,Frame,486.375,AlSi10Mg,54.0,2.0,0.42429,0.42281,24.389,Heave,2
+67,FLcrown,FLbar,Tower legs,Frame,360.336,AlSi10Mg,82.0,2.75,0.65872,1.49958,57.657,Heave,2
+68,FLbar,FLfront,Tower legs,Frame,111.288,AlSi10Mg,82.0,2.75,0.20344,0.46314,33.568,Heave,1
+69,FLbar,FLupperFront,Tower legs,Frame,119.457,AlSi10Mg,82.0,2.75,0.21838,0.49714,27.623,Brake,1
+70,L0r,FLcrown,Tower stays,Frame,559.862,AlSi10Mg,82.0,2.75,1.02347,1.46354,40.049,Heave,2
+71,FLcrown,FLcap,Tower stays,Frame,420.824,AlSi10Mg,82.0,2.75,0.7693,1.10008,19.092,Heave,2
+72,FLcap,FLend,Nose web,Frame,416.927,AlSi10Mg,0.0,0.0,0.0,0.0,0.0,Removed,0
+73,FLLower armfront,FLLower armbar,F lower,FLLower arm,154.146,AlSi10Mg,68.0,4.5,0.36947,0.69947,90.582,Brake,1
+74,FLLower armbar,FLLower armspring,F lower,FLLower arm,116.142,AlSi10Mg,68.0,4.5,0.27838,0.52702,60.433,Brake,1
+75,FLLower armspring,FLLower armball,F lower,FLLower arm,104.183,AlSi10Mg,68.0,4.5,0.24971,0.47275,65.663,Heave,1
+76,FLLower armball,FLLower armbend,F lower,FLLower arm,173.773,AlSi10Mg,68.0,4.5,0.41651,0.78853,24.867,Brake,1
+77,FLLower armbend,FLLower armrear,F lower,FLLower arm,331.255,AlSi10Mg,68.0,4.5,0.79398,1.50314,20.184,Brake,1
+78,FLLower armrear,FLLower armspring,F lower,FLLower arm,411.389,AlSi10Mg,68.0,4.5,0.98605,1.86677,18.947,Heave,2
+79,FLLower armbar,FLLower armrear,F lower,FLLower arm,406.369,AlSi10Mg,68.0,4.5,0.97402,1.84399,40.004,Brake,2
+80,FLUpper armupperFront,FLUpper armfore,Upper arm,FLUpper arm,221.185,AlSi10Mg,46.0,6.25,0.46093,0.46911,63.891,Brake,1
+81,FLUpper armfore,FLUpper armupper,Upper arm,FLUpper arm,114.809,AlSi10Mg,46.0,6.25,0.23925,0.2435,63.557,Brake,1
+82,FLUpper armupper,FLUpper armaft,Upper arm,FLUpper arm,135.68,AlSi10Mg,46.0,6.25,0.28274,0.28776,70.289,Trail R,1
+83,FLUpper armaft,FLUpper armupperRear,Upper arm,FLUpper arm,223.004,AlSi10Mg,46.0,6.25,0.46472,0.47297,70.88,Trail R,1
+84,FLUprightupper,FLUprightwheel,Upright,FLUpright,151.937,17-4 PH,46.0,3.0,0.47721,0.48336,101.758,Turn R,1
+85,FLUprightwheel,FLUprightball,Upright,FLUpright,91.782,17-4 PH,46.0,3.0,0.28827,0.29199,184.171,Turn R,1
+86,FLUprightball,FLUprighttie,Upright,FLUpright,121.856,17-4 PH,46.0,3.0,0.38273,0.38767,37.423,Turn R,1
+87,FLUprighttie,FLUprightwheel,Upright,FLUpright,137.495,17-4 PH,46.0,3.0,0.43185,0.43742,87.136,Brake,1
+88,FLUprighttie,FLUprightupper,Upright,FLUpright,243.516,17-4 PH,46.0,3.0,0.76484,0.77471,17.982,Brake,1
+89,RLtower,RLcrown,Cup bridge,Frame,132.544,AlSi10Mg,86.0,7.0,0.61482,0.9937,50.469,Heave,1
+90,L3b,RLrear,Lower rails,Frame,154.939,AlSi10Mg,78.0,2.5,0.24531,0.44324,39.712,Heave,1
+91,RLrear,RLfront,Lower rails,Frame,325.0,AlSi10Mg,78.0,2.5,0.51455,0.92974,31.924,Trail R,1
+92,RLfront,RLrack,Lower rails,Frame,157.877,AlSi10Mg,78.0,2.5,0.24996,0.45164,14.43,Turn R,1
+93,RLrack,RLnose,Lower rails,Frame,304.895,AlSi10Mg,78.0,2.5,0.48272,0.87222,5.175,Heave,1
+94,RLnose,RLend,Lower rails,Frame,306.508,AlSi10Mg,78.0,2.5,0.48528,0.87684,0.638,Bump RL,1
+95,L3h,RLupperRear,Upper rails,Frame,470.883,AlSi10Mg,32.0,2.0,0.23699,0.40935,21.038,Heave,2
+96,RLupperRear,RLcrown,Upper rails,Frame,290.885,AlSi10Mg,32.0,2.0,0.1464,0.25287,71.025,Heave,1
+97,RLcrown,RLupperFront,Upper rails,Frame,295.997,AlSi10Mg,32.0,2.0,0.14897,0.25732,28.355,Heave,1
+98,RLupperFront,RLcap,Upper rails,Frame,280.253,AlSi10Mg,32.0,2.0,0.14105,0.24363,18.796,Trail R,1
+99,RLcap,RLnose,Upper rails,Frame,237.24,AlSi10Mg,32.0,2.0,0.1194,0.20624,12.428,Heave,1
+100,L3h,RLrear,Corner webs,Frame,463.647,AlSi10Mg,54.0,2.0,0.40447,0.40306,7.128,Heave,2
+101,RLrear,RLupperRear,Corner webs,Frame,301.586,AlSi10Mg,54.0,2.0,0.26309,0.26217,33.892,Heave,1
+102,RLupperRear,RLfront,Corner webs,Frame,201.442,AlSi10Mg,54.0,2.0,0.17573,0.17512,55.118,Heave,1
+103,RLupperFront,RLrack,Corner webs,Frame,168.861,AlSi10Mg,54.0,2.0,0.14731,0.14679,21.477,Trail R,1
+104,RLrack,RLcap,Corner webs,Frame,359.875,AlSi10Mg,54.0,2.0,0.31394,0.31285,14.833,Heave,2
+105,L3s,RLrear,Corner webs,Frame,351.871,AlSi10Mg,54.0,2.0,0.30696,0.30589,35.392,Heave,2
+106,L3r,RLupperRear,Corner webs,Frame,516.423,AlSi10Mg,54.0,2.0,0.45051,0.44894,23.841,Heave,2
+107,RLcrown,RLbar,Tower legs,Frame,360.336,AlSi10Mg,82.0,2.75,0.65872,1.49958,52.908,Heave,2
+108,RLbar,RLfront,Tower legs,Frame,111.288,AlSi10Mg,82.0,2.75,0.20344,0.46314,32.324,Heave,1
+109,RLbar,RLupperFront,Tower legs,Frame,119.457,AlSi10Mg,82.0,2.75,0.21838,0.49714,15.041,Trail R,1
+110,L3r,RLcrown,Tower stays,Frame,578.153,AlSi10Mg,82.0,2.75,1.05691,1.51136,34.327,Heave,2
+111,RLcrown,RLcap,Tower stays,Frame,419.507,AlSi10Mg,82.0,2.75,0.76689,1.09664,17.334,Heave,2
+112,RLcap,RLend,Nose web,Frame,416.927,AlSi10Mg,0.0,0.0,0.0,0.0,0.0,Removed,0
+113,RLcrown,LH1,Hoop stays,Frame,608.086,AlSi10Mg,74.0,2.5,0.91174,0.52862,25.95,Bump RL,2
+114,RLLower armfront,RLLower armbar,R lower,RLLower arm,154.146,AlSi10Mg,60.0,4.0,0.28963,0.56547,76.265,Trail R,1
+115,RLLower armbar,RLLower armspring,R lower,RLLower arm,116.142,AlSi10Mg,60.0,4.0,0.21822,0.42606,66.04,Heave,1
+116,RLLower armspring,RLLower armball,R lower,RLLower arm,104.183,AlSi10Mg,60.0,4.0,0.19575,0.38218,88.234,Heave,1
+117,RLLower armball,RLLower armbend,R lower,RLLower arm,173.773,AlSi10Mg,60.0,4.0,0.32651,0.63747,20.726,Heave,1
+118,RLLower armbend,RLLower armrear,R lower,RLLower arm,331.255,AlSi10Mg,60.0,4.0,0.6224,1.21518,16.77,Heave,1
+119,RLLower armrear,RLLower armspring,R lower,RLLower arm,411.389,AlSi10Mg,60.0,4.0,0.77297,1.50914,25.983,Heave,2
+120,RLLower armbar,RLLower armrear,R lower,RLLower arm,406.369,AlSi10Mg,60.0,4.0,0.76354,1.49072,26.263,Trail R,2
+121,RLUpper armupperFront,RLUpper armfore,Upper arm,RLUpper arm,221.185,AlSi10Mg,46.0,6.25,0.46093,0.46911,35.908,Trail R,1
+122,RLUpper armfore,RLUpper armupper,Upper arm,RLUpper arm,114.809,AlSi10Mg,46.0,6.25,0.23925,0.2435,35.72,Trail R,1
+123,RLUpper armupper,RLUpper armaft,Upper arm,RLUpper arm,135.68,AlSi10Mg,46.0,6.25,0.28274,0.28776,31.625,Brake,1
+124,RLUpper armaft,RLUpper armupperRear,Upper arm,RLUpper arm,223.004,AlSi10Mg,46.0,6.25,0.46472,0.47297,31.891,Brake,1
+125,RLUprightupper,RLUprightwheel,Upright,RLUpright,151.937,17-4 PH,46.0,3.0,0.47721,0.48336,91.341,Turn R,1
+126,RLUprightwheel,RLUprightball,Upright,RLUpright,91.782,17-4 PH,46.0,3.0,0.28827,0.29199,165.317,Turn R,1
+127,RLUprightball,RLUprighttie,Upright,RLUpright,121.856,17-4 PH,46.0,3.0,0.38273,0.38767,33.591,Turn R,1
+128,RLUprighttie,RLUprightwheel,Upright,RLUpright,137.495,17-4 PH,46.0,3.0,0.43185,0.43742,50.453,Trail R,1
+129,RLUprighttie,RLUprightupper,Upright,RLUpright,243.516,17-4 PH,46.0,3.0,0.76484,0.77471,13.506,Turn R,1
+130,R0r,R0s,Cabin ribs,Frame,381.033,AlSi10Mg,32.0,2.0,0.19177,0.33124,21.268,Heave,2
+131,R0t,R0p,Cabin ribs,Frame,207.241,AlSi10Mg,32.0,2.0,0.1043,0.18016,59.386,Heave,1
+132,R0s,R0b,Cabin ribs,Frame,288.0,AlSi10Mg,32.0,2.0,0.14495,0.25036,45.802,Heave,1
+133,R0r,R0h,Bulkheads,Frame,273.386,AlSi10Mg,82.0,2.75,0.49977,0.78209,26.05,Heave,1
+134,R0h,R0b,Bulkheads,Frame,435.718,AlSi10Mg,82.0,2.75,0.79652,1.24647,7.818,Heave,2
+135,R0b,R0t,Bulkheads,Frame,204.0,AlSi10Mg,82.0,2.75,0.37293,0.58359,39.724,Heave,1
+136,R0b,R0r,Bulkhead web,Frame,480.635,AlSi10Mg,0.0,0.0,0.0,0.0,0.0,Removed,0
+137,R0h,R0p,Bulkheads,Frame,330.31,AlSi10Mg,82.0,2.75,0.60383,0.94493,23.353,Bump FR,1
+138,R0b,R0p,Bulkhead web,Frame,297.733,AlSi10Mg,0.0,0.0,0.0,0.0,0.0,Removed,0
+139,R0s,R1s,Rocker,Frame,400.026,AlSi10Mg,82.0,2.75,0.73128,0.94706,18.64,Heave,2
+140,R0r,R1r,Rocker,Frame,413.832,AlSi10Mg,82.0,2.75,0.75651,0.97975,40.865,Heave,2
+141,R0t,R1t,Keel,Frame,390.0,AlSi10Mg,82.0,2.75,0.71295,1.62304,25.948,Heave,2
+142,R0p,R1p,Keel,Frame,390.0,AlSi10Mg,82.0,2.75,0.71295,1.62304,18.104,Heave,2
+143,R1r,R1s,Cabin ribs,Frame,275.045,AlSi10Mg,32.0,2.0,0.13843,0.2391,49.938,Heave,1
+144,R1t,R1p,Cabin ribs,Frame,207.241,AlSi10Mg,32.0,2.0,0.1043,0.18016,23.565,Heave,1
+145,R1s,R1t,Cabin ribs,Frame,581.0,AlSi10Mg,32.0,2.0,0.29241,0.50507,14.527,Heave,2
+146,R0r,R1s,Sill web,Frame,551.649,AlSi10Mg,74.0,2.5,0.82712,0.47956,32.644,Heave,2
+147,R0s,R1t,Floor diagonal,Frame,627.825,AlSi10Mg,82.0,2.75,1.14771,0.54578,11.62,Heave,2
+148,R0t,R1p,Tunnel web,Frame,441.644,AlSi10Mg,0.0,0.0,0.0,0.0,0.0,Removed,0
+149,R1s,R2s,Rocker,Frame,430.057,AlSi10Mg,82.0,2.75,0.78617,1.01816,24.997,Heave,2
+150,R1r,R2r,Rocker,Frame,430.151,AlSi10Mg,82.0,2.75,0.78635,1.01838,38.416,Heave,2
+151,R1t,R2t,Keel,Frame,430.0,AlSi10Mg,82.0,2.75,0.78607,1.7895,23.755,Heave,2
+152,R1p,R2p,Keel,Frame,430.0,AlSi10Mg,82.0,2.75,0.78607,1.7895,17.42,Heave,2
+153,R2r,R2s,Cabin ribs,Frame,266.047,AlSi10Mg,32.0,2.0,0.1339,0.23128,43.806,Heave,1
+154,R2t,R2p,Cabin ribs,Frame,207.241,AlSi10Mg,32.0,2.0,0.1043,0.18016,32.291,Heave,1
+155,R2s,R2t,Cabin ribs,Frame,588.0,AlSi10Mg,32.0,2.0,0.29593,0.51116,10.318,Heave,2
+156,R1s,R2r,Sill web,Frame,505.767,AlSi10Mg,74.0,2.5,0.75833,0.43967,26.867,Heave,2
+157,R1t,R2s,Floor diagonal,Frame,728.453,AlSi10Mg,82.0,2.75,1.33166,0.63326,12.532,Heave,3
+158,R1p,R2t,Tunnel web,Frame,477.335,AlSi10Mg,0.0,0.0,0.0,0.0,0.0,Removed,0
+159,R2s,R3s,Rocker,Frame,434.305,AlSi10Mg,82.0,2.75,0.79394,1.02822,22.695,Heave,2
+160,R2r,R3r,Rocker,Frame,456.007,AlSi10Mg,82.0,2.75,0.83361,1.0796,31.216,Heave,2
+161,R2t,R3t,Keel,Frame,430.0,AlSi10Mg,82.0,2.75,0.78607,1.7895,26.796,Heave,2
+162,R2p,R3p,Keel,Frame,430.0,AlSi10Mg,82.0,2.75,0.78607,1.7895,19.848,Heave,2
+163,R3r,R3s,Cabin ribs,Frame,405.031,AlSi10Mg,32.0,2.0,0.20385,0.3521,34.83,Heave,2
+164,R3t,R3p,Cabin ribs,Frame,207.241,AlSi10Mg,32.0,2.0,0.1043,0.18016,68.046,Heave,1
+165,R2r,R3s,Sill web,Frame,509.914,AlSi10Mg,74.0,2.5,0.76455,0.44328,24.19,Heave,2
+166,R2s,R3t,Floor diagonal,Frame,728.453,AlSi10Mg,82.0,2.75,1.33166,0.63326,11.918,Heave,3
+167,R2t,R3p,Tunnel web,Frame,477.335,AlSi10Mg,0.0,0.0,0.0,0.0,0.0,Removed,0
+168,R3s,R3b,Cabin ribs,Frame,323.0,AlSi10Mg,32.0,2.0,0.16256,0.28079,41.988,Heave,1
+169,R3r,R3h,Bulkheads,Frame,310.319,AlSi10Mg,82.0,2.75,0.56729,0.88774,20.027,Heave,1
+170,R3h,R3b,Bulkheads,Frame,472.662,AlSi10Mg,82.0,2.75,0.86406,1.35216,6.639,Heave,2
+171,R3b,R3t,Bulkheads,Frame,204.0,AlSi10Mg,82.0,2.75,0.37293,0.58359,42.149,Heave,1
+172,R3b,R3r,Bulkhead web,Frame,521.161,AlSi10Mg,0.0,0.0,0.0,0.0,0.0,Removed,0
+173,R3h,R3p,Bulkheads,Frame,356.856,AlSi10Mg,82.0,2.75,0.65236,1.02087,21.063,Heave,2
+174,R3b,R3p,Bulkhead web,Frame,297.733,AlSi10Mg,0.0,0.0,0.0,0.0,0.0,Removed,0
+175,R3r,RH0,Main hoop,Frame,310.306,AlSi10Mg,78.0,2.5,0.49129,0.26975,6.139,Bump RL,1
+176,RH0,RH1,Main hoop,Frame,191.081,AlSi10Mg,78.0,2.5,0.30253,0.16611,6.413,Heave,1
+177,RH1,RH2,Main hoop,Frame,173.603,AlSi10Mg,78.0,2.5,0.27486,0.15092,14.648,Bump RR,1
+178,R3h,RH1,Hoop stays,Frame,420.252,AlSi10Mg,74.0,2.5,0.63011,0.36533,9.158,Heave,2
+179,FRtower,FRcrown,Cup bridge,Frame,132.544,AlSi10Mg,86.0,7.0,0.61482,0.9937,52.529,Heave,1
+180,R0b,FRrear,Lower rails,Frame,145.055,AlSi10Mg,78.0,2.5,0.22966,0.41496,41.384,Heave,1
+181,FRrear,FRfront,Lower rails,Frame,325.0,AlSi10Mg,78.0,2.5,0.51455,0.92974,28.216,Turn L,1
+182,FRfront,FRrack,Lower rails,Frame,157.877,AlSi10Mg,78.0,2.5,0.24996,0.45164,16.733,Turn L,1
+183,FRrack,FRnose,Lower rails,Frame,306.147,AlSi10Mg,78.0,2.5,0.48471,0.87581,5.848,Brake,1
+184,FRnose,FRend,Lower rails,Frame,306.508,AlSi10Mg,78.0,2.5,0.48528,0.87684,0.928,Bump FR,1
+185,R0h,FRupperRear,Upper rails,Frame,442.336,AlSi10Mg,32.0,2.0,0.22262,0.38453,22.825,Bump FR,2
+186,FRupperRear,FRcrown,Upper rails,Frame,290.885,AlSi10Mg,32.0,2.0,0.1464,0.25287,76.125,Heave,1
+187,FRcrown,FRupperFront,Upper rails,Frame,295.997,AlSi10Mg,32.0,2.0,0.14897,0.25732,30.416,Heave,1
+188,FRupperFront,FRcap,Upper rails,Frame,280.879,AlSi10Mg,32.0,2.0,0.14136,0.24417,38.864,Brake,1
+189,FRcap,FRnose,Upper rails,Frame,237.24,AlSi10Mg,32.0,2.0,0.1194,0.20624,13.057,Heave,1
+190,R0h,FRrear,Corner webs,Frame,425.924,AlSi10Mg,54.0,2.0,0.37156,0.37026,11.019,Trail L,2
+191,FRrear,FRupperRear,Corner webs,Frame,301.586,AlSi10Mg,54.0,2.0,0.26309,0.26217,35.349,Heave,1
+192,FRupperRear,FRfront,Corner webs,Frame,201.442,AlSi10Mg,54.0,2.0,0.17573,0.17512,57.336,Heave,1
+193,FRupperFront,FRrack,Corner webs,Frame,168.861,AlSi10Mg,54.0,2.0,0.14731,0.14679,31.162,Brake,1
+194,FRrack,FRcap,Corner webs,Frame,360.362,AlSi10Mg,54.0,2.0,0.31436,0.31327,16.789,Heave,2
+195,R0s,FRrear,Corner webs,Frame,324.248,AlSi10Mg,54.0,2.0,0.28286,0.28187,38.817,Heave,1
+196,R0r,FRupperRear,Corner webs,Frame,486.375,AlSi10Mg,54.0,2.0,0.42429,0.42281,24.389,Heave,2
+197,FRcrown,FRbar,Tower legs,Frame,360.336,AlSi10Mg,82.0,2.75,0.65872,1.49958,57.657,Heave,2
+198,FRbar,FRfront,Tower legs,Frame,111.288,AlSi10Mg,82.0,2.75,0.20344,0.46314,33.568,Heave,1
+199,FRbar,FRupperFront,Tower legs,Frame,119.457,AlSi10Mg,82.0,2.75,0.21838,0.49714,27.623,Brake,1
+200,R0r,FRcrown,Tower stays,Frame,559.862,AlSi10Mg,82.0,2.75,1.02347,1.46354,40.049,Heave,2
+201,FRcrown,FRcap,Tower stays,Frame,420.824,AlSi10Mg,82.0,2.75,0.7693,1.10008,19.092,Heave,2
+202,FRcap,FRend,Nose web,Frame,416.927,AlSi10Mg,0.0,0.0,0.0,0.0,0.0,Removed,0
+203,FRLower armfront,FRLower armbar,F lower,FRLower arm,154.146,AlSi10Mg,68.0,4.5,0.36947,0.69947,90.582,Brake,1
+204,FRLower armbar,FRLower armspring,F lower,FRLower arm,116.142,AlSi10Mg,68.0,4.5,0.27838,0.52702,60.433,Brake,1
+205,FRLower armspring,FRLower armball,F lower,FRLower arm,104.183,AlSi10Mg,68.0,4.5,0.24971,0.47275,65.663,Heave,1
+206,FRLower armball,FRLower armbend,F lower,FRLower arm,173.773,AlSi10Mg,68.0,4.5,0.41651,0.78853,24.867,Brake,1
+207,FRLower armbend,FRLower armrear,F lower,FRLower arm,331.255,AlSi10Mg,68.0,4.5,0.79398,1.50314,20.184,Brake,1
+208,FRLower armrear,FRLower armspring,F lower,FRLower arm,411.389,AlSi10Mg,68.0,4.5,0.98605,1.86677,18.947,Heave,2
+209,FRLower armbar,FRLower armrear,F lower,FRLower arm,406.369,AlSi10Mg,68.0,4.5,0.97402,1.84399,40.004,Brake,2
+210,FRUpper armupperFront,FRUpper armfore,Upper arm,FRUpper arm,221.185,AlSi10Mg,46.0,6.25,0.46093,0.46911,63.891,Brake,1
+211,FRUpper armfore,FRUpper armupper,Upper arm,FRUpper arm,114.809,AlSi10Mg,46.0,6.25,0.23925,0.2435,63.557,Brake,1
+212,FRUpper armupper,FRUpper armaft,Upper arm,FRUpper arm,135.68,AlSi10Mg,46.0,6.25,0.28274,0.28776,70.289,Trail L,1
+213,FRUpper armaft,FRUpper armupperRear,Upper arm,FRUpper arm,223.004,AlSi10Mg,46.0,6.25,0.46472,0.47297,70.88,Trail L,1
+214,FRUprightupper,FRUprightwheel,Upright,FRUpright,151.937,17-4 PH,46.0,3.0,0.47721,0.48336,101.758,Turn L,1
+215,FRUprightwheel,FRUprightball,Upright,FRUpright,91.782,17-4 PH,46.0,3.0,0.28827,0.29199,184.171,Turn L,1
+216,FRUprightball,FRUprighttie,Upright,FRUpright,121.856,17-4 PH,46.0,3.0,0.38273,0.38767,37.423,Turn L,1
+217,FRUprighttie,FRUprightwheel,Upright,FRUpright,137.495,17-4 PH,46.0,3.0,0.43185,0.43742,87.136,Brake,1
+218,FRUprighttie,FRUprightupper,Upright,FRUpright,243.516,17-4 PH,46.0,3.0,0.76484,0.77471,17.982,Brake,1
+219,RRtower,RRcrown,Cup bridge,Frame,132.544,AlSi10Mg,86.0,7.0,0.61482,0.9937,50.469,Heave,1
+220,R3b,RRrear,Lower rails,Frame,154.939,AlSi10Mg,78.0,2.5,0.24531,0.44324,39.712,Heave,1
+221,RRrear,RRfront,Lower rails,Frame,325.0,AlSi10Mg,78.0,2.5,0.51455,0.92974,31.924,Trail L,1
+222,RRfront,RRrack,Lower rails,Frame,157.877,AlSi10Mg,78.0,2.5,0.24996,0.45164,14.43,Turn L,1
+223,RRrack,RRnose,Lower rails,Frame,304.895,AlSi10Mg,78.0,2.5,0.48272,0.87222,5.175,Heave,1
+224,RRnose,RRend,Lower rails,Frame,306.508,AlSi10Mg,78.0,2.5,0.48528,0.87684,0.638,Bump RR,1
+225,R3h,RRupperRear,Upper rails,Frame,470.883,AlSi10Mg,32.0,2.0,0.23699,0.40935,21.038,Heave,2
+226,RRupperRear,RRcrown,Upper rails,Frame,290.885,AlSi10Mg,32.0,2.0,0.1464,0.25287,71.025,Heave,1
+227,RRcrown,RRupperFront,Upper rails,Frame,295.997,AlSi10Mg,32.0,2.0,0.14897,0.25732,28.355,Heave,1
+228,RRupperFront,RRcap,Upper rails,Frame,280.253,AlSi10Mg,32.0,2.0,0.14105,0.24363,18.796,Trail L,1
+229,RRcap,RRnose,Upper rails,Frame,237.24,AlSi10Mg,32.0,2.0,0.1194,0.20624,12.428,Heave,1
+230,R3h,RRrear,Corner webs,Frame,463.647,AlSi10Mg,54.0,2.0,0.40447,0.40306,7.128,Heave,2
+231,RRrear,RRupperRear,Corner webs,Frame,301.586,AlSi10Mg,54.0,2.0,0.26309,0.26217,33.892,Heave,1
+232,RRupperRear,RRfront,Corner webs,Frame,201.442,AlSi10Mg,54.0,2.0,0.17573,0.17512,55.118,Heave,1
+233,RRupperFront,RRrack,Corner webs,Frame,168.861,AlSi10Mg,54.0,2.0,0.14731,0.14679,21.477,Trail L,1
+234,RRrack,RRcap,Corner webs,Frame,359.875,AlSi10Mg,54.0,2.0,0.31394,0.31285,14.833,Heave,2
+235,R3s,RRrear,Corner webs,Frame,351.871,AlSi10Mg,54.0,2.0,0.30696,0.30589,35.392,Heave,2
+236,R3r,RRupperRear,Corner webs,Frame,516.423,AlSi10Mg,54.0,2.0,0.45051,0.44894,23.841,Heave,2
+237,RRcrown,RRbar,Tower legs,Frame,360.336,AlSi10Mg,82.0,2.75,0.65872,1.49958,52.908,Heave,2
+238,RRbar,RRfront,Tower legs,Frame,111.288,AlSi10Mg,82.0,2.75,0.20344,0.46314,32.324,Heave,1
+239,RRbar,RRupperFront,Tower legs,Frame,119.457,AlSi10Mg,82.0,2.75,0.21838,0.49714,15.041,Trail L,1
+240,R3r,RRcrown,Tower stays,Frame,578.153,AlSi10Mg,82.0,2.75,1.05691,1.51136,34.327,Heave,2
+241,RRcrown,RRcap,Tower stays,Frame,419.507,AlSi10Mg,82.0,2.75,0.76689,1.09664,17.334,Heave,2
+242,RRcap,RRend,Nose web,Frame,416.927,AlSi10Mg,0.0,0.0,0.0,0.0,0.0,Removed,0
+243,RRcrown,RH1,Hoop stays,Frame,608.086,AlSi10Mg,74.0,2.5,0.91174,0.52862,25.95,Bump RR,2
+244,RRLower armfront,RRLower armbar,R lower,RRLower arm,154.146,AlSi10Mg,60.0,4.0,0.28963,0.56547,76.265,Trail L,1
+245,RRLower armbar,RRLower armspring,R lower,RRLower arm,116.142,AlSi10Mg,60.0,4.0,0.21822,0.42606,66.04,Heave,1
+246,RRLower armspring,RRLower armball,R lower,RRLower arm,104.183,AlSi10Mg,60.0,4.0,0.19575,0.38218,88.234,Heave,1
+247,RRLower armball,RRLower armbend,R lower,RRLower arm,173.773,AlSi10Mg,60.0,4.0,0.32651,0.63747,20.726,Heave,1
+248,RRLower armbend,RRLower armrear,R lower,RRLower arm,331.255,AlSi10Mg,60.0,4.0,0.6224,1.21518,16.77,Heave,1
+249,RRLower armrear,RRLower armspring,R lower,RRLower arm,411.389,AlSi10Mg,60.0,4.0,0.77297,1.50914,25.983,Heave,2
+250,RRLower armbar,RRLower armrear,R lower,RRLower arm,406.369,AlSi10Mg,60.0,4.0,0.76354,1.49072,26.263,Trail L,2
+251,RRUpper armupperFront,RRUpper armfore,Upper arm,RRUpper arm,221.185,AlSi10Mg,46.0,6.25,0.46093,0.46911,35.908,Trail L,1
+252,RRUpper armfore,RRUpper armupper,Upper arm,RRUpper arm,114.809,AlSi10Mg,46.0,6.25,0.23925,0.2435,35.72,Trail L,1
+253,RRUpper armupper,RRUpper armaft,Upper arm,RRUpper arm,135.68,AlSi10Mg,46.0,6.25,0.28274,0.28776,31.625,Brake,1
+254,RRUpper armaft,RRUpper armupperRear,Upper arm,RRUpper arm,223.004,AlSi10Mg,46.0,6.25,0.46472,0.47297,31.891,Brake,1
+255,RRUprightupper,RRUprightwheel,Upright,RRUpright,151.937,17-4 PH,46.0,3.0,0.47721,0.48336,91.341,Turn L,1
+256,RRUprightwheel,RRUprightball,Upright,RRUpright,91.782,17-4 PH,46.0,3.0,0.28827,0.29199,165.317,Turn L,1
+257,RRUprightball,RRUprighttie,Upright,RRUpright,121.856,17-4 PH,46.0,3.0,0.38273,0.38767,33.591,Turn L,1
+258,RRUprighttie,RRUprightwheel,Upright,RRUpright,137.495,17-4 PH,46.0,3.0,0.43185,0.43742,50.453,Trail L,1
+259,RRUprighttie,RRUprightupper,Upright,RRUpright,243.516,17-4 PH,46.0,3.0,0.76484,0.77471,13.506,Turn L,1
+260,L0p,R0p,Keel,Frame,236.0,AlSi10Mg,82.0,2.75,0.43142,0.98214,8.513,Bump FL,1
+261,L0t,R0t,Keel,Frame,256.0,AlSi10Mg,82.0,2.75,0.46799,1.06538,16.32,Heave,1
+262,L0h,R0h,Bulkheads,Frame,714.0,AlSi10Mg,82.0,2.75,1.30524,2.04256,9.418,Bump FL,3
+263,L1p,R1p,Keel,Frame,236.0,AlSi10Mg,82.0,2.75,0.43142,0.98214,8.316,Bump FL,1
+264,L1t,R1t,Keel,Frame,256.0,AlSi10Mg,82.0,2.75,0.46799,1.06538,8.309,Heave,1
+265,L2p,R2p,Keel,Frame,236.0,AlSi10Mg,82.0,2.75,0.43142,0.98214,7.924,Bump FL,1
+266,L2t,R2t,Keel,Frame,256.0,AlSi10Mg,82.0,2.75,0.46799,1.06538,4.449,Bump RL,1
+267,L3p,R3p,Keel,Frame,236.0,AlSi10Mg,82.0,2.75,0.43142,0.98214,6.313,Bump RL,1
+268,L3t,R3t,Keel,Frame,256.0,AlSi10Mg,82.0,2.75,0.46799,1.06538,13.331,Heave,1
+269,L3h,R3h,Bulkheads,Frame,714.0,AlSi10Mg,82.0,2.75,1.30524,2.04256,9.14,Bump RL,3
+270,LH2,RH2,Main hoop,Frame,644.0,AlSi10Mg,78.0,2.5,1.01961,0.55984,10.151,Bump RL,2
+271,FLrear,FRrear,Cradle,Frame,660.0,AlSi10Mg,82.0,2.75,1.20653,2.74667,10.836,Turn R,2
+272,FLfront,FRfront,Cradle,Frame,660.0,AlSi10Mg,82.0,2.75,1.20653,2.74667,17.377,Turn R,2
+273,FLrack,FRrack,Cradle,Frame,750.0,AlSi10Mg,82.0,2.75,1.37105,3.12122,10.263,Turn R,3
+274,FLnose,FRnose,End beams,Frame,844.0,AlSi10Mg,38.0,2.0,0.50973,0.7337,7.373,Bump FL,3
+275,FLend,FRend,End beams,Frame,1142.0,AlSi10Mg,38.0,2.0,0.6897,0.99276,6.028,Bump FL,4
+276,FLcap,FRcap,End beams,Frame,798.0,AlSi10Mg,38.0,2.0,0.48194,0.69372,11.6,Bump FL,3
+277,FLcrown,FRcrown,Cradle,Frame,666.0,AlSi10Mg,82.0,2.75,1.2175,2.77164,32.89,Bump FL,2
+278,FLend,FLfork,End beams,Frame,422.702,AlSi10Mg,38.0,2.0,0.25529,0.36746,0.732,Bump FL,2
+279,FLfork,FLnose,End beams,Frame,264.979,AlSi10Mg,38.0,2.0,0.16003,0.23035,0.565,Bump FR,1
+280,FRend,FRfork,End beams,Frame,422.702,AlSi10Mg,38.0,2.0,0.25529,0.36746,0.732,Bump FR,2
+281,FRfork,FRnose,End beams,Frame,264.979,AlSi10Mg,38.0,2.0,0.16003,0.23035,0.565,Bump FL,1
+282,RLrear,RRrear,Cradle,Frame,678.0,AlSi10Mg,82.0,2.75,1.23943,2.82158,11.427,Turn R,2
+283,RLfront,RRfront,Cradle,Frame,678.0,AlSi10Mg,82.0,2.75,1.23943,2.82158,16.458,Turn R,2
+284,RLrack,RRrack,Cradle,Frame,768.0,AlSi10Mg,82.0,2.75,1.40396,3.19613,7.584,Turn R,3
+285,RLnose,RRnose,End beams,Frame,844.0,AlSi10Mg,38.0,2.0,0.50973,0.7337,5.115,Bump RL,3
+286,RLend,RRend,End beams,Frame,1142.0,AlSi10Mg,38.0,2.0,0.6897,0.99276,4.133,Bump RL,4
+287,RLcap,RRcap,End beams,Frame,798.0,AlSi10Mg,38.0,2.0,0.48194,0.69372,8.906,Bump RL,3
+288,RLcrown,RRcrown,Cradle,Frame,684.0,AlSi10Mg,82.0,2.75,1.2504,2.84655,26.324,Heave,2
+289,RLend,RLfork,End beams,Frame,422.702,AlSi10Mg,38.0,2.0,0.25529,0.36746,0.502,Bump RL,2
+290,RLfork,RLnose,End beams,Frame,264.979,AlSi10Mg,38.0,2.0,0.16003,0.23035,0.391,Bump RR,1
+291,RRend,RRfork,End beams,Frame,422.702,AlSi10Mg,38.0,2.0,0.25529,0.36746,0.502,Bump RR,2
+292,RRfork,RRnose,End beams,Frame,264.979,AlSi10Mg,38.0,2.0,0.16003,0.23035,0.391,Bump RL,1
