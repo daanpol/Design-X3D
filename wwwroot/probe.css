@@ -1,0 +1,53 @@
+header>span{font:12px var(--mono);color:#85dccc}
+#lab{display:block;max-width:1340px;min-height:0;margin:20px auto 42px;padding:0 24px}
+#lab h1{font-size:clamp(23px,3vw,32px);letter-spacing:-.04em;line-height:1.26}
+#lab #status{font-size:14px;margin:6px 0 16px}
+#lab .controls,#lab section.part,#lab .analysis section,#lab details{background:white;border:1px solid var(--line);border-radius:11px;overflow:hidden}
+#lab .controls{display:grid;grid-template-columns:1fr 1.15fr 1.55fr 1fr auto;gap:19px;align-items:end;padding:12px 16px 14px}
+#lab label{min-width:0}
+#lab label select,#radius{display:block;width:100%;margin:4px 0 0;height:35px}
+#radius{accent-color:var(--teal)}
+#mm{font:600 13px var(--mono);float:right;color:var(--teal)}
+#lab #pair,#lab .analysis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+#lab .cap{padding:10px 12px;gap:9px;flex-wrap:nowrap}
+#lab .cap b{color:#fff;background:#00786b;display:grid;place-items:center;border-radius:6px;font-size:15px;width:32px;height:32px;flex-shrink:0}
+#lab .part+section .cap b{background:#6349bf}
+#lab .shape{flex:1;font-weight:600}
+#lab .viewport{height:clamp(275px,37vh,445px);background:radial-gradient(ellipse at 42% 25%,#f5f9fa,#e3ecef);border-top:1px solid #e1e9e9;position:relative;overflow:hidden;isolation:isolate}
+#lab .viewport canvas{filter:drop-shadow(0 10px 9px #132f4630);cursor:crosshair}
+#lab .viewport canvas:active{cursor:grabbing}
+#lab .viewport span{position:absolute;bottom:10px;background:#fffe;border:1px solid #dde6e7;border-radius:5px;font:12px var(--mono);padding:4px 8px;pointer-events:none}
+#lab .mass{left:10px}
+#lab .outcome{right:10px;color:var(--muted)}
+#lab .target{pointer-events:none;position:absolute;border:1.8px dashed white;border-radius:100%;transform:translate(-50%,-50%);box-shadow:0 0 0 1px #112c41ad,0 0 12px #112c4166;display:grid;place-items:center}
+#lab .target:before{content:"";position:absolute;width:6px;height:6px;background:#ff6424;border:2px solid white;box-shadow:0 0 0 1px #142b3b;border-radius:50%}
+#lab .bar{margin:11px 2px;color:var(--muted);font:12px var(--mono)}
+#probeLegend{display:flex;align-items:center;gap:8px}
+#probeLegend i{width:128px;height:8px;display:inline-block;background:linear-gradient(90deg,#1f3885,#0a9cdb,#1ad6b5,#ffd93b,#f73b14);border-radius:6px}
+#lab .analysis section{padding:15px 19px}
+#threshold{padding:4px;width:78px;text-align:right}
+#lab .analysis .row{min-height:32px}
+#lab .analysis p,#lab details p{font-size:13px}
+#lab .scroll{overflow-x:auto}
+#scan{padding:16px 19px;background:white;border-radius:11px;border:1px solid var(--line);margin-top:14px}
+#scan tbody tr{cursor:pointer}
+#scan tbody tr:hover{background:#f4f8fa}
+#scan tbody .selected{background:#e8f6f1}
+#scan button{color:var(--teal);white-space:nowrap}
+#scan button:hover{text-decoration:underline}
+#scan small{font-size:11px}
+#scan p{font-size:13px}
+#lab th,#lab td{padding:6px 8px;font-size:13px}
+#lab td:not(:first-child),#lab th:not(:first-child){text-align:right}
+#lab #statusTag{font-size:12px;padding:3px 9px;border-radius:16px;background:#edf5f2;color:#016359}
+#lab .warn,#lab #statusTag.warn{color:#9e3b0d}
+#lab #statusTag.warn{background:#fff0e5}
+#lab #trend{display:block;width:100%;max-height:150px;margin:5px auto;overflow:visible}
+#trend text{fill:var(--muted);font:12px var(--mono)}
+#lab #passes{justify-content:center;gap:5px;flex-wrap:wrap}
+#lab #passes button{font:12px var(--mono);padding:4px 11px}
+#lab details{margin-top:14px;padding:15px 19px}
+#hashes{font:12px var(--mono);white-space:pre-line}
+#lab button[aria-pressed=true]{background:var(--teal);color:white}
+@media(max-width:990px){header nav a:nth-last-child(-n+2){display:block}#lab{padding:0 14px}#lab .controls{gap:10px}#lab .analysis section{padding:12px}#lab .cap{gap:6px;padding:8px}#lab .pass{max-width:94px}}
+@media(max-width:760px){#lab{margin:12px auto;padding:0 10px}#lab .controls{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px}#lab label:nth-child(3){grid-column:span 2}#lab #pair,#lab .analysis{grid-template-columns:1fr;gap:10px;margin-top:10px}#lab .viewport{height:clamp(210px,30vh,310px)}#lab .analysis td,#lab .analysis th{font-size:12px;padding:6px 5px}#lab .cap .pass{width:78px}#lab .bar{gap:9px}#lab .heading button{font-size:12px}header>span{margin-left:auto}nav{gap:14px}}

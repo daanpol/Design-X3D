@@ -1,0 +1,88 @@
+const assert=require("node:assert/strict"),fs=require("node:fs");
+const {chromium}=require("playwright");
+
+(async()=>{
+  fs.mkdirSync(".work",{recursive:true});
+  const browser=await chromium.launch({channel:"chrome"});
+  const page=await browser.newPage({viewport:{width:1440,height:1040}});
+  const errors=[];
+  page.on("pageerror",error=>errors.push(error.message));
+  page.on("response",response=>{if(response.status()>=400)errors.push(response.status()+" "+response.url());});
+  page.on("requestfailed",request=>errors.push(request.url()+" "+request.failure()?.errorText));
+  const url="http://127.0.0.1:"+Number(process.argv[2])+"/probe.html";
+  const loaded=()=>page.waitForFunction(()=>document.querySelector("#readings tbody tr")&&
+    document.querySelectorAll("canvas").length===2&&!document.querySelector("#csv").disabled);
+  const at=()=>new URL(page.url()).searchParams.get("at");
+  const values=()=>page.locator("#readings tr").nth(1).locator("td").allTextContents();
+  async function hit(i,x,y){
+    const c=page.locator("canvas").nth(i),rect=await c.boundingBox();
+    await c.click({position:{x:Math.floor(rect.width*x),y:Math.floor(rect.height*y)}});
+    const p=await page.locator(".target").nth(i).boundingBox();
+    assert.ok(Math.abs((p.x+p.width/2-rect.x)-x*rect.width)<2);
+    assert.ok(Math.abs((p.y+p.height/2-rect.y)-y*rect.height)<2);
+    return at();
+  }
+  try{
+    await page.goto(url);await loaded();
+    assert.deepEqual((await values()).slice(1),["5.63","3.51","-37.6%"]);
+    assert.match(await page.innerText("#readings"),/74.07/);
+    const origin=at();
+    await page.screenshot({path:".work/probe32.png",fullPage:true});
+    const [download]=await Promise.all([page.waitForEvent("download"),page.click("#csv")]);
+    const lines=fs.readFileSync(await download.path(),"utf8").trim().split(/\r?\n/);
+    assert.equal(lines.length,9);
+    const fields=lines.map(r=>r.split(","));
+    assert.ok(fields.every(r=>r.length===22));
+    assert.equal(fields[8][20],"20");
+    assert.ok(+fields[8][21]>0&&+fields[8][21]<+fields[4][21]);
+    await page.fill("#threshold","200");await page.locator("#threshold").blur();
+    await page.selectOption("#metric","above");
+    assert.match(await page.innerText("#trendText"),/0.000 → 0.000 mm²/);
+    assert.equal(fields[4][1].slice(0,8),"6df181c9");
+    assert.equal(fields[8][1].slice(0,8),"a99bd2f7");
+    assert.equal(fields[8][2],"rejected");
+    assert.equal(+fields[8][11],5);
+    assert.equal(Number(fields[8][14]).toFixed(2),"3.51");
+    assert.equal(fields[8][19],"unresolved");
+    await page.locator("#scan tbody button").first().click();
+    assert.notEqual(at(),origin);
+    assert.match(await page.innerText("#readings"),/81.32/);
+    await page.selectOption("#site","0");assert.equal(at(),origin);
+    await page.click("#zoom");await page.click("#wire");
+    await page.selectOption("#metric","max");assert.match(await page.innerText("#trendText"),/74.07/);
+    await page.selectOption("#range","full");assert.match(await page.innerText("#high"),/81.3 MPa/);
+    await page.selectOption("#load","1");assert.equal(at(),origin);
+    await page.locator("#passes button").first().click();assert.equal(at(),origin);
+    await page.locator(".pass").nth(1).selectOption("2");assert.equal(at(),origin);
+    await page.locator("#radius").press("ArrowLeft");
+    await page.waitForFunction(()=>document.querySelector("#mm").textContent==="4.75 mm");
+    await page.reload();await loaded();assert.equal(at(),origin);
+    assert.equal(await page.inputValue("#load"),"1");
+    assert.equal(await page.inputValue("#threshold"),"200");
+    assert.equal(await page.locator(".pass").nth(1).inputValue(),"2");
+    assert.equal(await page.innerText("#mm"),"4.75 mm");
+    await page.locator(".shape").last().selectOption("blend2-");await loaded();
+    assert.equal(at(),origin);assert.match(await page.textContent("#hashes"),/05c5a947/);
+    await page.goto(url+"?a=final&b=final&pass0=3&pass1=3");await loaded();
+    assert.equal((await values()).at(-1),"0.0%");
+    const left=await hit(0,.5,.36);
+    assert.notEqual(left,origin);
+    await page.click("#wire");await page.selectOption("#site","0");
+    assert.equal(await hit(1,.5,.36),left);
+    const before=await page.locator(".target").last().boundingBox();
+    const rect=await page.locator("canvas").first().boundingBox();
+    await page.mouse.move(rect.x+200,rect.y+180);
+    await page.mouse.down();await page.mouse.move(rect.x+270,rect.y+215,{steps:5});await page.mouse.up();
+    assert.equal(at(),left);
+    const after=await page.locator(".target").last().boundingBox();
+    assert.ok(Math.abs(after.x-before.x)>2||Math.abs(after.y-before.y)>2);
+    await page.mouse.wheel(0,-100);
+    await page.waitForFunction(old=>document.querySelector(".target").getBoundingClientRect().width>old+1,after.width);
+    await page.click("#fit");
+    await page.setViewportSize({width:390,height:844});await loaded();
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await page.screenshot({path:".work/probe32-mobile.png",fullPage:true});
+    assert.deepEqual(errors,[]);
+    console.log("Passed equal point picking, linked orbit and zoom, mesh lines, site ranking, model and pass switching, reload, CSV and mobile layout.");
+  }finally{await browser.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});

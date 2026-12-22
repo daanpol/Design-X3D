@@ -7,7 +7,7 @@ const delta=(x,y)=>(x>y?"+":"")+pct(x/y-1);
 const count=x=>x.toLocaleString("en-US");
 const loadName=(c,i)=>"LC"+(i+1)+" · "+c.force+" N "+["−X","+X","−Y","+Y","−Z","+Z"][c.direction];
 
-async function unpack(source,n){
+export async function unpack(source,n){
   const bytes=typeof source==="string"?Uint8Array.from(atob(source),c=>c.charCodeAt(0)):source;
   const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
   const buffer=await new Response(stream).arrayBuffer();
@@ -16,11 +16,13 @@ async function unpack(source,n){
     throw Error("Incomplete mesh layer.");
   const coords=new Float32Array(buffer,16,nv*3),ids=new Uint32Array(buffer,16+nv*12,nf*3);
   const fields=new Float32Array(buffer,16+(nv+nf)*12);
+  if(ids.some(i=>i>=nv)||coords.some(v=>!Number.isFinite(v))||fields.some(v=>!Number.isFinite(v)||v<0))
+    throw Error("Invalid mesh layer.");
   return {coords,ids,fields,nf};
 }
 
 // Separate face vertices keep the discontinuous cell-centre samples intact.
-function triangles({coords,ids,fields,nf},lc,lines){
+export function triangles({coords,ids,fields,nf},lc,lines){
   const n=ids.length,positions=new Float32Array(n*3),normals=new Float32Array(n*3);
   const field=new Float32Array(n),indices=new Uint32Array(n),wire=lines?[]:null;
   const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
@@ -49,7 +51,7 @@ function triangles({coords,ids,fields,nf},lc,lines){
 
 // Aim through a visible surface triangle close to the element centre.
 // The maximum itself can be inside the solid, so its ring is a projection.
-function sightline({positions:p,normals:n},point){
+export function sightline({positions:p,normals:n},point){
   let d=Infinity,face=0,center;
   for(let i=0;i<p.length;i+=9){
     const x=(p[i]+p[i+3]+p[i+6])/3,y=(p[i+1]+p[i+4]+p[i+7])/3,z=(p[i+2]+p[i+5]+p[i+8])/3;

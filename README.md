@@ -1,4 +1,6 @@
-# Design X3D · v0.31
+# Design X3D · v0.32
+
+[Compare the same region on two designs](http://127.0.0.1:5230/probe.html) with the linked stress probe. Click either surface, adjust the radius and inspect the local average, maximum and area above a chosen stress. Switch loads and refinements or export all passes as CSV. In Studio, choose **Compare regions** on a refined design. [Method, recorded results and tests](docs/probe.md).
 
 [Compare local stress relief trials](http://127.0.0.1:5230/relief.html) on the three-bore arm. Inspect the original and two rounded alternatives under both loads. Studio can now find inside corners near mesh-sensitive peaks, test local PicoGK blends and rerun WebGPU and NGSolve on each finished solid. Both examples failed the checks, so the original stayed selected. [Method, results and limits](docs/relief.md).
 

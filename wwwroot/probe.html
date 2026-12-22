@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stress probe · Design X3D</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="probe.css">
+  <script type="module" src="probe.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img src="mark.svg" width="32" height="32" alt="">Design X3D</a>
+  <nav><a id="studio" href="studio.html">Workspace</a><a href="relief.html">Local relief</a><a aria-current="page" href="probe.html">Stress probe</a></nav>
+  <span>v0.32</span>
+</header>
+<main id="lab">
+  <div class="row heading">
+    <div><small id="source">Three-bore arm &nbsp; / &nbsp; Recorded study</small><h1>Local stress comparison</h1></div>
+    <div class="row"><button id="csv" disabled>Export CSV ↓</button><button id="fit">Fit both</button><button id="zoom" aria-pressed="false">Focus probe</button></div>
+  </div>
+  <p id="status" role="status">Reading solver results…</p>
+  <div id="ready" hidden>
+    <section class="controls">
+      <label>Load case<select id="load"></select></label>
+      <label>Probe position<select id="site"></select></label>
+      <label>Radius <output id="mm" for="radius"></output><input type="range" id="radius" min="0.5" max="4" step="0.1" value="2"></label>
+      <label>Colour scale<select id="range"><option value="local">Highlight detail</option><option value="full">Full peak</option></select></label>
+      <button id="wire" aria-pressed="false">Mesh lines</button>
+    </section>
+    <div id="pair"></div>
+    <div class="row bar"><span id="xyz"></span><span id="probeLegend">0 <i></i><span id="high"></span></span></div>
+    <div class="analysis">
+      <section>
+        <div class="row"><h2>Inside the probe</h2><label>Area above <input id="threshold" type="number" step="any" min="0" required aria-label="Area threshold in MPa"> MPa</label><span id="statusTag"></span></div>
+        <div class="scroll"><table id="readings">
+          <thead><tr><th>Measurement</th><th>A</th><th>B</th><th>Change</th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+        <p id="finding"></p>
+        <p id="coverage"></p>
+      </section>
+      <section>
+        <div class="row"><h2>Across refinements</h2><select id="metric" aria-label="Refinement metric"><option value="mean">Mean stress</option><option value="p95">Area P95</option><option value="max">Local maximum</option><option value="above">Area above threshold</option><option value="peak">Whole-part peak</option></select></div>
+        <svg id="trend" viewBox="0 0 450 140" role="img" aria-label="Stress by refinement in MPa"></svg>
+        <div id="passes" class="row"></div>
+        <p id="trendText"></p>
+      </section>
+    </div>
+    <section id="scan">
+      <div class="row"><h2>Hotspot comparison</h2><small id="scanCaption"></small></div>
+      <p>These locations come from the final solver passes. Select a row to inspect it. The largest increase in local maximum comes first.</p>
+      <div class="scroll"><table>
+        <thead><tr><th>Location</th><th>Centre XYZ · mm</th><th>Mean A → B · MPa</th><th>Local max A → B · MPa</th><th>Δ max · MPa</th><th>Δ area</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </section>
+    <details>
+      <summary>What the probe measures</summary>
+      <p>Click either part to place the centre. Drag to orbit and scroll to zoom both views. The dashed circle shows the sphere’s projection. The solid outline follows its intersection with the visible mesh. A pinned location stays in model coordinates when you switch parts, loads or mesh passes.</p>
+      <p>Each boundary triangle carries its adjacent P2 tetrahedron’s centre sample of von Mises stress. We intersect each triangle with a sphere, weight by the surface area inside it and report the mean, area-weighted 95th percentile and highest intersected sample. All surfaces in the sphere count, including opposite walls and hidden faces. Changing geometry can change which surfaces are sampled. The whole-part peak includes interior cells.</p>
+      <p>Area above sums clipped faces with a sample strictly above your chosen stress. The recorded example starts at 20 MPa. Studio starts at half of A’s final peak. This display threshold stays fixed until you change it and has no effect on design limits.</p>
+      <p>These are inspection metrics. An improved mean cannot establish convergence, approve a trial or determine safe loads. Highlight detail saturates the colour scale at twice the higher volume P95 across levels, capped at the full peak. Both views always use the same scale.</p>
+      <p id="hashes"></p>
+    </details>
+  </div>
+</main>
+<template id="pane">
+  <section class="part">
+    <div class="row cap"><b></b><select class="shape"></select><select class="pass"></select></div>
+    <div class="viewport"><canvas></canvas><div class="target"></div><span class="mass"></span><span class="outcome"></span></div>
+  </section>
+</template>
+</body>
+</html>

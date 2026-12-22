@@ -51,6 +51,7 @@ uniform int nDots;
 uniform vec4 dots[96];
 uniform vec3 tint[96];
 uniform bool positionPick;
+uniform vec4 probe;
 uniform bool slicing;
 uniform float section;
 flat in int tag;
@@ -88,9 +89,16 @@ void main(){
       color.rgb=mix(color.rgb,tint[i]*(.73+.29*light),.86);
       break;
     }
+    if(probe.w>0.){
+      float d=distance(localPoint,probe.xyz)-probe.w;
+      float w=max(.00001,fwidth(d));
+      if(d<0.)color.rgb=mix(color.rgb,ink,.5);
+      color.rgb=mix(color.rgb,vec3(.04,.1,.14),1.-smoothstep(1.6*w,2.4*w,abs(d)));
+      color.rgb=mix(color.rgb,vec3(1.),1.-smoothstep(.55*w,1.3*w,abs(d)));
+    }
   }
 }`;
-export function structureView(canvas,mark,overlay){
+export function structureView(canvas,mark,overlay,linked){
   const gl=canvas.getContext("webgl2",{alpha:true,antialias:true,stencil:true});
   if(!gl)throw Error("3D inspection requires WebGL 2.");
   const pr=gl.createProgram();
@@ -308,8 +316,8 @@ export function structureView(canvas,mark,overlay){
   }
   // Read the depth of the visible fragment, then invert the orthographic
   // projection and rotation. No triangle search or mesh-space snapping.
-  function stamp(e){
-    if(!brush?.dab||!indexed||split||section||wire)return;
+  function stamp(e,point=brush?.dab){
+    if(!point||!indexed||split||section||wire&&!linked)return;
     const rect=canvas.getBoundingClientRect(),data=new Uint8Array(4);
     paint(true);
     const {w,h,sc,c,s,a,b}=frame;
@@ -320,7 +328,11 @@ export function structureView(canvas,mark,overlay){
     const x=(2*i+1-w)/sc,y=(2*j+1-h)/sc;
     const z=((data[0]+256*data[1]+65536*data[2])*2/16777215-1)/-.85;
     const pt=[c*x+s*b*y-s*a*z,-s*x+c*b*y-c*a*z,a*y+b*z];
-    brush.dab(pt.map((v,k)=>scene.origin[k]+scene.h*(scene.dims[k]*.5+v*Math.max(...scene.dims))));
+    point(pt.map((v,k)=>scene.origin[k]+scene.h*(scene.dims[k]*.5+v*Math.max(...scene.dims))));
+  }
+  function orbit(){
+    paint();
+    linked?.camera({yaw,tilt,zoom});
   }
   canvas.oncontextmenu=e=>{if(brush)e.preventDefault();};
   canvas.onpointerdown=e=>{
@@ -339,12 +351,13 @@ export function structureView(canvas,mark,overlay){
     const x=e.clientX-down.x,y=e.clientY-down.y;
     if(Math.hypot(x,y)>4)down.moved=true;
     if(down.moved){
-      yaw=down.yaw+x*.008;tilt=Math.min(1.57,Math.max(-1.57,down.tilt+y*.008));paint();
+      yaw=down.yaw+x*.008;tilt=Math.min(1.57,Math.max(-1.57,down.tilt+y*.008));orbit();
     }
   };
   canvas.onpointerup=e=>{
     if(!e.isPrimary)return;
     if(down?.drawing){stamp(e);down=null;brush?.end?.();return;}
+    if(linked&&down&&!down.moved&&e.button===0)stamp(e,linked.pick);
     if(down&&!down.moved&&count&&!indexed){
       const p=new Uint8Array(4),r=canvas.getBoundingClientRect();
       paint(true);
@@ -358,11 +371,17 @@ export function structureView(canvas,mark,overlay){
   };
   canvas.onlostpointercapture=()=>{if(down?.drawing)brush?.end?.();down=null;};
   canvas.onpointerleave=()=>brush?.hover?.(null);
-  canvas.onwheel=e=>{e.preventDefault();zoom=Math.min(6,Math.max(.4,zoom*Math.exp(-e.deltaY*.001)));paint();};
+  canvas.onwheel=e=>{e.preventDefault();zoom=Math.min(linked?120:6,Math.max(.4,zoom*Math.exp(-e.deltaY*.001)));orbit();};
   function reset(){yaw=.46;tilt=.42;zoom=1;paint();}
-  canvas.ondblclick=()=>{if(!brush?.dab)reset();};
+  canvas.ondblclick=()=>{if(!brush?.dab&&!linked)reset();};
   new ResizeObserver(()=>paint()).observe(canvas);
   return {show,reset,surface,brushMode,cut(t){section=t;paint();},
+    follow(camera){({yaw,tilt,zoom}=camera);paint();},
+    probe(point,radius){
+      const span=Math.max(...scene.dims)*scene.h;
+      gl.uniform4f(uni("probe"),...point.map((x,k)=>(x-scene.origin[k]-scene.dims[k]*scene.h/2)/span),radius/span);
+      paint();
+    },
     along([x,y,z],magnification=1){yaw=Math.atan2(x,y);tilt=-Math.asin(Math.max(-1,Math.min(1,z)));zoom=magnification;paint();},
     preview(){yaw=.27;tilt=.20;zoom=1.09;paint();return canvas.toDataURL("image/webp",.89);}};
 }

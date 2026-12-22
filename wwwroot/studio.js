@@ -140,6 +140,8 @@ function controls(){
   $("meshBar").hidden=!solid;
   $("refineP2").disabled=locked||!current();
   const adaptive=solid&&row.independent?.convergence;
+  $("openProbe").hidden=locked||!adaptive||!row.independent.meshKey;
+  if(!$("openProbe").hidden)$("openProbe").href="probe.html?"+new URLSearchParams({project:p.id,run:run.id,item:row.id});
   put("meshNote",adaptive?"View the mesh and load history below.":"Use local refinement to check stress peaks on the finished STL.");
   const eligible=adaptive&&adaptive.status!=="stable"&&adaptive.levels.length>1&&
     row.verification.frame&&file?.keys&&(!row.wrap||file.cage)&&!row.relief;
@@ -888,7 +890,7 @@ async function start(){
   $("report").onclick=guard(()=>{
     const {g,s,features}=seed;
     const source={name:seed.sourceName,url:seed.sourceUrl,dims:g.dims,origin:g.origin,pitch:g.h,features,s};
-    download("design-review.json",JSON.stringify({version:"0.31",source,project:p},(k,v)=>k==="preview"||k==="flags"?undefined:v,2),"application/json");
+    download("design-review.json",JSON.stringify({version:"0.32",source,project:p},(k,v)=>k==="preview"||k==="flags"?undefined:v,2),"application/json");
   });
   $("send").onclick=()=>task(handoff);
   await select(p.selected?.id,p.selected?.itemId,false,!!(demo==="gallery"||p.selected?.browse));
