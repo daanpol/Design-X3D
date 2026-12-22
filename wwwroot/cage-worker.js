@@ -3,9 +3,14 @@ import {fitWrap} from "./wrap.mjs";
 import {evolveField} from "./organic.mjs";
 import {alternative,sculptField,limitShrink} from "./alternatives.mjs";
 import {inherit} from "./breeding.mjs";
+import {correct} from "./feedback.mjs";
 
 self.onmessage=({data:{m,cage,mesh,stress,origin,settings}})=>{
   try{
+    if(settings.plan?.feedback){
+      postMessage(correct(m,cage,origin,mesh,stress,settings));
+      return;
+    }
     if(settings.plan){
       const {plan,parents,patches}=settings;
       const field=direction(m,cage,mesh,stress,origin);

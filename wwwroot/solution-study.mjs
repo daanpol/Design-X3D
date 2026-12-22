@@ -1,4 +1,5 @@
 import {breed,cohort,count,generation,plans} from "./breeding.mjs";
+import {corrections} from "./feedback.mjs";
 import {screen,shortlist,verifyFinalist,verdict} from "./solution-search.mjs";
 import {read,save} from "./projects.mjs";
 import {model} from "./studio.mjs";
@@ -32,7 +33,8 @@ export async function recording(){
   const tree=await (await fetchAsset("generations-arm/results.json")).json();
   if(tree.hash!==study.base.hash)throw Error("Mismatched family tree reference.");
   for(const plans of tree.generations){
-    if(nextAction(study)||JSON.stringify(plans)!==JSON.stringify(breed(study)))
+    const expected=plans[0]?.feedback?corrections(study):breed(study);
+    if(!expected.length||nextAction(study)||JSON.stringify(plans)!==JSON.stringify(expected))
       throw Error("The recorded lineage does not match the previous screens.");
     (study.generations??=[]).push(plans);
     for(const plan of plans){
@@ -120,6 +122,11 @@ export async function openStudy(params){
       target.independent=next.base.independent=q;
     }else if(action.type==="screen"){
       const {family}=action;
+      if(action.plan?.feedback){
+        const prior={...study,generations:study.generations.slice(0,-1)};
+        if(JSON.stringify(corrections(prior))!==JSON.stringify(study.generations.at(-1)))
+          throw Error("Feedback plan no longer matches the parent evidence.");
+      }
       try{
         const {record,item,payload}=await screen(m,run,source,file,family,signal,progress,action.plan,next.rows);
         next.rows.push(record);
@@ -133,7 +140,8 @@ export async function openStudy(params){
     }else{
       const k=next.rows.findIndex(t=>t.family===action.family),row=next.rows[k];
       const {bytes}=await read(row.id,true);
-      const result=await verifyFinalist(m,next.base,file.bytes,row,bytes,run.brief,cache,signal,progress);
+      const parent=row.feedback&&next.rows.find(t=>t.family===row.parents[0]);
+      const result=await verifyFinalist(m,next.base,file.bytes,row,bytes,run.brief,cache,signal,progress,parent);
       storeReport(result.independent);
       next.rows[k]=result;
     }
@@ -141,9 +149,10 @@ export async function openStudy(params){
     project=await save(draft,files);
     study=sourceRow(project).search;
   }
-  async function extend(){
+  async function extend(feedback=false){
     if(!active||nextAction(study))throw Error("Complete the current generation first.");
-    const children=breed(study);
+    const children=feedback?corrections(study):breed(study);
+    if(feedback&&!children.length)throw Error("No repeatable P2 regression in this generation.");
     if(!children.length)throw Error("Need two distinct eligible parent shapes.");
     const draft=structuredClone(project);
     (sourceRow(draft).search.generations??=[]).push(children);

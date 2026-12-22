@@ -18,5 +18,19 @@
 #lab #comparison select{padding:4px 6px;font-size:13px}
 #difference{font:12px var(--mono)}
 #amount{min-width:55px}
+#route{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#lab #pins{font:12px var(--mono);gap:8px}
+#pins select{font-size:12px;padding:4px 6px}
+#pins span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid #b3276a;margin-right:6px;vertical-align:-2px}
+#pins #seedLabel:before{border-radius:1px;background:#006964;border-color:#006964}
+#pins #childLabel:before{border-radius:1px;background:#2257bf;border-color:#2257bf;transform:rotate(45deg)}
+#lab #feedbackPanel{margin-top:14px;border-left:3px solid #007569}
+#parentLabel,#lab #regionNote{font:12px/1.6 var(--mono);color:var(--muted)}
+#feedbackPanel table{min-width:780px}
+#feedbackPanel a{color:var(--teal);font-weight:600}
+#lab #feedbackPanel tr.active{background:#e8f7f4}
+#lab #feedbackPanel p{margin:8px 0}
+#lab #cards.children.compact{grid-template-rows:repeat(3,1fr)}
+@media(max-width:780px){#lab #cards.children.compact{grid-template-rows:repeat(2,1fr)}}
 @media(max-width:980px){#plots{grid-template-columns:minmax(0,1fr)}#plots svg{max-height:270px}#tabs button{padding:5px;font-size:12px}}
 @media(max-width:780px){#lab #cards.children{grid-template-rows:repeat(3,1fr)}#plots .row{align-items:center}#plots section{padding:10px}#lab #tabs{gap:4px}}

@@ -7,6 +7,9 @@ import {fixtureJob,independent,cautions} from "./trade-study.mjs";
 import {interfaceIssues} from "./studio.mjs";
 import {loadIssues} from "./cage-search.mjs";
 import {convergenceIssues} from "./convergence.mjs";
+import {targets} from "./feedback.mjs";
+import {measure} from "./patch-metrics.mjs";
+import {unpack} from "./mesh-review.js";
 
 export function scoreVariant(base,item){
   if(base.checks.length!==item.checks.length||!base.checks.length)throw Error("Missing load cases.");
@@ -39,6 +42,7 @@ export async function screen(m,run,row,file,family,signal,progress,plan,previous
     for(const id of plan.parents){
       const parent=previous.find(t=>t.family===id);
       if(!parent||parent.reasons.length)throw Error("Ineligible parent.");
+      if(plan.feedback&&parent.hash!==plan.feedback.parent)throw Error("Feedback parent changed.");
       const data=await read(parent.id,true);
       if(await digest(data.bytes)!==parent.hash)throw Error("Parent geometry changed.");
       if(!settings.parents.length)driver=data;
@@ -63,12 +67,42 @@ export async function screen(m,run,row,file,family,signal,progress,plan,previous
   return {record,item,payload};
 }
 
+// Use identical world coordinates on each of the last two passes. This
+// compares a physical region even when the mesh or global peak moves.
+export async function inspectTargets(base,t,parent,parentLayers,childLayers){
+  if(parent?.hash!==t.feedback.parent||t.independent.hash!==t.hash||
+     JSON.stringify(targets(base,parent))!==JSON.stringify(t.feedback.sites))
+    throw Error("Feedback source no longer matches the verified parent.");
+  const areas=t.feedback.sites.map(({lc})=>({lc}));
+  for(const [key,row,layers] of [["before",parent,parentLayers],["after",t,childLayers]]){
+    if(!layers||layers.length!==row.independent.convergence.levels.length)
+      throw Error("Missing feedback mesh layers.");
+    for(const bytes of layers.slice(-2)){
+      const layer=await unpack(bytes,base.checks.length);
+      for(const [i,s] of t.feedback.sites.entries()){
+        const {mean,area,max}=measure(layer,s.lc,s.at,s.radius);
+        (areas[i][key]??=[]).push({mean,area,max});
+      }
+    }
+  }
+  return areas;
+}
+
 export function verdict(base,t,brief){
   const reasons=[...t.reasons];
   if(!(t.score<1))reasons.push("No screening improvement");
   if(!t.shifted||!t.independent?.convergence||!base.independent?.convergence)
     return [...reasons,"Verification incomplete"];
   const {before,after}=t.shifted;
+  if(t.feedback){
+    for(const [i,s] of t.feedback.sites.entries()){
+      const a=t.regions?.[i],label="P2 · LC"+(s.lc+1);
+      if(a?.lc!==s.lc||![a.before,a.after].every(p=>p?.length===2&&p.every(v=>v.area>0&&v.mean>0)))
+        reasons.push(label+" target region incomplete");
+      else if(a.after.some((v,j)=>v.mean>=a.before[j].mean))
+        reasons.push(label+" regional mean did not fall on both passes");
+    }
+  }
   if(t.hash!==t.independent.hash||base.hash!==base.independent.hash||t.hash===base.hash)
     reasons.push("Mesh identity mismatch");
   if(before.missing||after.missing||!after.comparison?.length||after.comparison.some(c=>c.added||c.removed))
@@ -85,7 +119,7 @@ export function verdict(base,t,brief){
   return [...new Set(reasons)];
 }
 
-export async function verifyFinalist(m,base,source,t,bytes,brief,cache,signal,progress){
+export async function verifyFinalist(m,base,source,t,bytes,brief,cache,signal,progress,parent){
   if(t.reasons.length||await digest(bytes)!==t.hash||await digest(source)!==base.hash)
     throw Error("The solver input no longer matches the screened solid.");
   const {h,origin}=base.frame,frame={h,origin:origin.map(v=>v+.25*h)};
@@ -100,6 +134,10 @@ export async function verifyFinalist(m,base,source,t,bytes,brief,cache,signal,pr
   const report=await independent(m,bytes,signal,t.checks,true,brief);
   signal.throwIfAborted();
   const result={...t,shifted:{before,after},independent:report};
+  if(t.feedback){
+    progress("Comparing the same hotspot on both finished parts…");
+    result.regions=await inspectTargets(base,result,parent,await read(parent.independent.meshKey,true),report.layers);
+  }
   result.verdict=verdict(base,result,brief);
   return result;
 }

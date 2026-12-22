@@ -1,0 +1,68 @@
+const assert=require("node:assert/strict"),fs=require("node:fs");
+const {chromium}=require("playwright");
+const study=require("../wwwroot/generations-arm/results.json");
+
+(async()=>{
+  fs.mkdirSync(".work",{recursive:true});
+  const browser=await chromium.launch({channel:"chrome"});
+  const page=await browser.newPage({viewport:{width:1480,height:1980}});
+  const errors=[];
+  page.on("pageerror",error=>errors.push(error.message));
+  page.on("response",response=>{if(response.status()>=400)errors.push(response.status()+" "+response.url());});
+  page.setDefaultTimeout(16000);
+  const selected=id=>page.waitForFunction(id=>new URL(location.href).searchParams.get("shape")===id,id);
+  const go=async id=>{await page.click('#cards [data-family="'+id+'"]');await selected(id);};
+  try{
+    await page.goto("http://127.0.0.1:"+Number(process.argv[2])+"/solutions.html?generation=4");
+    await selected("g4-local1");
+    await page.waitForSelector(".mr-marker:not([hidden])");
+    assert.equal(await page.inputValue("#baseline"),"g3-brace");
+    assert.equal(await page.innerText("#state"),"On hold");
+    assert.equal(await page.innerText("#checked"),"2");
+    assert.equal(await page.locator("#feedbackPanel tbody tr").count(),1);
+    assert.equal(await page.getAttribute("#route","visibility"),"visible");
+    assert.match(await page.textContent("#strategy"),/20.98 mm/);
+    const height=await page.locator("#feedbackPanel").evaluate(el=>Math.ceil(el.getBoundingClientRect().bottom)+10);
+    await page.screenshot({path:".work/feedback35.png",clip:{x:0,y:0,width:1480,height}});
+    await page.click("#pinsToggle");
+    assert.equal(await page.getAttribute("#route","visibility"),"hidden");
+    await page.click("#pinsToggle");
+    await page.click('[data-mode="change"]');
+    await page.locator("#amount").press("Home");
+    assert.equal(await page.innerText("#percent"),"0%");
+    assert.equal(await page.innerText("#from"),"Selective ribs");
+    await page.selectOption("#baseline","source");
+    assert.equal(await page.innerText("#from"),"Source");
+    await go("g4-local2");
+    assert.equal(await page.locator("#feedbackPanel tbody tr").count(),2);
+    assert.equal(await page.locator("#feedbackPanel a").count(),0);
+    const pos=await page.getAttribute("#peakPin","transform");
+    await page.selectOption("#site","1");
+    assert.notEqual(await page.getAttribute("#peakPin","transform"),pos);
+    await page.click("#aim");
+    assert.match(await page.textContent("#strategy"),/^LC2/);
+    await go("source");
+    assert.ok(await page.isHidden("#feedbackPanel"));
+    await go("g4-spread1");
+    await page.click('[data-mode="p2"]');
+    await page.waitForFunction(()=>document.querySelector("#caption").textContent.includes("tets"));
+    await page.selectOption("#loadChoice","1");
+    assert.equal(await page.getAttribute("#route","visibility"),"hidden");
+    await page.selectOption("#loadChoice","0");
+    await page.waitForSelector('#route[visibility="visible"]');
+    await page.setViewportSize({width:390,height:844});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await page.click("#feedbackPanel a");
+    await page.waitForSelector("#readings tbody tr");
+    const params=new URL(page.url()).searchParams;
+    assert.equal(params.get("a"),"g3-brace-");
+    assert.equal(params.get("b"),"g4-spread1-");
+    const site=study.rows.find(t=>t.family==="g4-spread1").feedback.sites[0];
+    assert.deepEqual(params.get("at").split(",").map(Number),site.at);
+    assert.equal(params.get("lc"),"0");
+    assert.equal(params.get("scale"),"1");
+    assert.deepEqual(errors,[]);
+    console.log("Passed P2 feedback UI, parent animation, target markers, load switching, mobile and same-location probe links.");
+  }catch(e){console.error(errors,await page.textContent("body").then(s=>s.trim().slice(0,420)));throw e;}
+  finally{await browser.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});

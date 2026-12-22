@@ -8,12 +8,14 @@ import {shortlist} from "./solution-search.mjs";
 import {openStudy,nextAction} from "./solution-study.mjs";
 import {breed,cohort,count,plans,title} from "./breeding.mjs";
 import {lineage} from "./lineage.js";
+import {corrections} from "./feedback.mjs";
+import {targetPanel,projectTarget} from "./feedback-panel.js";
 
 const $=id=>document.getElementById(id);
 const set=(id,s)=>$(id).textContent=s;
 const el=(tag,s)=>{const a=document.createElement(tag);a.textContent=s;return a;};
 const fmt=(x,n=2)=>Number.isFinite(x)?x.toFixed(n):"—";
-const delta=(x,y)=>x>0&&y>0?(y>x?"+":"")+fmt(100*(y/x-1),2)+"%":"—";
+const delta=(x,y)=>x>0&&y>0?(y>x?"+":"")+fmt(100*(y/x-1),x!==y&&Math.abs(y/x-1)<.0001?4:2)+"%":"—";
 const params=new URLSearchParams(location.search);
 const names=new Map([["source",["Source","The original finished cage and its saved stress field."]],...families.map(([id,...a])=>[id,a])]);
 const name=id=>names.get(id)[0];
@@ -26,12 +28,18 @@ const study=()=>app.study;
 const find=id=>id==="source"?study().base:study().rows.find(t=>t.family===id);
 let round=1,switching=false;
 let comparison=null,comparisonId=0;
+let setTarget,aimed;
 const population=()=>cohort(study(),round);
 const expected=()=>plans(study(),round).length;
 const leaders=()=>shortlist(population());
 function register(){
   for(let n=2;n<=count(study());n++)for(const p of plans(study(),n)){
     const parents=p.parents.map(id=>title(find(id))).join(" × ");
+    if(p.feedback){
+      names.set(p.family,[p.name,"G"+(n-1)+" · "+parents+". P2 feedback · "+p.feedback.sites.map(s=>"LC"+(s.lc+1)).join(", ")+
+        ". Reinforcement spreads over "+p.feedback.width+" cage pitches from the nearest editable region."]);
+      continue;
+    }
     const detail=p.bias?" with local weights adjusted by stress":"";
     names.set(p.family,[p.name,"G"+(n-1)+" · "+parents+". Base mix "+Math.round(100*p.weight)+"/"+
       Math.round(100*(1-p.weight))+detail+". Mutation · "+name(p.mutation).toLowerCase()+"."]);
@@ -119,8 +127,8 @@ function resetComparison(t){
   set("difference","Blue trims · Orange adds");
 }
 
-async function compareParent(){
-  stopReplay();
+async function compareParent(automatic=false){
+  if(!automatic)stopReplay();
   const id=$("baseline").value,t=find(current);
   if(id==="source"){resetComparison(t);draw();return;}
   const ticket=++comparisonId;
@@ -132,7 +140,7 @@ async function compareParent(){
     comparison={cage,shifts,map:project({...g,shifts}),limit:Math.max(.001,...shifts.map(Math.abs))};
     set("from",name(id));
     set("difference","Mass "+delta(parent.mass,t.mass)+" · H8 motion "+delta(parent.move,t.move));
-    draw();
+    if(!automatic)draw();
   }catch(e){
     if(ticket===comparisonId){resetComparison(t);draw();failed(e);}
   }
@@ -144,6 +152,8 @@ function draw(fraction=1){
   if(!g)return;
   const t=find(current);
   if(mode==="p2"&&!t.independent)mode="stress";
+  $("pins").hidden=!t.feedback||mode==="p2"&&!t.feedback.sites.some(s=>s.lc===lc);
+  if($("pins").hidden)$("route").setAttribute("visibility","hidden");
   document.querySelector('[data-mode="p2"]').disabled=!t.independent;
   $("refinement").hidden=mode!=="p2";
   const {cage,mesh,stress}=g,scene=study().scene,{shifts,map}=comparison??g;
@@ -207,7 +217,8 @@ function describe(t){
   set("name",name(current));
   set("how",names.get(current)[1]);
   const a=t.audit;
-  set("audit",a?"From source · "+a.grow+" outward · "+a.trim+" inward · "+a.frozen+" frozen · max "+fmt(a.max,3)+" mm":
+  set("audit",t.feedback?"From parent · "+a.adjusted+" controls moved · "+a.frozen+" frozen · "+a.routes.map(r=>"LC"+(r.lc+1)+" gap "+fmt(r.gap)+" mm").join(" · "):
+    a?"From source · "+a.grow+" outward · "+a.trim+" inward · "+a.frozen+" frozen · max "+fmt(a.max,3)+" mm":
     geometry.get("source").cage.faces.length.toLocaleString("en-US")+" control quads");
   set("state",state(t));
   $("state").classList.toggle("warn",!!t.verdict?.length||!!t.reasons?.length);
@@ -238,11 +249,21 @@ async function choose(id){
   current=id;
   resetComparison(t);
   pass=(t.independent?.convergence.levels.length??1)-1;
+  const parent=t.feedback&&find(t.parents[0]);
+  setTarget=targetPanel(t,parent&&{...parent,name:name(parent.family)},app.recorded,
+    load=>{stopReplay();lc=load;draw();},()=>draw(+$("amount").value/100));
+  if(parent){
+    lc=t.feedback.sites[0].lc;
+    $("baseline").value=parent.family;
+    await compareParent(true);
+    if(ticket!==token)return;
+  }
   for(const b of document.querySelectorAll("[data-family]")){
     b.setAttribute("aria-pressed",b.dataset.family===id);
     b.closest("tr")?.classList.toggle("active",b.dataset.family===id);
   }
   draw();describe(t);plot();
+  if(parent&&aimed!==round){aimAtEdit();aimed=round;}
   const url=new URL(location.href);
   url.searchParams.set("generation",round);url.searchParams.set("shape",id);
   history.replaceState(null,"",url);
@@ -250,6 +271,15 @@ async function choose(id){
 
 function plot(){
   lineage(study(),round,current,(n,id)=>switchRound(n,id).catch(failed),!!controller);
+}
+
+// Face the local outward move. A fixed camera can hide small changes
+// entirely when the reinforcement lands on the far side of the part.
+function aimAtEdit(){
+  const route=find(current).audit.routes[+$("site").value];
+  const point=geometry.get(current).cage.points[route.seed];
+  const axis=route.anchor.map((v,k)=>v-point[k]),length=Math.hypot(...axis);
+  if(length>1e-8)view.along(axis.map(v=>v/length),1.06);
 }
 
 async function switchRound(n,id){
@@ -280,6 +310,7 @@ function cards(){
   const list=$("cards"),table=$("screen").querySelector("tbody");
   list.replaceChildren();table.replaceChildren();
   list.classList.toggle("children",round>1);
+  list.classList.toggle("compact",expected()===2);
   for(const id of ["source",...plans(study(),round).map(t=>t.family)]){
     const t=find(id),g=geometry.get(id);
     const b=el("button",""),label=el("div","");
@@ -310,6 +341,7 @@ function overview(on){
   set("compareAll",on?"Inspect one":"Compare all");
   $("wall").hidden=!on;
   $("detail").hidden=on;
+  $("feedbackPanel").hidden=on||!find(current)?.feedback;
   if(!on)return;
   stopReplay();
   const {base,scene}=study(),rows=population();
@@ -330,9 +362,25 @@ function overview(on){
   }
 }
 
+function method(){
+  const guided=$("method").value==="feedback";
+  set("breed",guided?"Apply feedback":"Breed next generation");
+}
+
 function controls(){
   const latest=count(study())===round,todo=latest&&nextAction(study()),busy=!!controller;
-  $("breed").hidden=$("rounds").hidden=busy||!latest||!app.active||!!todo||!breed(study()).length;
+  const canPlan=!busy&&latest&&app.active&&!todo;
+  const feedback=canPlan&&corrections(study()).length>0,blend=canPlan&&breed(study()).length>0;
+  $("breed").hidden=$("rounds").hidden=$("method").hidden=!feedback&&!blend;
+  if(canPlan){
+    $("method").options[0].disabled=!feedback;
+    $("method").options[1].disabled=!blend;
+    if($("method").dataset.round!==String(round)||$("method").selectedOptions[0].disabled){
+      $("method").value=feedback?"feedback":"blend";
+      $("method").dataset.round=String(round);
+    }
+    method();
+  }
   $("compareAll").hidden=!!todo||busy;
   $("replay").hidden=busy||!!todo;
   $("stop").hidden=!busy;
@@ -348,7 +396,7 @@ function controls(){
   }
 }
 
-async function run(all,more=null){
+async function run(all,more=null,guided=false){
   if(controller||switching||!app.active||round!==count(study()))return;
   stopReplay();overview(false);
   controller=new AbortController();const {signal}=controller;
@@ -358,8 +406,12 @@ async function run(all,more=null){
       signal.throwIfAborted();
       const action=nextAction(study());
       if(!action){
-        if(more===null||!breed(study()).length)break;
-        await app.extend();
+        if(more===null)break;
+        if(!(guided?corrections(study()):breed(study())).length){
+          failure=guided?"Stopped. No repeatable P2 peak above the source remains in the current finalists.":"Stopped. Fewer than two distinct eligible parents remain.";
+          break;
+        }
+        await app.extend(guided);
         round=count(study());register();
         for(const id of geometry.keys())if(id!=="source")geometry.delete(id);
         cached.clear();mode="map";cards();await choose("source");
@@ -427,6 +479,7 @@ async function replay(){
         " MPa · P2 "+fmt(Math.max(...t.independent.checks.map(c=>c.peak)))+" MPa · "+state(t));
       const levels=t.independent.convergence.levels;
       lc=t.independent.checks.reduce((best,c,j,a)=>c.peak>a[best].peak?j:best,0);
+      setTarget?.(lc);
       function refine(j){
         if(run!==sequence)return;
         if(j>=levels.length){next(i+1).catch(failed);return;}
@@ -446,12 +499,12 @@ async function start(){
   $("rounds").value=app.auto?"1":"0";
   $("loadChoice").replaceChildren(...base.checks.map((c,i)=>new Option("LC"+(i+1)+" · "+c.force+" N "+
     ["−X","+X","−Y","+Y","−Z","+Z"][c.direction],String(i))));
-  $("loadChoice").onchange=()=>{stopReplay();lc=+$("loadChoice").value;draw();};
+  $("loadChoice").onchange=()=>{stopReplay();lc=+$("loadChoice").value;setTarget?.(lc);draw();};
   set("source",app.recorded?"Recorded study / Three-bore arm":"Studio / Saved cage");
   if(!app.recorded)$("studio").href="studio.html?project="+encodeURIComponent(params.get("project"));
   $("editable").hidden=!app.recorded;
-  set("displayNote",app.recorded?"The recording uses reduced surface previews with stress from the nearest original vertex. Solvers used the full finished STLs. Thumbnail colours are scaled per shape. The main view shares one range.":"Solid mode uses each saved STL. Thumbnail colours are scaled per shape. The main view shares one range.");
-  view=structureView($("modelCanvas"));photo=structureView($("photograph"));
+  set("displayNote",(app.recorded?"The recording uses reduced surface previews with stress from the nearest original vertex. Solvers used the full finished STLs.":"Solid mode uses each saved STL.")+" Thumbnails and parent comparisons use individual scales. Source comparisons share one range. Target markers show the last P2 pass.");
+  view=structureView($("modelCanvas"),null,projectTarget);photo=structureView($("photograph"));
   view.along([-.29,1,-.28],1.06);
   await load("source");
   const requested=Number(params.get("generation"));
@@ -459,8 +512,10 @@ async function start(){
   const id=params.get("shape");
   $("ready").hidden=false;
   await switchRound(n,id==="source"||cohort(study(),n).some(t=>t.family===id&&!t.failed)?id:undefined);
-  $("breed").onclick=()=>run(true,+$("rounds").value);
-  $("baseline").onchange=compareParent;
+  $("method").onchange=method;
+  $("breed").onclick=()=>run(true,+$("rounds").value,$("method").value==="feedback");
+  $("baseline").onchange=()=>compareParent();
+  $("aim").onclick=aimAtEdit;
   $("step").onclick=()=>run(false);
   $("compareAll").onclick=()=>overview($("wall").hidden);
   $("go").onclick=()=>run(true);

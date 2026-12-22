@@ -71,12 +71,16 @@ export function routes(p,near,hot,patches){
   return paths;
 }
 
-export function sculptField(cage,family,f,patches){
-  const {points:p,pitch:h}=cage,{near,normals:n,free,demand,weights}=f;
+export function bufferLocks({free,near}){
   for(let pass=0;pass<2;pass++){
     const prev=free.slice();
     free.forEach((v,i)=>{free[i]=Math.min(v,...near[i].map(j=>prev[j]));});
   }
+}
+
+export function sculptField(cage,family,f,patches){
+  const {points:p,pitch:h}=cage,{near,normals:n,free,demand,weights}=f;
+  bufferLocks(f);
   const blur=(values,count)=>{
     for(let k=0;k<count;k++)values=values.map((v,i)=>
       .5*v+.5*near[i].reduce((sum,j)=>sum+values[j],0)/near[i].length);

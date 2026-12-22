@@ -1,4 +1,6 @@
-# Design X3D · v0.34
+# Design X3D · v0.35
+
+[Inspect the fourth generation](http://127.0.0.1:5230/solutions.html?generation=4). Follow a recurring stress peak from a parent’s independent P2 solve to an editable cage region. Compare two reinforcement widths, then inspect the same location on the parent and the finished child. [Feedback method, results and limits](docs/feedback.md).
 
 [Explore three generations](http://127.0.0.1:5230/solutions.html?generation=3). Trace a design to its parents, compare mass against displacement or stress, and inspect the two finalists in each generation with WebGPU H8 and NGSolve P2. [Results, method and tests](docs/generations.md).
 

@@ -15,13 +15,14 @@
 <header>
   <a class="brand" href="./"><img src="mark.svg" width="32" height="32" alt="">Design X3D</a>
   <nav><a id="studio" href="studio.html">Workspace</a><a href="solutions.html" aria-current="page">Shape search</a><a href="probe.html">Stress probe</a></nav>
-  <span>v0.34</span>
+  <span>v0.35</span>
 </header>
 <main id="lab">
   <div class="row heading">
     <div><small id="source">Design alternatives</small><h1>Generational shape search</h1></div>
     <div class="row">
       <a id="editable" class="btn" href="studio.html?evolve=1" hidden>Open editable arm ↗</a>
+      <select aria-label="Generation method" id="method" hidden><option value="feedback">P2 feedback</option><option value="blend">Blend parents</option></select>
       <select aria-label="Generation budget" id="rounds" hidden><option value="0">Plan only</option><option value="1">1 generation</option><option value="2">2 generations</option><option value="3">3 generations</option></select>
       <button id="breed" hidden>Breed next generation</button>
       <button id="compareAll" aria-pressed="false" hidden>Compare all</button>
@@ -63,6 +64,13 @@
         </div>
         <div class="viewport">
           <canvas id="modelCanvas" aria-label="Rotate selected alternative"></canvas>
+          <svg id="route" aria-hidden="true" visibility="hidden">
+            <path stroke="white" stroke-width="4" fill="none"></path>
+            <path stroke="#203c45" stroke-width="2" stroke-dasharray="4 3" fill="none"></path>
+            <g id="peakPin"><circle r="10" stroke="white" stroke-width="5" fill="none"/><circle r="10" stroke="#b3276a" stroke-width="3" fill="none"/><circle r="3" fill="#b3276a"/></g>
+            <g id="editPin"><rect x="-7" y="-7" width="14" height="14" fill="#006964" stroke="white" stroke-width="2" rx="2"/></g>
+            <g id="childPin"><path d="M0 -8L8 0L0 8L-8 0Z" fill="#2257bf" stroke="white" stroke-width="2"/></g>
+          </svg>
           <div id="scale"></div><button id="edges" aria-pressed="false">Cage lines</button>
           <span id="caption"></span>
         </div>
@@ -71,6 +79,11 @@
           <output id="percent">100%</output>
         </div>
         <div class="row" id="refinement" hidden><select id="loadChoice" aria-label="P2 load"></select><div id="levels" class="row"></div></div>
+        <div class="row" id="pins" hidden>
+          <select id="site" aria-label="Parent hotspot"></select>
+          <span>Parent P2 peak</span><span id="seedLabel">Editable control</span><span id="childLabel">Child P2 peak</span>
+          <button id="aim">Face edit</button><button id="pinsToggle" aria-pressed="true">Hide markers</button>
+        </div>
         <p id="how"></p>
         <p id="audit"></p>
       </section>
@@ -82,6 +95,15 @@
         <div class="row"><a class="btn" href="#solver" id="see">Review checks ↓</a><button id="retain" hidden>Keep revision</button></div>
       </section>
     </div>
+    <section id="feedbackPanel" hidden>
+      <div class="row"><h2>Independent solver feedback</h2><span id="parentLabel"></span></div>
+      <p id="strategy"></p>
+      <div class="scroll"><table>
+        <thead><tr><th>Target</th><th>H8 peak · MPa</th><th>P2 peak · MPa</th><th>Local mean · MPa</th><th>Δ mean</th><th>Probe</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <p id="regionNote"></p>
+    </section>
     <section id="screen">
       <div class="row"><h2>Screening results</h2><span id="engine"></span></div>
       <div class="scroll"><table>
@@ -102,7 +124,9 @@
     <section id="meshPanel" hidden></section>
     <details class="notes">
       <summary>How the search works</summary>
-      <p>Each new generation combines two earlier displacement fields with a fresh shape change informed by the lead parent's H8 field. A parent on hold contributes only a shape hypothesis. The two best distinct screens per generation require fresh verification. The plotted frontier uses mass and the chosen H8 measure across all generations. It has no effect on approval.</p>
+      <p>P2 feedback looks for a parent peak above the source under the same load, within one design cell of its position on the preceding mesh. Each eligible parent gets a local and a wider reinforcement. The generator follows connected, editable cage edges. The markers project through the part. The dashed segment shows the distance to the first editable control.</p>
+      <p>Every finalist gets fresh H8 and P2 checks. In feedback mode the mean surface stress within each fixed probe must also decrease relative to the parent on the last two passes. Repeated peak locations can still have unresolved magnitudes. Use Blend parents to explore without targeting a peak.</p>
+      <p>Blend parents combines two earlier displacement fields with a fresh shape change informed by the lead parent's H8 field. A parent on hold contributes only a shape hypothesis. The two best distinct screens per generation require fresh verification. The plotted frontier uses mass and the chosen H8 measure across all generations. It has no effect on approval.</p>
       <p>The growth map projects nearby signed control movements onto the finished part. Choose either parent to see the smaller changes on their own colour scale. The cage slider shows control points before the two subdivision passes, PicoGK reconstruction and bore cuts. Intermediate slider positions have no solver results. All verification uses the locked source as its reference.</p>
       <p>Each screening term is relative to the starting solid. We use 40% peak stress, 25% maximum displacement, 15% load work and 20% mass. Each mechanical term uses the worst ratio across individual loads. Lower scores rank higher.</p>
       <p>The Pareto line connects eligible screens that no other plotted shape beats on one axis while matching or improving the other. The lower left is better. A shape on hold can still contribute traits to a new experiment. Every child has to pass its own checks.</p>
