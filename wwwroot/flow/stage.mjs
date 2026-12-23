@@ -1,6 +1,7 @@
 import * as T from '../vendor/three/three.module.min.js';
 import { OrbitControls } from '../vendor/three/OrbitControls.js';
 import { sections } from './model.mjs';
+import { skin, overlay } from './skin.mjs';
 
 const V = (...xyz) => new T.Vector3(...xyz);
 const coat = (color, metalness = 0.5, roughness = 0.32, extra = {}) =>
@@ -185,15 +186,25 @@ function wing(g, cfg, hardware) {
     const shape = new T.Shape(poly.map(([u, v]) => new T.Vector2(u, v)));
     shape.closePath();
     const thick = role === 'plate' ? 0.002 : 0.00045;
-    const geo = new T.ExtrudeGeometry(shape, {
-      depth: w - 2 * thick,
-      bevelEnabled: true,
-      bevelThickness: thick,
-      bevelSize: thick,
-      bevelSegments: 3,
-      steps: 1,
-    });
-    const body = mesh(g, geo, role === 'plate' ? black : role === 'main' ? face : orange, 0, 0, z + thick);
+    const loft = cfg.shape && role !== 'plate';
+    const geo = loft
+      ? skin(def, cfg.shape)
+      : new T.ExtrudeGeometry(shape, {
+          depth: w - 2 * thick,
+          bevelEnabled: true,
+          bevelThickness: thick,
+          bevelSize: thick,
+          bevelSegments: 3,
+          steps: 1,
+        });
+    const body = mesh(
+      g,
+      geo,
+      role === 'plate' ? black : role === 'main' ? face : orange,
+      0,
+      0,
+      loft ? 0 : z + thick,
+    );
     body.userData.finish = body.material;
     body.userData.role = role;
     if (role === 'plate') {
@@ -247,7 +258,7 @@ function wing(g, cfg, hardware) {
         0,
         outer + 0.002 * side,
       );
-    } else if (role === 'main') {
+    } else if (role === 'main' && !loft) {
       // A narrow contrast stripe follows both skins.
       for (const s of [-1, 1]) {
         const strip = new T.ExtrudeGeometry(shape, {
@@ -303,7 +314,10 @@ export function stage(canvas) {
     design = new T.Group(),
     hardware = new T.Group(),
     flow = new T.Group();
-  scene.add(booth, design, hardware, flow);
+  const cage = new T.Group(),
+    ghost = new T.Group();
+  cage.visible = ghost.visible = false;
+  scene.add(booth, design, hardware, flow, cage, ghost);
   scene.add(new T.HemisphereLight(0xcbe4ff, 0x787581, 0.86));
   for (const [x, y, z, c, strength] of [
     [-1.6, 3, 1.2, 0xfffcf4, 2.4],
@@ -353,7 +367,67 @@ export function stage(canvas) {
   });
   controls.addEventListener('change', () => (dirty = true));
   let onOrbit;
+  // Geometry-only tween. A clamped bicubic displacement is linear in its
+  // coefficients. Matching sampled points follow that exact interpolation.
+  let animation;
+  function finishMotion() {
+    if (animation) {
+      animation.update(1);
+      animation = null;
+      dirty = true;
+    }
+  }
+  function interpolate(prev, next, scale) {
+    const from = { ...prev, shape: prev.shape.map((v) => v * scale) };
+    const changes = [],
+      nodes = [];
+    function pair(obj, source, attrs) {
+      for (const key of attrs) {
+        const attr = obj.geometry.getAttribute(key);
+        const old = source.getAttribute(key).array;
+        if (old.length !== attr.array.length) continue;
+        changes.push({ old, attr, end: attr.array.slice() });
+      }
+    }
+    const defs = sections(from);
+    for (const [i, obj] of design.children.slice(0, 2).entries()) {
+      const prior = skin(defs[i], from.shape);
+      pair(obj, prior, ['position', 'normal']);
+      prior.dispose();
+    }
+    const a = new T.Group(),
+      b = new T.Group();
+    overlay(a, b, from);
+    for (const [i, obj] of cage.children.entries()) {
+      const old = a.children[i];
+      if (obj.isLineSegments) pair(obj, old.geometry, ['position']);
+      else nodes.push({ obj, p: old.position.clone(), q: obj.position.clone() });
+    }
+    disposeGroup(a);
+    disposeGroup(b);
+    animation = {
+      start: performance.now(),
+      update: (t) => {
+        for (const { old, attr, end } of changes) {
+          const arr = attr.array;
+          if (t === 1) arr.set(end);
+          else for (let j = 0; j < arr.length; j++) arr[j] = old[j] + (end[j] - old[j]) * t;
+          attr.needsUpdate = true;
+        }
+        for (const { obj, p, q } of nodes) obj.position.lerpVectors(p, q, t);
+        if (ghost.children[1]) ghost.children[1].visible = t === 1;
+      },
+    };
+    animation.update(0);
+    dirty = true;
+  }
   function draw(now = performance.now(), force = false) {
+    if (animation) {
+      const t = T.MathUtils.clamp((now - animation.start) / 830, 0, 1);
+      animation.update(t * t * (3 - 2 * t));
+      dirty = true;
+      if (t === 1) animation = null;
+    }
     if (tween) {
       const t = Math.min(1, Math.max(0, (now - tween.start) / 570)),
         s = t * t * (3 - 2 * t);
@@ -390,8 +464,12 @@ export function stage(canvas) {
     dirty = true;
   }
   function rebuild(cfg, custom) {
+    finishMotion();
     disposeGroup(design);
     disposeGroup(hardware);
+    disposeGroup(cage);
+    disposeGroup(ghost);
+    if (!custom && cfg.shape) overlay(cage, ghost, cfg);
     if (custom) {
       const geo = new T.BufferGeometry();
       geo.setAttribute('position', new T.BufferAttribute(custom, 3));
@@ -414,6 +492,33 @@ export function stage(canvas) {
     draw,
     rebuild,
     setView,
+    nodeAt(e) {
+      if (!cage.visible) return;
+      const rect = canvas.getBoundingClientRect();
+      const ray = new T.Raycaster();
+      ray.setFromCamera(
+        new T.Vector2(
+          ((e.clientX - rect.left) * 2) / rect.width - 1,
+          1 - ((e.clientY - rect.top) * 2) / rect.height,
+        ),
+        camera,
+      );
+      const hit = ray.intersectObjects(
+        cage.children.filter((o) => o.userData.control),
+        false,
+      )[0];
+      return hit?.object.userData.control;
+    },
+    interpolate,
+    finishMotion,
+    get animating() {
+      return !!animation;
+    },
+    guides(show, original) {
+      cage.visible = show;
+      ghost.visible = original;
+      dirty = true;
+    },
     changed: () => (dirty = true),
     orbit: (f) => (onOrbit = f),
     finish(name) {

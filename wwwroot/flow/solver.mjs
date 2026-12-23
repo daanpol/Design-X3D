@@ -101,9 +101,13 @@ export function forces(result, speed) {
   return { drag: mean(0) * factor, lift: mean(1) * factor, side: mean(2) * factor };
 }
 export async function solve(cfg, custom, onUpdate = () => {}, signal, options = {}) {
-  const mask = options.mask ?? lattice(cfg, custom);
-  const dims = dimensions(cfg.grid),
-    n = mask.length,
+  return withGrid(cfg.grid, (run) => run(cfg, custom, onUpdate, signal, options));
+}
+// Reuse compiled pipelines and buffers across a serial search. Every trial
+// starts with a fresh solid mask, uniform inlet and zero field accumulators.
+export async function withGrid(grid, task) {
+  const dims = dimensions(grid),
+    n = dims.reduce((a, b) => a * b),
     g = Math.ceil(n / 64);
   if (!navigator.gpu) throw Error('Live mode needs WebGPU on localhost in Chrome or Edge.');
   const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
@@ -127,17 +131,17 @@ export async function solve(cfg, custom, onUpdate = () => {}, signal, options = 
       alloc(size),
       alloc(n * 4, STORAGE | COPY_DST),
       alloc(g * 16, STORAGE | COPY_SRC),
-      alloc(n * 4, STORAGE | COPY_SRC),
-      alloc(16 * n),
+      alloc(n * 4, STORAGE | COPY_SRC | COPY_DST),
+      alloc(16 * n, STORAGE | COPY_DST),
       alloc(16, UNIFORM | COPY_DST),
     ];
-    device.queue.writeBuffer(buffers[2], 0, mask);
+
     const read = alloc(g * 16 + n * 4, MAP_READ | COPY_DST);
     const code = source(dims);
     const module = device.createShaderModule({ code });
     const messages = (await module.getCompilationInfo()).messages.filter((m) => m.type === 'error');
     if (messages.length) throw Error(messages.map((m) => m.lineNum + ' ' + m.message).join(' '));
-    const history = [];
+
     const resources = [...buffers];
     async function program(entryPoint, ids) {
       const pipeline = await device.createComputePipelineAsync({
@@ -164,56 +168,67 @@ export async function solve(cfg, custom, onUpdate = () => {}, signal, options = 
       program('step', [0, 1, 2]),
       program('measure', [0, 2, 3, 4, 5, 6]),
     ]);
-    const batches = options.batches ?? 120,
-      stride = options.stride ?? cfg.grid * 2;
-    let frame;
-    for (let i = 0; i < batches; i++) {
+    return await task(async (cfg, custom = null, onUpdate = () => {}, signal, options = {}) => {
+      if (cfg.grid !== grid) throw Error('Mismatched solver grid');
+      const history = [];
       signal?.throwIfAborted();
-      if (lost) throw Error('GPU context lost. Try the smaller grid.');
-      const encoder = device.createCommandEncoder();
-      const pass = encoder.beginComputePass();
-      if (!i) init(pass, 1);
-      for (let j = 0; j < stride; j++) advance(pass, (i * stride + j) % 2);
-      device.queue.writeBuffer(
-        buffers[6],
-        0,
-        new Float32Array([Math.max(1, 1 + i - Math.floor(batches * 0.75)), 0, 0, 0]),
-      );
-      measure(pass, ((i + 1) * stride) % 2);
-      pass.end();
-      const capture = i + 1 === batches || i % 12 === 5;
-      encoder.copyBufferToBuffer(buffers[3], 0, read, 0, 16 * g);
-      if (capture) encoder.copyBufferToBuffer(buffers[4], 0, read, 16 * g, n * 4);
-      device.queue.submit([encoder.finish()]);
-      await read.mapAsync(GPUMapMode.READ);
-      const mapped = read.getMappedRange(),
-        v = new Float32Array(mapped, 0, 4 * g);
-      let x = 0,
-        y = 0,
-        z = 0,
-        err = 0;
-      for (let j = 0; j < v.length; j += 4) {
-        x += v[j];
-        y += v[j + 1];
-        z += v[j + 2];
-        err += v[j + 3];
+      const mask = options.mask ?? lattice(cfg, custom);
+      device.queue.writeBuffer(buffers[2], 0, mask);
+      const batches = options.batches ?? 120,
+        stride = options.stride ?? cfg.grid * 2;
+      let frame;
+      for (let i = 0; i < batches; i++) {
+        signal?.throwIfAborted();
+        if (lost) throw Error('GPU context lost. Try the smaller grid.');
+        const encoder = device.createCommandEncoder();
+        if (!i) {
+          encoder.clearBuffer(buffers[4]);
+          encoder.clearBuffer(buffers[5]);
+        }
+        const pass = encoder.beginComputePass();
+        if (!i) init(pass, 1);
+        for (let j = 0; j < stride; j++) advance(pass, (i * stride + j) % 2);
+        device.queue.writeBuffer(
+          buffers[6],
+          0,
+          new Float32Array([Math.max(1, 1 + i - Math.floor(batches * 0.75)), 0, 0, 0]),
+        );
+        measure(pass, ((i + 1) * stride) % 2);
+        pass.end();
+        const capture = i + 1 === batches || (!options.quiet && i % 12 === 5);
+        encoder.copyBufferToBuffer(buffers[3], 0, read, 0, 16 * g);
+        if (capture) encoder.copyBufferToBuffer(buffers[4], 0, read, 16 * g, n * 4);
+        device.queue.submit([encoder.finish()]);
+        await read.mapAsync(GPUMapMode.READ);
+        const mapped = read.getMappedRange(),
+          v = new Float32Array(mapped, 0, 4 * g);
+        let x = 0,
+          y = 0,
+          z = 0,
+          err = 0;
+        for (let j = 0; j < v.length; j += 4) {
+          x += v[j];
+          y += v[j + 1];
+          z += v[j + 2];
+          err += v[j + 3];
+        }
+        if (err || !Number.isFinite(x + y + z))
+          throw Error('Unstable field. Try a coarser grid or less incidence.');
+        if (capture) frame = new Uint8Array(mapped.slice(16 * g));
+        read.unmap();
+        history.push([x, y, z]);
+        signal?.throwIfAborted();
+        onUpdate({
+          cfg,
+          dims,
+          history,
+          field: capture ? frame : null,
+          steps: (i + 1) * stride,
+          progress: (i + 1) / batches,
+        });
       }
-      if (err || !Number.isFinite(x + y + z))
-        throw Error('Unstable field. Try a coarser grid or less incidence.');
-      if (capture) frame = new Uint8Array(mapped.slice(16 * g));
-      read.unmap();
-      history.push([x, y, z]);
-      signal?.throwIfAborted();
-      onUpdate({
-        cfg,
-        dims,
-        history,
-        field: capture ? frame : null,
-        steps: (i + 1) * stride,
-        progress: (i + 1) / batches,
-      });
-    }
-    return { cfg, dims, history, field: frame, steps: batches * stride, progress: 1, format: 1, U, nu };
+      return { cfg, dims, history, field: frame, steps: batches * stride, progress: 1, format: 1, U, nu };
+    });
   } finally {
     device.destroy();
   }

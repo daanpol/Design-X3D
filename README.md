@@ -1,4 +1,12 @@
-# Design X3D · v0.37
+# Design X3D · v0.38
+
+[Play the wing generations](http://127.0.0.1:5230/flow/?demo=evolve) · [Search method, results and limits](docs/flow-evolve.md)
+
+![Flow Studio showing the final subdivision cage and generation timeline](docs/flow/evolution.png)
+
+Evolve adapts the main wing and flap with two subdivision cages. The original, eight generation leaders and their Standard-grid fields are ready to inspect. Generation 8 reduced simulated drag by 2.77% on Standard and 2.01% on Fine, with downforce within 1% of the original on each grid. These are low-Reynolds-number preview results.
+
+## Flow Studio
 
 [Open Flow Studio](http://127.0.0.1:5230/flow/) · [Compare two solved flap angles](http://127.0.0.1:5230/flow/?demo=flap) · [Study, limitations and tests](docs/flow.md)
 

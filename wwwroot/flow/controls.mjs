@@ -1,6 +1,11 @@
 export const $ = (id) => document.getElementById(id);
 export const all = (sel) => [...document.querySelectorAll(sel)];
 const icons = {
+  evolve: 'M3 19 10 12 15 16 22 5M15 5h7v7M3 5h6M6 2v6',
+  orbit: 'M5 8C-1 10 0 16 11 17s16-6 8-9M5 4v5h5M12 4v8m0 8v2',
+  prev: 'M16 5 9 12l7 7',
+  next: 'M8 5l7 7-7 7',
+  best: 'm12 3 3 6 6 .8-4.5 4.5L18 21l-6-3-6 3 1.5-6.7L3 9.8 9 9z',
   box: 'M12 2 2 7v10l10 5 10-5V7z M2 7l10 5 10-5M12 12v10',
   wind: 'M2 8h10a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M4 16h9a3 3 0 1 1-3 3',
   split: 'M3 4h7v16H3z M14 4h7v16h-7z',

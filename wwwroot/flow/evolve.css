@@ -1,0 +1,462 @@
+#evolution {
+  --aqua: #63e4ed;
+  --mint: #52e2b2;
+  --faint: #95a9bf;
+}
+.evolving .top,
+.evolving #runData {
+  display: none;
+}
+.evolving #window {
+  --rail: 68px;
+}
+.evolving #dock {
+  bottom: calc(40px + var(--rail));
+}
+.evolving #legend {
+  bottom: calc(137px + var(--rail));
+}
+.evolving #floatControls {
+  bottom: calc(137px + var(--rail));
+}
+.evolving .base {
+  bottom: 12px;
+}
+#sequence {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  left: 50%;
+  bottom: 42px;
+  width: min(760px, 93%);
+  transform: translateX(-50%);
+  padding: 6px 9px;
+  border-radius: 12px;
+  border: 1px solid #35404b;
+  background: #0d141ef5;
+  box-shadow: 0 10px 24px #0004;
+}
+#sequence button {
+  padding: 9px 7px;
+  color: #c5d2e0;
+}
+#sequence #playStudy {
+  background: #ff713d;
+  color: #181d25;
+  width: 38px;
+  height: 38px;
+}
+#frames {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex: 1;
+  position: relative;
+}
+#frames:before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 5px;
+  right: 5px;
+  height: 1px;
+  background: #425469;
+}
+#frames button {
+  min-width: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  font: 12px var(--mono);
+  letter-spacing: 0.03em;
+  background: #131e2a;
+  padding: 8px 11px;
+  border: 1px solid #334455;
+}
+#frames button:before {
+  content: '';
+  height: 5px;
+  width: 5px;
+  display: inline-block;
+  background: var(--dot);
+  border-radius: 50%;
+}
+#frames button[aria-pressed='true'] {
+  color: white;
+  border-color: #ff7f46;
+  background: #38221a;
+  box-shadow: 0 0 12px #ff712020;
+}
+#sequence #best {
+  color: #61e5b4;
+}
+#evolution h1 {
+  font-size: 28px;
+  letter-spacing: -0.9px;
+  margin: 6px 0;
+}
+#evolution h2 {
+  margin: 0;
+  font-size: 15px;
+}
+.brief,
+#evolution .foot,
+#decision,
+#jobStatus,
+.keyRow,
+#profileBox {
+  font-size: 12px;
+  color: var(--faint);
+}
+#goal {
+  background: #172029;
+  border: 1px solid #2e404f;
+  margin: 18px 0;
+  padding: 13px;
+  border-radius: 9px;
+}
+#goal strong {
+  font: 600 11px var(--mono);
+  color: var(--mint);
+  letter-spacing: 0.04em;
+}
+#goal strong.fail {
+  color: #ffc476;
+}
+#fineRow {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #67ddb9;
+  border-top: 1px solid #2e404f;
+  margin-top: 8px;
+  padding-top: 8px;
+}
+#fineRow.warn {
+  color: #ffba72;
+}
+#evolution > div > small {
+  font: 11px var(--mono);
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: #ff8355;
+}
+#gain {
+  color: var(--mint);
+  font-size: 18px;
+}
+#trajectory {
+  height: 92px;
+  display: flex;
+  margin-top: 12px;
+  gap: 3px;
+  background: repeating-linear-gradient(0deg, #293847 0 1px, transparent 1px 30px);
+}
+#trajectory button {
+  align-self: stretch;
+  flex: 1;
+  display: flex;
+  position: relative;
+  padding: 0;
+  border-radius: 5px;
+  flex-direction: column;
+  justify-content: end;
+  gap: 0;
+  min-width: 0;
+}
+#trajectory button span {
+  width: 63%;
+  display: block;
+  background: linear-gradient(to bottom, var(--dot), transparent 158%);
+  border-radius: 3px 3px 0 0;
+  opacity: 0.73;
+}
+#trajectory button label {
+  font: 11px var(--mono);
+  color: #abbbcc;
+  cursor: pointer;
+  background: #12161c;
+  width: 100%;
+  padding: 6px 0 2px;
+}
+#trajectory button[aria-pressed='true'] {
+  background: #ffffff0b;
+}
+#trajectory button[aria-pressed='true'] label {
+  color: #ff9968;
+}
+#trajectory button[aria-pressed='true'] span {
+  opacity: 1;
+  outline: 1px solid #fff9;
+}
+#trajectory button small {
+  font: 10px var(--mono);
+  color: #becbda;
+  letter-spacing: 0;
+  padding: 0 0 4px;
+}
+#decision {
+  min-height: 44px;
+  text-wrap: pretty;
+  color: #b8c6d6;
+  padding-bottom: 15px;
+  margin: 9px 0 15px;
+  border-bottom: 1px solid #2a3644;
+}
+#overlayToggles {
+  margin: 12px 0;
+  gap: 2px;
+}
+#overlayToggles button {
+  padding: 7px 3px;
+  font-size: 12px;
+}
+#overlayToggles button[aria-pressed='true'] {
+  color: var(--aqua);
+  background: #193840;
+}
+.keyRow {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 11px;
+  margin: 5px 0 13px;
+}
+.keyRow i {
+  background: var(--aqua);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.keyRow i:nth-child(2) {
+  background: #ff9457;
+  margin-left: 8px;
+}
+#peak {
+  margin-left: auto;
+  color: #dfeafa;
+  font: 11px var(--mono);
+}
+#profileBox {
+  padding: 12px 14px;
+  border: 1px solid #283442;
+  background: #0c131c;
+  border-radius: 8px;
+}
+#profile {
+  width: 100%;
+  display: block;
+  margin: 4px 0;
+  background-image:
+    linear-gradient(#1b2835 1px, transparent 1px), linear-gradient(90deg, #1b2835 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+#station {
+  font: 11px var(--mono);
+  color: #acc1d9;
+}
+#profileBox .foot {
+  margin-top: 0;
+  font-size: 11px;
+}
+#spanProbe {
+  margin: 3px 0 4px;
+  width: 100%;
+}
+#newSearch {
+  background: #ff713d;
+  width: 100%;
+  color: #0e151d;
+  font-weight: 650;
+  font-size: 14px;
+  min-height: 43px;
+  margin: 17px 0 5px;
+}
+#recorded {
+  margin: 8px auto 0;
+}
+#jobStatus {
+  margin: 6px 0 0;
+}
+#jobStatus:empty {
+  display: none;
+}
+#jobStatus.error {
+  color: #ff9372;
+}
+#spin[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+@media (max-width: 1110px) {
+  #frames button {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  #sequence {
+    gap: 4px;
+  }
+}
+@media (min-width: 851px) and (max-width: 980px) {
+  #frames button:before {
+    display: none;
+  }
+  #sequence #previous,
+  #sequence #next {
+    display: none;
+  }
+}
+@media (max-height: 870px) and (min-width: 851px) {
+  #evolution h1 {
+    font-size: 23px;
+  }
+  #goal {
+    margin: 12px 0;
+    padding: 9px 12px;
+  }
+  #trajectory {
+    height: 74px;
+  }
+  #profile {
+    max-height: 92px;
+  }
+  #decision {
+    margin: 7px 0 12px;
+    padding-bottom: 10px;
+  }
+  #profileBox {
+    padding: 7px 10px;
+  }
+  #newSearch {
+    margin-top: 12px;
+  }
+  .evolving #dock button {
+    flex-direction: row;
+    gap: 4px;
+    min-width: 0;
+    padding: 7px 9px;
+  }
+  .evolving #dock svg {
+    width: 16px;
+    height: 16px;
+  }
+  .evolving #legend,
+  .evolving #floatControls {
+    bottom: 163px;
+  }
+}
+@media (max-width: 1250px) {
+  .crumb {
+    display: none;
+  }
+  nav {
+    gap: 4px;
+  }
+}
+@media (max-width: 990px) {
+  nav button {
+    padding-inline: 7px;
+  }
+  nav button svg {
+    display: none;
+  }
+  .brand {
+    font-size: 14px;
+  }
+  header {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 850px) {
+  #sequence {
+    bottom: 33px;
+    width: 96%;
+    padding: 4px;
+    gap: 3px;
+    border-radius: 8px;
+  }
+  #sequence #playStudy {
+    height: 31px;
+    width: 31px;
+  }
+  #sequence button {
+    padding: 5px;
+  }
+  #frames button {
+    font-size: 11px;
+    gap: 2px;
+    padding: 7px 5px;
+  }
+  #frames button:before {
+    width: 4px;
+    height: 4px;
+  }
+  .evolving #window {
+    height: clamp(515px, 72dvh, 760px);
+  }
+  .evolving #dock {
+    bottom: 82px;
+  }
+  .evolving #floatControls,
+  .evolving #legend {
+    bottom: 148px;
+  }
+  .evolving #source {
+    font-size: 9px;
+  }
+  .evolving .hud em {
+    font-size: 10px;
+  }
+  #profile {
+    max-height: 160px;
+  }
+  .viewtools #spin {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  nav {
+    width: 100%;
+    justify-content: space-evenly;
+  }
+  nav button {
+    gap: 0;
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+  #sequence #best {
+    font-size: 0;
+    gap: 0;
+  }
+  #sequence #next,
+  #sequence #previous {
+    display: none;
+  }
+  #frames button {
+    font-size: 10px;
+    padding: 7px 3px;
+  }
+  #frames {
+    gap: 2px;
+  }
+  #bestLabel {
+    font-size: 11px;
+  }
+  #frames button:before {
+    display: none;
+  }
+  .evolving #legend {
+    width: 133px;
+    right: 7px;
+    font-size: 9px;
+  }
+  .evolving #floatControls label {
+    padding: 7px;
+    font-size: 10px;
+    gap: 4px;
+  }
+  .evolving #floatControls input[type='range'] {
+    width: 70px;
+  }
+}

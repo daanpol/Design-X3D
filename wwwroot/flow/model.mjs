@@ -1,3 +1,4 @@
+import { profiles } from './cage.mjs';
 // SI metres. +X downstream, +Y up, +Z span. The drawing and rasterizer share the same boundaries.
 export const defaults = { angle: 9, flap: 29, span: 1.8, speed: 32, grid: 40, boards: true };
 export const dimensions = (h) => [Math.round(3.6 * h), Math.round(1.8 * h), 3 * h];
@@ -63,19 +64,31 @@ export function lattice(cfg, custom) {
     for (let k = a; k < b; k++) mask[x + nx * (y + ny * k)] = 1;
   }
   if (!custom) {
-    for (const { poly, z, w } of sections(cfg)) {
-      for (let j = 0; j < ny; j++) {
-        const y = oy + (j + 0.5) / h,
-          cuts = [];
-        for (let l = 0; l < poly.length; l++) {
-          const [u, v] = poly[l],
-            [s, t] = poly[(l + 1) % poly.length];
-          if (v > y !== t > y) cuts.push(u + ((s - u) * (y - v)) / (t - v));
+    for (const def of sections(cfg)) {
+      const { z, w } = def;
+      const varying = def.role !== 'plate' && cfg.shape?.some(Boolean);
+      const count = varying ? Math.round(w * h) : 1;
+      const polys = varying
+        ? profiles(
+            def,
+            cfg.shape,
+            Array.from({ length: count }, (_, i) => (i + 0.5) / count),
+          )
+        : [def.poly];
+      for (const [row, poly] of polys.entries()) {
+        for (let j = 0; j < ny; j++) {
+          const y = oy + (j + 0.5) / h,
+            cuts = [];
+          for (let l = 0; l < poly.length; l++) {
+            const [u, v] = poly[l],
+              [s, t] = poly[(l + 1) % poly.length];
+            if (v > y !== t > y) cuts.push(u + ((s - u) * (y - v)) / (t - v));
+          }
+          cuts.sort((x, y) => x - y);
+          for (let l = 0; l < cuts.length; l += 2)
+            for (let i = Math.round((cuts[l] - ox) * h); i < Math.round((cuts[l + 1] - ox) * h); i++)
+              fill(i, j, z + (row * w) / count, z + ((row + 1) * w) / count);
         }
-        cuts.sort((x, y) => x - y);
-        for (let l = 0; l < cuts.length; l += 2)
-          for (let i = Math.round((cuts[l] - ox) * h); i < Math.round((cuts[l + 1] - ox) * h); i++)
-            fill(i, j, z, z + w);
       }
     }
   } else {
@@ -120,7 +133,14 @@ export function lattice(cfg, custom) {
   return mask;
 }
 export function signature(cfg) {
-  return [cfg.angle, cfg.flap, cfg.span, cfg.grid, +cfg.boards].join('/');
+  return [
+    cfg.angle,
+    cfg.flap,
+    cfg.span,
+    cfg.grid,
+    +cfg.boards,
+    ...(cfg.shape?.some(Boolean) ? cfg.shape : []),
+  ].join('/');
 }
 export function importGeometry(bytes) {
   if (bytes.byteLength < 134) throw Error('Choose a binary STL in millimetres.');

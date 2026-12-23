@@ -1,4 +1,6 @@
-# Flow Studio · v0.37
+# Flow Studio · wind tunnel and two-angle example
+
+[Explore the v0.38 subdivision search](flow-evolve.md) for automatic shape changes under a downforce constraint.
 
 [Open Flow Studio](http://127.0.0.1:5230/flow/) · [Open the saved A/B study](http://127.0.0.1:5230/flow/?demo=flap)
 

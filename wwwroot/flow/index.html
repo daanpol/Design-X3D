@@ -6,6 +6,7 @@
     <title>Flow Studio • Design X3D</title>
     <link rel="icon" href="../mark.svg" />
     <link rel="stylesheet" href="studio.css" />
+    <link rel="stylesheet" href="evolve.css" />
     <script type="module" src="app.mjs"></script>
   </head>
   <body>
@@ -15,7 +16,8 @@
       <nav id="modes" aria-label="Studio mode">
         <button data-tab="model" data-icon="box">Model</button
         ><button data-tab="tunnel" data-icon="wind" aria-pressed="true">Wind tunnel</button
-        ><button data-tab="compare" data-icon="split">Compare</button>
+        ><button data-tab="compare" data-icon="split">Compare</button
+        ><button data-tab="evolve" data-icon="evolve">Evolve</button>
       </nav>
       <div class="tools">
         <button id="info" data-icon="help" title="Study guide" aria-label="Study guide"></button>
@@ -49,6 +51,13 @@
           <div id="geometry" hidden></div>
         </div>
         <div class="viewtools">
+          <button
+            id="spin"
+            aria-pressed="false"
+            data-icon="orbit"
+            title="Turntable"
+            aria-label="Toggle turntable"
+          ></button>
           <div class="viewmenu">
             <button id="pose" aria-expanded="false" aria-controls="poses" data-icon="box">Orbit</button>
             <div id="poses" hidden></div>
@@ -82,12 +91,85 @@
           >
         </div>
         <div id="dock" aria-label="Flow visualisation"></div>
+        <div id="sequence" hidden>
+          <button id="playStudy" aria-label="Play generations" title="Play generations"></button>
+          <button
+            id="previous"
+            data-icon="prev"
+            title="Previous generation"
+            aria-label="Previous generation"
+          ></button>
+          <div id="frames"></div>
+          <button id="next" data-icon="next" title="Next generation" aria-label="Next generation"></button>
+          <button id="best" data-icon="best" title="Go to lowest drag within target">Best</button>
+        </div>
         <div class="base">
           <span id="axis"><b>+X</b> Airflow <span>⟶</span></span
           ><span id="stateLabel">D3Q19 · Preview</span>
         </div>
       </section>
       <aside>
+        <section id="evolution" hidden>
+          <div class="line">
+            <small>Shape search &nbsp; / &nbsp; 0.38</small
+            ><button
+              class="link"
+              id="saveStudy"
+              data-icon="download"
+              title="Export all trial results and cage data"
+            >
+              Data
+            </button>
+          </div>
+          <h1>Minimise drag</h1>
+          <div class="brief">1,800 mm span &nbsp; · &nbsp; 32 m/s &nbsp; · &nbsp; 25 mm grid</div>
+          <div id="goal">
+            <div class="line">
+              <h2>Downforce constraint</h2>
+              <strong id="verdict"></strong>
+            </div>
+            <div class="line foot"><span id="targetBand"></span><span id="changeLoad"></span></div>
+            <div id="fineRow" title="Compared with the original on the 20 mm grid">
+              <span>Fine check</span><span id="fineDrag"></span><span id="fineLoad"></span>
+            </div>
+          </div>
+          <div class="line">
+            <h2 id="activeGeneration">Generations</h2>
+            <b id="gain"></b>
+          </div>
+          <div id="trajectory" aria-label="Generation selection"></div>
+          <div class="line foot"><span id="candidates"></span><span id="bestLabel"></span></div>
+          <p id="decision"></p>
+          <div class="line">
+            <h2>Subdivision cage</h2>
+            <button class="link" id="exportGen" data-icon="download">STL</button>
+          </div>
+          <div id="overlayToggles" class="segments">
+            <button id="net" aria-pressed="true">Cage</button
+            ><button id="ghost" aria-pressed="true">Original</button
+            ><button id="magnify" aria-pressed="false">4× motion</button>
+          </div>
+          <div class="keyRow"><i></i>Free nodes<i></i>Locked tips<span id="peak"></span></div>
+          <div id="profileBox">
+            <div class="line"><span>Flap section</span><output id="station"></output></div>
+            <svg id="profile" viewBox="0 0 310 114" aria-label="Original and current flap sections"></svg>
+            <input
+              id="spanProbe"
+              type="range"
+              min="0"
+              max="900"
+              value="0"
+              step="5"
+              aria-label="Distance from wing centre in millimetres"
+            />
+            <div class="line foot"><span>Centre</span><span>Tip</span></div>
+          </div>
+          <div id="evolveWork">
+            <button id="newSearch" data-icon="evolve">Run new search on GPU</button>
+            <button class="link" id="recorded" hidden>Load saved study</button>
+            <p id="jobStatus" role="status"></p>
+          </div>
+        </section>
         <div class="top">
           <div class="line">
             <small id="tag">Test article &nbsp; / &nbsp; 01</small
@@ -172,13 +254,32 @@
     </main>
     <dialog id="guide">
       <div class="line">
-        <small>Design X3D &nbsp; / &nbsp; 0.37</small
+        <small>Design X3D &nbsp; / &nbsp; 0.38</small
         ><button id="close" aria-label="Close guide" data-icon="x"></button>
       </div>
       <h1>Reading the tunnel</h1>
       <p>
         Rotate with left drag. Pan with right drag. Scroll to zoom. F restores the camera. Space pauses moving
         traces. Hover over the model or speed section to probe nearby fluid.
+      </p>
+      <h2>How to read Evolve</h2>
+      <p>
+        Play the timeline or use the arrow keys to step through the leading trial of each generation. Best
+        jumps to the lowest verified drag in the original downforce band. Dashed profiles mark the original,
+        cyan nodes can move and orange nodes are fixed. Hover over a cage node to read its true vertical
+        displacement. The 4× view exaggerates displacement for inspection. CFD and STL use the true shape. Use
+        1–7 for the display layers.
+      </p>
+      <p>
+        The Standard search keeps downforce between the reference and 1% above it. A second check re-solves
+        each leader on a 20 mm grid. Each grid has its own baseline because grid spacing also changes the
+        numerical Reynolds number. Best uses both grids once the checks finish. Only the Standard field is
+        displayed. The profile uses true dimensions even during 4× inspection.
+      </p>
+      <p>
+        The search always starts with the original 1,800 mm wing. A new search uses a different seed.
+        Switching tabs returns to your working design. Download Data to keep the trial results and both
+        displacement cages.
       </p>
       <h2>How to compare</h2>
       <p>

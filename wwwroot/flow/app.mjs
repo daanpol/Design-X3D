@@ -1,3 +1,4 @@
+import { study } from './evolve.mjs';
 import { stage } from './stage.mjs';
 import { air } from './air.mjs';
 import { defaults, dimensions, signature, importGeometry } from './model.mjs';
@@ -7,6 +8,7 @@ import { $, all, button, icon, range, flag, indicate, saveBlob, stl } from './co
 const cfg = { ...defaults },
   num = (x) => x.toLocaleString('en-US'),
   fixed = (x, n = 1) => Number(x).toFixed(n);
+let evolution, beforeStudy;
 let editor,
   flow,
   custom = null,
@@ -43,6 +45,7 @@ function hint(message = '') {
   $('hint').hidden = !message;
 }
 function download() {
+  editor.finishMotion();
   editor.draw(performance.now(), true);
   const src = $('scene'),
     c = document.createElement('canvas'),
@@ -150,7 +153,9 @@ function controls() {
   $('info').onclick = $('limits').onclick = () => $('guide').showModal();
   $('close').onclick = () => $('guide').close();
   window.addEventListener('keydown', (e) => {
-    if ($('guide').open || e.target.matches('input,button') || e.ctrlKey || e.altKey || e.metaKey) return;
+    if ($('guide').open || e.target.matches('input') || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.target.matches('button') && e.code === 'Space') return;
+    if (/^[1-7]$/.test(e.key) && mode !== 'model') all('[data-mode]')[Number(e.key) - 1]?.click();
     if (e.key.toLowerCase() === 'f') $('home').click();
     if (e.key === 'Escape') hidePoses();
     if (e.code === 'Space' && !$('motion').hidden) {
@@ -168,8 +173,7 @@ function controls() {
   }
   for (const b of all('[data-tab]'))
     b.onclick = () => {
-      mode = b.dataset.tab;
-      refresh();
+      switchMode(b.dataset.tab);
     };
   for (const b of all('[data-grid]')) b.onclick = () => change('grid', +b.dataset.grid);
   for (const b of all('[data-paint]'))
@@ -230,20 +234,57 @@ function controls() {
   $('scene').onpointermove = (e) => {
     const read = $('readout');
     read.hidden = true;
-    if (e.buttons || controller || !result) return;
-    const hit = flow.probe(e, $('scene'));
-    if (!hit) return;
+    if (e.buttons || controller || !result || editor.animating) return;
+    const node = mode === 'evolve' ? evolution.probe(e) : null;
+    const hit = node ? null : flow.probe(e, $('scene'));
+    if (!hit && !node) return;
     const b = $('scene').getBoundingClientRect();
-    read.textContent = fixed(hit.speed * cfg.speed) + ' m/s   Cp ' + fixed(hit.cp, 2);
-    read.style.left = Math.max(4, Math.min(b.width - 192, e.clientX - b.left + 13)) + 'px';
+    read.textContent = node || fixed(hit.speed * cfg.speed) + ' m/s   Cp ' + fixed(hit.cp, 2);
+    read.hidden = false;
+    read.style.left = Math.max(4, Math.min(b.width - read.offsetWidth - 8, e.clientX - b.left + 13)) + 'px';
     read.style.top = e.clientY - b.top + 15 + 'px';
     read.hidden = false;
   };
   $('scene').onpointerleave = () => ($('readout').hidden = true);
 }
+function setShape(r, previous = null) {
+  result = r;
+  Object.assign(cfg, defaults, { shape: null }, r?.cfg || previous?.cfg);
+  custom = r?.custom || previous?.custom || null;
+  flow.set(null);
+  editor.rebuild(cfg, custom?.tris);
+  if (result?.field) flow.set(result);
+  status();
+  refresh();
+}
+function switchMode(next) {
+  if (mode === next || controller || evolution.busy) return;
+  const prior = mode;
+  mode = next;
+  if (mode === 'evolve') {
+    beforeStudy = { result, cfg: { ...cfg }, custom, layer, wire: $('wire').checked };
+    layer = 'solid';
+    ticket++;
+    refresh();
+    evolution.enter();
+  } else if (prior === 'evolve') {
+    evolution.leave();
+    layer = beforeStudy.layer;
+    $('wire').checked = beforeStudy.wire && next === 'model';
+    editor.wire($('wire').checked);
+    setShape(
+      beforeStudy.result ||
+        (!beforeStudy.custom && reference && signature(beforeStudy.cfg) === signature(defaults)
+          ? { ...reference, cfg: beforeStudy.cfg }
+          : null),
+      beforeStudy,
+    );
+  } else refresh();
+}
 function loadMesh(bytes, name, native = '../tunnel.html') {
   if (controller) return;
   const data = importGeometry(bytes);
+  if (mode === 'evolve') switchMode('tunnel');
   ticket++;
   custom = { ...data, name, native, original: bytes, key: crypto.randomUUID() };
   undo.length = 0;
@@ -366,6 +407,9 @@ function refresh(redraw = true) {
     flag(b, mode === b.dataset.tab);
     b.disabled = busy;
   });
+  const evolving = mode === 'evolve';
+  document.body.classList.toggle('evolving', evolving);
+  $('evolution').hidden = $('sequence').hidden = !evolving;
   $('name').textContent = title({ custom });
   $('stl').textContent = custom ? 'Download original STL' : 'Download STL';
   $('stl').insertAdjacentHTML('afterbegin', icon('download'));
@@ -383,7 +427,7 @@ function refresh(redraw = true) {
   $('airInputs').hidden = mdl;
   $('compare').hidden = !compare;
   $('look').hidden = !mdl;
-  $('inputs').hidden = compare;
+  $('inputs').hidden = compare || evolving;
   $('metrics').hidden = mdl;
   $('geometry').hidden = !mdl;
   if (mdl)
@@ -402,7 +446,7 @@ function refresh(redraw = true) {
   for (const el of all('#inputs input,#grids button,#open,#reset')) el.disabled = busy;
   $('undo').disabled = busy || !undo.length;
   $('pin').disabled = $('save').disabled = busy || !result;
-  $('actions').hidden = mdl || compare;
+  $('actions').hidden = mdl || compare || evolving;
   button('run', busy ? 'stop' : 'play', busy ? 'Stop solve' : result ? 'Run on GPU' : 'Solve on GPU');
   $('source').textContent = mdl
     ? 'Geometry'
@@ -429,6 +473,7 @@ function refresh(redraw = true) {
   readings(result);
   if (redraw) display();
   if (compare) comparePanel();
+  if (evolving && evolution) evolution.refresh();
 }
 function fair(a, b) {
   return a.cfg.grid === b.cfg.grid && a.cfg.speed === b.cfg.speed && a.custom?.key === b.custom?.key;
@@ -564,6 +609,21 @@ async function boot() {
   flow = air(editor);
   editor.rebuild(cfg);
   controls();
+  $('spin').onclick = () => {
+    editor.controls.autoRotate = !editor.controls.autoRotate;
+    editor.controls.autoRotateSpeed = 0.9;
+    flag($('spin'), editor.controls.autoRotate);
+  };
+  evolution = study({
+    editor,
+    replay,
+    displayRecord: setShape,
+    selectLayer: (k) => {
+      layer = k;
+      display();
+    },
+    layer: () => layer,
+  });
   refresh();
   let then = performance.now();
   function frame(t) {
@@ -591,6 +651,7 @@ async function boot() {
     return;
   }
   await loadReference();
+  if (params.get('demo') === 'evolve' && m === ticket) switchMode('evolve');
   if (params.get('demo') === 'flap' && m === ticket && matches(reference)) {
     mode = 'compare';
     refresh();
