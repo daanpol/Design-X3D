@@ -345,14 +345,15 @@ export function stage(canvas) {
   new ResizeObserver(resize).observe(canvas);
   const aim = {
     angle: [-2.23, 1.15, 1.95],
+    pod: [-1.12, 0.85, 2.12],
     side: [0, 0.016, 3.15],
     front: [-3.15, 0.016, 0],
     top: [0, 3.15, 0.001],
     rear: [3.15, 0.016, 0],
   };
-  function setView(key, instant = false) {
+  function setView(key, instant = false, fit = 1) {
     view = key;
-    const dest = V(...aim[key]).multiplyScalar(Math.max(1.145, 1.37 / camera.aspect));
+    const dest = V(...aim[key]).multiplyScalar(Math.max(1.145, 1.37 / camera.aspect) * fit);
     tween = {
       from: camera.position.clone(),
       to: dest,
@@ -510,6 +511,12 @@ export function stage(canvas) {
       return hit?.object.userData.control;
     },
     interpolate,
+    motion(update) {
+      finishMotion();
+      animation = { start: performance.now(), update };
+      update(0);
+      dirty = true;
+    },
     finishMotion,
     get animating() {
       return !!animation;

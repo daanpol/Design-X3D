@@ -1,4 +1,5 @@
 import { study } from './evolve.mjs';
+import { wrapStudio } from './wrap.mjs';
 import { stage } from './stage.mjs';
 import { air } from './air.mjs';
 import { defaults, dimensions, signature, importGeometry } from './model.mjs';
@@ -8,7 +9,7 @@ import { $, all, button, icon, range, flag, indicate, saveBlob, stl } from './co
 const cfg = { ...defaults },
   num = (x) => x.toLocaleString('en-US'),
   fixed = (x, n = 1) => Number(x).toFixed(n);
-let evolution, beforeStudy;
+let evolution, beforeStudy, wrap, beforeWrap;
 let editor,
   flow,
   custom = null,
@@ -37,6 +38,10 @@ const labels = {
 };
 const mainKey = (r) => id(r) + '/' + r.cfg.speed;
 const status = (message = '', error = false) => {
+  if (mode === 'wrap' && error) {
+    $('wProgress').classList.add('error');
+    $('wProgress').textContent = message;
+  }
   $('status').classList.toggle('error', error);
   $('status').textContent = message;
 };
@@ -93,6 +98,7 @@ function controls() {
     b.dataset.mode = k;
     b.innerHTML = icon(k === 'solid' ? 'box' : k) + labels[k];
     b.onclick = () => {
+      editor.finishMotion();
       layer = k;
       display();
     };
@@ -133,7 +139,8 @@ function controls() {
   editor.orbit(() => pose('Orbit'));
   pose('3/4 view');
   $('home').onclick = () => {
-    editor.setView('angle');
+    if (mode === 'wrap') editor.setView('pod', false, wrap.fitScale());
+    else editor.setView('angle');
     pose('3/4 view');
   };
   $('full').onclick = async () => {
@@ -258,7 +265,32 @@ function setShape(r, previous = null) {
   refresh();
 }
 function switchMode(next) {
-  if (mode === next || controller || evolution.busy) return;
+  if (mode === next || controller || evolution.busy || wrap.busy) return;
+  if (mode === 'wrap') {
+    wrap.leave();
+    mode = 'tunnel';
+    layer = beforeWrap.layer;
+    editor.wire(($('wire').checked = beforeWrap.wire && next === 'model'));
+    const old =
+      beforeWrap.result ||
+      (!beforeWrap.custom && reference && signature(beforeWrap.cfg) === signature(defaults)
+        ? { ...reference, cfg: beforeWrap.cfg }
+        : null);
+    setShape(old, beforeWrap);
+    $('home').click();
+    if (next === 'tunnel') return;
+  }
+  if (next === 'wrap') {
+    if (mode === 'evolve') switchMode('tunnel');
+    beforeWrap = { result, cfg: { ...cfg }, custom, layer, wire: $('wire').checked };
+    mode = next;
+    layer = 'solid';
+    ticket++;
+    refresh();
+    wrap.enter(custom, cfg.speed);
+    $('home').click();
+    return;
+  }
   const prior = mode;
   mode = next;
   if (mode === 'evolve') {
@@ -284,13 +316,15 @@ function switchMode(next) {
 function loadMesh(bytes, name, native = '../tunnel.html') {
   if (controller) return;
   const data = importGeometry(bytes);
-  if (mode === 'evolve') switchMode('tunnel');
+  const reopen = mode === 'wrap';
+  if (mode === 'evolve' || reopen) switchMode('tunnel');
   ticket++;
   custom = { ...data, name, native, original: bytes, key: crypto.randomUUID() };
   undo.length = 0;
   mode = 'tunnel';
   updateDesign();
-  $('home').click();
+  if (reopen) switchMode('wrap');
+  else $('home').click();
 }
 let lastEdit = '';
 function change(k, v) {
@@ -407,7 +441,11 @@ function refresh(redraw = true) {
     flag(b, mode === b.dataset.tab);
     b.disabled = busy;
   });
-  const evolving = mode === 'evolve';
+  const evolving = mode === 'evolve',
+    wrapping = mode === 'wrap';
+  document.body.classList.toggle('wrapping', wrapping);
+  $('wrapPanel').hidden = !wrapping;
+  $('wGo').hidden = !custom || wrapping;
   document.body.classList.toggle('evolving', evolving);
   $('evolution').hidden = $('sequence').hidden = !evolving;
   $('name').textContent = title({ custom });
@@ -427,8 +465,8 @@ function refresh(redraw = true) {
   $('airInputs').hidden = mdl;
   $('compare').hidden = !compare;
   $('look').hidden = !mdl;
-  $('inputs').hidden = compare || evolving;
-  $('metrics').hidden = mdl;
+  $('inputs').hidden = compare || evolving || wrapping;
+  $('metrics').hidden = mdl || wrapping;
   $('geometry').hidden = !mdl;
   if (mdl)
     $('geometry').innerHTML =
@@ -446,7 +484,7 @@ function refresh(redraw = true) {
   for (const el of all('#inputs input,#grids button,#open,#reset')) el.disabled = busy;
   $('undo').disabled = busy || !undo.length;
   $('pin').disabled = $('save').disabled = busy || !result;
-  $('actions').hidden = mdl || compare || evolving;
+  $('actions').hidden = mdl || compare || evolving || wrapping;
   button('run', busy ? 'stop' : 'play', busy ? 'Stop solve' : result ? 'Run on GPU' : 'Solve on GPU');
   $('source').textContent = mdl
     ? 'Geometry'
@@ -474,6 +512,11 @@ function refresh(redraw = true) {
   if (redraw) display();
   if (compare) comparePanel();
   if (evolving && evolution) evolution.refresh();
+  if (wrapping) {
+    hint();
+    $('runData').hidden = true;
+    wrap.refresh();
+  }
 }
 function fair(a, b) {
   return a.cfg.grid === b.cfg.grid && a.cfg.speed === b.cfg.speed && a.custom?.key === b.custom?.key;
@@ -614,11 +657,33 @@ async function boot() {
     editor.controls.autoRotateSpeed = 0.9;
     flag($('spin'), editor.controls.autoRotate);
   };
+  wrap = wrapStudio({
+    editor,
+    replay,
+    displayRecord: setShape,
+    layer: () => layer,
+    selectLayer: (k) => {
+      layer = k;
+      display();
+    },
+    send: (mesh, record, speed) => {
+      switchMode('tunnel');
+      ticket++;
+      undo.length = 0;
+      lastEdit = '';
+      layer = record ? 'lines' : 'solid';
+      const current = { cfg: { ...defaults, speed }, custom: mesh };
+      setShape(record ? { ...record, custom: mesh } : null, current);
+      $('home').click();
+    },
+  });
+  $('wGo').onclick = () => switchMode('wrap');
   evolution = study({
     editor,
     replay,
     displayRecord: setShape,
     selectLayer: (k) => {
+      editor.finishMotion();
       layer = k;
       display();
     },
@@ -651,6 +716,7 @@ async function boot() {
     return;
   }
   await loadReference();
+  if (params.get('demo') === 'wrap' && m === ticket) switchMode('wrap');
   if (params.get('demo') === 'evolve' && m === ticket) switchMode('evolve');
   if (params.get('demo') === 'flap' && m === ticket && matches(reference)) {
     mode = 'compare';

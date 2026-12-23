@@ -7,6 +7,7 @@
     <link rel="icon" href="../mark.svg" />
     <link rel="stylesheet" href="studio.css" />
     <link rel="stylesheet" href="evolve.css" />
+    <link rel="stylesheet" href="wrap.css" />
     <script type="module" src="app.mjs"></script>
   </head>
   <body>
@@ -17,7 +18,8 @@
         <button data-tab="model" data-icon="box">Model</button
         ><button data-tab="tunnel" data-icon="wind" aria-pressed="true">Wind tunnel</button
         ><button data-tab="compare" data-icon="split">Compare</button
-        ><button data-tab="evolve" data-icon="evolve">Evolve</button>
+        ><button data-tab="evolve" data-icon="evolve">Evolve</button
+        ><button data-tab="wrap" data-icon="wrap">Cage</button>
       </nav>
       <div class="tools">
         <button id="info" data-icon="help" title="Study guide" aria-label="Study guide"></button>
@@ -49,6 +51,17 @@
             </div>
           </div>
           <div id="geometry" hidden></div>
+          <div id="wrapStats" hidden>
+            <div>
+              <small id="wLabel">Drag</small><span><b id="wDrag"></b><i id="wUnit"></i></span>
+            </div>
+            <div>
+              <small id="wDeltaLabel">Drag change</small><span><b id="wDelta"></b></span>
+            </div>
+            <div>
+              <small>Volume retained</small><span><b id="wVolume"></b></span>
+            </div>
+          </div>
         </div>
         <div class="viewtools">
           <button
@@ -103,12 +116,114 @@
           <button id="next" data-icon="next" title="Next generation" aria-label="Next generation"></button>
           <button id="best" data-icon="best" title="Go to lowest drag within target">Best</button>
         </div>
+        <div id="sculpt" hidden>
+          <button data-brush="orbit" data-icon="orbit">Orbit</button>
+          <button data-brush="lock" data-icon="brush">Lock</button>
+          <button data-brush="erase" data-icon="erase">Erase</button>
+          <label
+            >Radius
+            <input type="range" min="1" max="18" value="6" id="rBrush" aria-label="Brush radius" /><output
+              id="rSize"
+            ></output
+          ></label>
+          <button
+            id="undoWrap"
+            title="Undo last edit"
+            data-icon="undoPaint"
+            aria-label="Undo cage edit"
+          ></button>
+        </div>
+        <div id="wrapBar" hidden>
+          <button id="wPlay" title="Play trials" aria-label="Play generations" data-icon="play"></button>
+          <div id="stepsWrap"></div>
+          <button id="wBest" data-icon="best">Best</button>
+        </div>
+        <div id="brushCursor" hidden></div>
         <div class="base">
           <span id="axis"><b>+X</b> Airflow <span>⟶</span></span
           ><span id="stateLabel">D3Q19 · Preview</span>
         </div>
       </section>
       <aside>
+        <section id="wrapPanel" hidden>
+          <div class="line">
+            <small>Mesh cage &nbsp; / &nbsp; 0.39</small
+            ><button id="sampleWrap" class="link" data-icon="reset">Survey pod</button>
+          </div>
+          <h1 id="wrapName">Survey pod</h1>
+          <div id="wrapSize"></div>
+          <div class="segments" id="wrapModes">
+            <button id="wEdit" data-icon="brush">Edit locks</button
+            ><button id="wReview" data-icon="evolve">Results</button>
+          </div>
+          <div id="wResults">
+            <div class="line">
+              <h2 id="wHeading"></h2>
+              <strong id="wPass"></strong>
+            </div>
+            <div id="wTable"></div>
+            <p id="wWhy"></p>
+          </div>
+          <div class="wGroup">
+            <div class="line">
+              <h2>Fitted cage</h2>
+              <span class="unit">9 rings · 144 nodes</span>
+            </div>
+            <div id="wFlags" class="segments">
+              <button id="showCage" aria-pressed="true" data-icon="wrap">Cage</button
+              ><button id="showPins" data-icon="lock" aria-pressed="true">Locks</button
+              ><button id="showBase" aria-pressed="false">Original</button>
+            </div>
+            <div class="wKey"><i></i><span id="wCount"></span><i></i><span id="wPointCount"></span></div>
+            <div id="wRingLabels" class="line">
+              <span>Inlet</span><span id="wPosition"></span><span>Outlet</span>
+            </div>
+            <div id="wNet"></div>
+          </div>
+          <div class="wGroup" id="wAdjust">
+            <div class="line">
+              <h2 id="activeRing"></h2>
+              <button id="wPin" class="link" data-icon="lock" aria-pressed="false">Pin ring</button>
+            </div>
+            <div id="wSliders"></div>
+            <p>
+              Paint on the original mesh to freeze vertices. Editing a ring pins its values during the search.
+            </p>
+            <div class="line">
+              <button class="link" id="wClear">Erase paint</button
+              ><button class="link" id="wReset">Reset rings</button>
+            </div>
+          </div>
+          <div class="wGroup">
+            <div class="line">
+              <h2>Search objective</h2>
+              <span class="unit" id="wSpeed"></span>
+            </div>
+            <select id="wObjective" aria-label="Search objective">
+              <option value="drag">Minimise drag</option>
+              <option value="downforce">Minimise drag · retain downforce</option>
+              <option value="load">Minimise drag · retain vertical load</option>
+              <option value="balance">Minimise drag · limit vertical force</option>
+            </select>
+            <div class="line">
+              <label for="wMinimum">Minimum volume</label><output id="wThreshold"></output>
+            </div>
+            <input id="wMinimum" type="range" min="90" max="100" step="1" value="99" />
+            <p id="wCondition"></p>
+          </div>
+          <button id="wRun" data-icon="evolve">Run search on GPU</button>
+          <div id="wProgress" role="status"></div>
+          <div class="wFiles">
+            <button id="wMesh" data-icon="download">STL</button
+            ><button id="wData" data-icon="download">Setup</button
+            ><button id="wSend" data-icon="send">Tunnel</button>
+          </div>
+          <div class="line">
+            <button id="wSource" class="link">Original STL</button
+            ><button id="wLoad" class="link">Load setup</button
+            ><input id="wFile" type="file" accept=".json" hidden />
+          </div>
+        </section>
         <section id="evolution" hidden>
           <div class="line">
             <small>Shape search &nbsp; / &nbsp; 0.38</small
@@ -201,6 +316,7 @@
             <label class="line toggle">Endplates <input id="boards" type="checkbox" checked /></label>
           </div>
           <div id="custom" hidden></div>
+          <button hidden id="wGo" data-icon="wrap">Fit a cage to this STL</button>
           <div id="look" hidden>
             <h2>Surface finish</h2>
             <div id="paints" class="segments">
@@ -261,6 +377,25 @@
       <p>
         Rotate with left drag. Pan with right drag. Scroll to zoom. F restores the camera. Space pauses moving
         traces. Hover over the model or speed section to probe nearby fluid.
+      </p>
+      <h2>Cage · imported solids</h2>
+      <p>
+        Import a closed binary STL in mm with +X downstream and +Z up. Choose Cage to fit nine sections. Lock
+        paints connected vertices that must stay on the original. Erase releases them. Use Orbit or Escape to
+        rotate again. Choose a ring to adjust its width, height or rise. A ring pin holds those settings.
+        Paint locks actual vertices.
+      </p>
+      <p>
+        The search starts from your edits. Each candidate keeps length and the selected percentage of original
+        volume. Retain downforce requires 100–101% of the starting downforce on each grid. The load objective
+        allows a vertical force change of 5% or 1 N, whichever is larger. The limit objective allows no
+        increase in magnitude beyond a 1 N floor. Passing requires less drag on both grids. Free air only. The
+        mesh checks do not exclude every possible self-intersection.
+      </p>
+      <p>
+        Download Setup and the original STL to resume editing. A setup contains constraints and parameters.
+        Rerun the solver to generate new fields. Tunnel opens a copy of the selected mesh at the same preview
+        scale. The standard wind tunnel can also import other files directly.
       </p>
       <h2>How to read Evolve</h2>
       <p>

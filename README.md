@@ -1,4 +1,12 @@
-# Design X3D · v0.38
+# Design X3D · v0.39
+
+[Open the STL cage](http://127.0.0.1:5230/flow/?demo=wrap) · [Workflow, results and limits](docs/flow-wrap.md) · [Original survey pod](wwwroot/flow/pod/survey.stl)
+
+![Survey pod, fitted cage, painted collar and generation timeline](docs/flow/mesh-cage.png)
+
+Flow Studio now fits a nine-ring cage to a closed binary STL. Paint areas to keep fixed, adjust sections, then run a local WebGPU search. Play the baseline and three generations, inspect their flow and export the selected mesh in the original coordinates. The included survey pod retained 99.11% of its volume and reduced simulated drag by 4.22% on Standard and 4.24% on Fine. The grids rank the best two shapes differently.
+
+## Two-element wing
 
 [Play the wing generations](http://127.0.0.1:5230/flow/?demo=evolve) · [Search method, results and limits](docs/flow-evolve.md)
 
