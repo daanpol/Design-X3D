@@ -276,9 +276,10 @@ function review(){
   children("results");
   $("turnHead").hidden=true;
   $("details").hidden=!row?.checks;
-  $("cad").hidden=$("cfd").hidden=!row?.geometry;
+  $("cad").hidden=$("cfd").hidden=$("flow").hidden=!row?.geometry;
   if(row?.geometry){
     $("cad").href="import.html?id="+row.geometry;
+    $("flow").href="flow/?geometry="+row.geometry;
     $("cfd").href="tunnel.html?id="+row.geometry+"&geometry=source";
   }
   if(!run){
@@ -583,8 +584,9 @@ async function handoff(signal){
     await update(d=>d.runs.find(x=>x.id===run.id).items.find(x=>x.id===id).geometry=result.id);
   }
   $("cad").href="import.html?id="+result.id;
+  $("flow").href="flow/?geometry="+result.id;
   $("cfd").href="tunnel.html?id="+result.id+"&geometry=source";
-  $("cad").hidden=$("cfd").hidden=false;
+  $("cad").hidden=$("cfd").hidden=$("flow").hidden=false;
   log("STL inspected. Open the CAD or CFD link in Selected revision. Freeform geometry may remain a mesh.");
 }
 async function openTool(mode,verify=false){

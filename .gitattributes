@@ -6,6 +6,8 @@
 *.bin binary
 *.gif binary
 wwwroot/vendor/manifold/* -text
+wwwroot/vendor/three/* -text
+wwwroot/vendor/three/*.min.js -diff
 *.step -text
 *.json text eol=lf
 *.py text eol=lf

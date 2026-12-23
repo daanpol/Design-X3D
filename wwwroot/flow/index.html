@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Flow Studio • Design X3D</title>
+    <link rel="icon" href="../mark.svg" />
+    <link rel="stylesheet" href="studio.css" />
+    <script type="module" src="app.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="../"><img src="../mark.svg" height="32" width="32" alt="" />DESIGN <b>X3D</b></a>
+      <div class="crumb"><span>/</span> Flow Studio</div>
+      <nav id="modes" aria-label="Studio mode">
+        <button data-tab="model" data-icon="box">Model</button
+        ><button data-tab="tunnel" data-icon="wind" aria-pressed="true">Wind tunnel</button
+        ><button data-tab="compare" data-icon="split">Compare</button>
+      </nav>
+      <div class="tools">
+        <button id="info" data-icon="help" title="Study guide" aria-label="Study guide"></button>
+        <button id="shot" data-icon="camera" title="Capture viewport" aria-label="Capture viewport"></button>
+        <button id="open" data-icon="upload">Import STL</button
+        ><input id="file" hidden type="file" accept=".stl" />
+      </div>
+    </header>
+    <main>
+      <section id="window" aria-label="3D tunnel viewport">
+        <canvas
+          id="scene"
+          aria-label="Rotate with left drag, pan with right drag and scroll to zoom"
+        ></canvas>
+        <div class="hud">
+          <div class="state">
+            <span id="led"></span><strong id="source">Loading field</strong><i></i><span id="cells"></span>
+          </div>
+          <div id="metrics">
+            <div>
+              <small id="liftTitle">Downforce</small><span><b id="lift">—</b> N</span><em id="deltaLift"></em>
+            </div>
+            <div>
+              <small>Drag</small><span><b id="drag">—</b> N</span><em id="deltaDrag"></em>
+            </div>
+            <div>
+              <small>|Lift| / Drag</small><span><b id="ratio">—</b></span
+              ><em id="deltaRatio"></em>
+            </div>
+          </div>
+          <div id="geometry" hidden></div>
+        </div>
+        <div class="viewtools">
+          <div class="viewmenu">
+            <button id="pose" aria-expanded="false" aria-controls="poses" data-icon="box">Orbit</button>
+            <div id="poses" hidden></div>
+          </div>
+          <button data-icon="fit" id="home" aria-label="Fit model" title="Fit model (F)"></button>
+          <button data-icon="max" id="full" aria-label="Toggle fullscreen" title="Toggle fullscreen"></button>
+        </div>
+        <div id="hint" hidden role="status"></div>
+        <div id="readout" hidden></div>
+        <div id="legend" hidden>
+          <div id="key"></div>
+          <div class="scale"></div>
+          <div><span id="low"></span><span id="high"></span></div>
+        </div>
+        <div class="floating" id="floatControls" hidden>
+          <button
+            id="motion"
+            data-icon="pause"
+            aria-label="Pause traces"
+            title="Pause or resume traces (Space)"
+          ></button>
+          <label id="plane" hidden
+            ><span>Section Z</span>
+            <input type="range" min="-130" max="130" value="0" aria-label="Section Z" />
+            <output>0 cm</output></label
+          >
+          <label id="wand" hidden
+            ><span>Seed height</span>
+            <input type="range" min="-30" max="30" value="3.5" step=".5" aria-label="Smoke seed height" />
+            <output>3.5 cm</output></label
+          >
+        </div>
+        <div id="dock" aria-label="Flow visualisation"></div>
+        <div class="base">
+          <span id="axis"><b>+X</b> Airflow <span>⟶</span></span
+          ><span id="stateLabel">D3Q19 · Preview</span>
+        </div>
+      </section>
+      <aside>
+        <div class="top">
+          <div class="line">
+            <small id="tag">Test article &nbsp; / &nbsp; 01</small
+            ><button class="link" id="reset" data-icon="reset">Reset</button>
+          </div>
+          <h1 id="name">Aerofoil 37</h1>
+          <div id="desc">Two-element wing &nbsp; / &nbsp; 1,800 mm span</div>
+        </div>
+        <section id="inputs">
+          <div id="airInputs">
+            <div class="line group">
+              <h2>Air &amp; grid</h2>
+              <span class="unit">1.225 kg/m³</span>
+            </div>
+            <div id="speedRange"></div>
+            <div class="line foot"><span>Free air · no ground</span><span id="reynolds"></span></div>
+            <div class="segments" id="grids" aria-label="Grid resolution">
+              <button data-grid="30">Draft</button><button data-grid="40">Standard</button
+              ><button data-grid="50">Fine</button>
+            </div>
+            <div class="line foot"><span id="gridSize"></span><span id="spacing"></span></div>
+          </div>
+          <div id="wingInputs">
+            <div class="line group">
+              <h2>Wing geometry</h2>
+              <button class="link" id="undo" data-icon="undo">Undo</button>
+            </div>
+            <div id="controls"></div>
+            <label class="line toggle">Endplates <input id="boards" type="checkbox" checked /></label>
+          </div>
+          <div id="custom" hidden></div>
+          <div id="look" hidden>
+            <h2>Surface finish</h2>
+            <div id="paints" class="segments">
+              <button data-paint="works" aria-pressed="true">Works</button
+              ><button data-paint="alloy">Alloy</button><button data-paint="carbon">Graphite</button>
+            </div>
+            <label class="line toggle">Tunnel room<input type="checkbox" id="room" checked /></label>
+            <label class="line toggle">Mesh edges<input type="checkbox" id="wire" /></label>
+            <button id="stl" data-icon="download">Download STL</button>
+          </div>
+        </section>
+        <section id="compare" hidden>
+          <div class="line group">
+            <h2>Saved designs</h2>
+            <button class="link" id="pin" data-icon="plus">Save current</button>
+          </div>
+          <div id="saves"></div>
+          <p id="compareText"></p>
+          <button id="demo" class="link" data-icon="split">Try 29° vs 18° flap</button>
+          <div id="comparison"></div>
+        </section>
+        <section id="runData">
+          <div class="line group">
+            <h2>Force history</h2>
+            <span class="unit" id="steps"></span>
+          </div>
+          <div class="chartlabels"><i></i>|Lift|<i></i>Drag<span id="forceMax"></span></div>
+          <svg
+            id="chart"
+            viewBox="0 0 300 60"
+            preserveAspectRatio="none"
+            aria-label="Force history in newtons"
+          ></svg>
+          <div class="line foot"><span>Last quarter mean</span><span id="drift"></span></div>
+        </section>
+        <p id="status" role="status" aria-live="polite"></p>
+        <div id="actions">
+          <button id="run" data-icon="play">Run on GPU</button
+          ><button
+            id="save"
+            title="Save for comparison"
+            aria-label="Save for comparison"
+            data-icon="plus"
+          ></button>
+        </div>
+        <div class="footnote">
+          <button id="limits">Preview assumptions</button
+          ><a href="../tunnel.html" id="native">Native tunnel ↗</a>
+        </div>
+      </aside>
+    </main>
+    <dialog id="guide">
+      <div class="line">
+        <small>Design X3D &nbsp; / &nbsp; 0.37</small
+        ><button id="close" aria-label="Close guide" data-icon="x"></button>
+      </div>
+      <h1>Reading the tunnel</h1>
+      <p>
+        Rotate with left drag. Pan with right drag. Scroll to zoom. F restores the camera. Space pauses moving
+        traces. Hover over the model or speed section to probe nearby fluid.
+      </p>
+      <h2>How to compare</h2>
+      <p>
+        Save the starting result with +, change the wing or flap and run on GPU. Save the new result and
+        switch between designs in Compare. With no saved designs, choose Try 29° vs 18° flap to open a
+        ready-made pair. Keep airspeed and grid equal for a fair comparison. The camera and selected layer
+        stay in place.
+      </p>
+      <h2>What is being solved</h2>
+      <p>
+        WebGPU runs a 3D lattice Boltzmann preview in free air with fixed numerical viscosity. The velocity,
+        pressure and momentum forces come from the simulated field. The initial result is a saved solve.
+        Moving traces illustrate the final averaged field, with animation speed chosen for legibility.
+      </p>
+      <p>
+        Changing airspeed rescales velocities and forces at fixed lattice Reynolds number. Finer grids also
+        change the effective Reynolds number. The displayed wing Reynolds number uses the 585 mm main chord.
+        Force readings can change substantially with grid resolution. The floor, fan and bolts are visual
+        details. There is no moving ground, turbulence model or real-air boundary layer resolution here.
+      </p>
+      <p>
+        STL imports use millimetres, X downstream, Z up. They are uniformly scaled for the tunnel. Force
+        values refer to that displayed size. Use closed solids. Small gaps, holes and thin surfaces may
+        disappear on this grid.
+      </p>
+      <p>
+        Pressure is sampled just outside the surface. The colour scale clips beyond ±2. Wake shows speed loss
+        along X. Swirl shows the magnitude of the velocity curl in grid units. Check trends against a
+        validated model or test before making engineering decisions.
+      </p>
+      <a id="openNative" href="../tunnel.html">Open the native FluidX3D workflow ↗</a>
+    </dialog>
+  </body>
+</html>

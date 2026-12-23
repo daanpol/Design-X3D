@@ -175,6 +175,8 @@ function select(index){
   $("model").href="import.html?id="+r.parent+"&view="+i.geometry;
   $("studyNote").hidden=!i.study;
   $("mesh").href="/geometry/"+r.parent+"/"+r.mask.meshFile;
+  $("flow").hidden=!["preview.stl","recovered.stl"].includes(r.mask.meshFile);
+  $("flow").href="flow/?geometry="+r.parent+(r.mask.meshFile==="recovered.stl"?"&mesh=cad":"");
   $("json").href=link(r.id);
   $("bin").href=link(r.id,"planes.bin");
   $("facts").replaceChildren();

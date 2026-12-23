@@ -177,9 +177,10 @@ async function show(next, reset=false) {
   $("structure").hidden = flat || !(next==="field" || canVoxelise(report));
   $("structure").href = "structure.html?id="+(next==="field"?field.id:tunnelSource?report.root:report.id)+
     "&geometry="+(next==="field"?"field":next==="source"?"source":"cad");
-  $("tunnel").hidden = !canVoxelise(report) || flat || next==="field";
+  $("flow").hidden = $("tunnel").hidden = !canVoxelise(report) || flat || next==="field";
   $("tunnel").href = "tunnel.html?id="+(tunnelSource?report.root:report.id)+
     "&geometry="+(next==="source"?"source":"cad");
+  $("flow").href = "flow/?geometry="+(tunnelSource?report.root:report.id)+(next==="source"?"":"&mesh=cad");
   $("tunnel").textContent = "Wind tunnel · "+(next==="source"?"Source":next==="baseline"?"Rebuilt R0":"Rebuilt R"+report.revision)+" ↗";
   $("profile").toggleAttribute("hidden", !flat);
   $("model").hidden = flat;

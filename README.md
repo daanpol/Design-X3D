@@ -1,4 +1,10 @@
-# Design X3D · v0.36
+# Design X3D · v0.37
+
+[Open Flow Studio](http://127.0.0.1:5230/flow/) · [Compare two solved flap angles](http://127.0.0.1:5230/flow/?demo=flap) · [Study, limitations and tests](docs/flow.md)
+
+![Flow Studio showing a two-element wing with streamlines](docs/flow/overview.png)
+
+Edit a two-element wing or open a closed binary STL. Explore pressure, wake, curl, a velocity section and animated traces without changing the camera. WebGPU runs a coarse 3D free-air simulation locally. Two saved fields are available without WebGPU. These results are for comparing concepts at matching settings. The native [FluidX3D tunnel](http://127.0.0.1:5230/tunnel.html) remains available for separate studies, including moving-road cases.
 
 [NA / 01 printed roadster study](docs/chassis/README.md) · [Part simulations](docs/chassis/parts/README.md) · [Full report](docs/chassis/NA01-report.pdf) · [Blender film](docs/chassis/NA01.mp4)
 

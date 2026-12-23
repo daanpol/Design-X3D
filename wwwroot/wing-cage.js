@@ -107,8 +107,9 @@ function view(){
   $("saving").textContent=dirty?"—":sign(gain(r),2)+"%";
   $("change").textContent=dirty?"Edited preview · the saved range values apply only to the tested shapes.":
     r.title+" · "+fmt(r.repeat,2)+" km modelled · "+fmt(r.mass*1000,0)+" g · "+fmt(r.sm*100)+"% static margin at 600 panels";
-  $("stl").hidden=$("inspect").hidden=dirty;
+  $("stl").hidden=$("inspect").hidden=$("flow").hidden=dirty;
   $("stl").href=path(r);$("inspect").href="import.html?id="+r.geometry;
+  $("flow").href="flow/?geometry="+r.geometry;
   $("editNote").textContent=dirty?"Your local edits are saved for this model. Save the cage to reanalyse the change.":"These controls shift whole sections vertically. The span, pod and motor stay fixed.";
   $("size").textContent=split?"11 × 5":"7 × 4";
   $("split").textContent=split?"Base cage":"Show subdivision";
