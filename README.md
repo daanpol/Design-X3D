@@ -1,6 +1,6 @@
 # Design X3D · v0.36
 
-[NA / 01 printed roadster study](docs/chassis/README.md) · [Full report](docs/chassis/NA01-report.pdf) · [Blender film](docs/chassis/NA01.mp4)
+[NA / 01 printed roadster study](docs/chassis/README.md) · [Part simulations](docs/chassis/parts/README.md) · [Full report](docs/chassis/NA01-report.pdf) · [Blender film](docs/chassis/NA01.mp4)
 
 [Explore the sensitivity scan](http://127.0.0.1:5230/solutions.html?generation=5). Compare eight controlled cage perturbations, inspect the predicted and measured stress changes for four new shapes and review both finalists with WebGPU H8 and NGSolve P2. [Results, method and tests](docs/sensitivity.md).
 

@@ -1,6 +1,6 @@
 # NA / 01 • Printed roadster study
 
-[Film](NA01.mp4) · [13-page report](NA01-report.pdf) · [Blender 5.1 scene](NA01.blend) · [Wall time](time.csv)
+[Individual part simulations](parts/README.md) · [Offline inspector](parts/index.html) · [Film](NA01.mp4) · [13-page report](NA01-report.pdf) · [Blender 5.1 scene](NA01.blend) · [Wall time](time.csv)
 
 ![The roadster, rolling structure, detail and four structural groups](Collage.png)
 

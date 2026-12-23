@@ -1,0 +1,3 @@
+*.pdf binary
+fields-*.js text eol=lf -diff
+results.js text eol=lf -diff

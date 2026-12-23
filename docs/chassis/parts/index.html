@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NA / 01 • Part inspector</title>
+<link rel="stylesheet" href="parts.css">
+</head><body>
+<header><a href="../index.html" class="brand"><i></i> DESIGN X3D</a><span>NA / 01 &nbsp;·&nbsp; INDIVIDUAL PARTS</span><nav><a href="#method">Method</a><a href="NA01-parts.pdf">Report</a><a href="NA01-screens.pdf">Screenshots</a><a href="cases.csv" download>CSV ↓</a></nav></header>
+<main>
+<section class="catalog">
+<h1>Part inspector</h1>
+<input id="search" type="search" placeholder="Find part, body or ID" aria-label="Find part, body or ID">
+<div id="tabs"></div>
+<div class="between"><span id="count"></span><select id="sort" aria-label="Order parts"><option value="id">Original order</option><option value="hot">Highest peak</option><option value="review">Review first</option></select></div>
+<div id="list"></div></section>
+<section class="inspector">
+<div class="between"><span class="code" id="code"></span><span id="status"></span></div>
+<h2 id="title"></h2>
+<div class="viewport">
+<canvas id="plot" aria-label="Rotatable finite element result"></canvas>
+<div class="cap" id="cap"></div>
+<div class="tools"><button id="reset">Reset view</button><button id="cut" aria-pressed="false">Half section</button></div>
+<div class="legend"><span>0</span><i></i><span id="max"></span></div>
+<div id="loading" role="status">Loading field…</div>
+</div>
+<div class="between navline"><span>Drag to rotate · Scroll to zoom</span><button id="locate">Locate on car</button><span id="render"></span></div>
+<div class="metrics" id="metrics"></div>
+<div class="line" id="explain"></div>
+</section>
+<aside>
+<div class="between"><h3 id="loadingTitle">Load cases</h3><button id="worst">Peak</button></div>
+<div id="cases"></div>
+<div class="detail" id="detail"></div>
+</aside>
+</main>
+<footer id="method">
+<div><h3>What each plot represents</h3><p>The 12 solids represent individual wishbones and uprights. Running gear shows 45 assumed component models under road loads. Fixtures are separate geometry tests. Each member has a separate flared hollow model. The spherical junction models use balanced socket forces. Results from these overlapping models must never be added together.</p><p><a href="inventory.csv">Parts CSV</a> · <a href="actions.csv">Member actions</a> · <a href="wheel-sensitivity.csv">Hub sensitivity</a> · <a href="hardware.csv">Running gear demands</a> · <a href="wheel-regions.csv">Wheel regions</a> · <a href="rack.csv">Steering rack</a></p></div>
+<div><h3>How to read the colours</h3><p>The range resets for each load. Solid views show stress in MPa. Fixture views show movement in mm for one axis at 1 g, on nominal supports and assumed materials. Fixture values are diagnostic only. The scale may include an internal peak outside the visible surface.</p><p><a href="screens/overview.png">Six views</a> · <a href="README.md">Study notes</a> · <a href="../NA01-report.pdf">Earlier beam report</a></p></div>
+<div><h3>Review before use</h3><p>Screen limits are project assumptions. The complete car has no validated contact, fatigue, crash, rollover or durability case. All four wheel interfaces need measured bearing geometry. Mesh flags mark a change above 10% of the finer peak for peaks above 1 MPa.</p><p>23 DEC 2026 &nbsp; / &nbsp; CONCEPT ONLY</p></div>
+</footer>
+<dialog id="map"><div class="between"><span class="code">NA / 01 &nbsp;·&nbsp; Top view</span><button id="closeMap">Close</button></div>
+<h2 id="mapName"></h2>
+<svg id="plan" viewBox="-2000 -995 4000 1990" role="img" aria-label="Top view with selected part in orange, front at right"></svg>
+<div class="between"><span>Rear</span><span>Front →</span></div>
+<p id="mapHint"></p></dialog>
+<script src="results.js"></script><script src="parts.js"></script><script src="locator.js"></script>
+</body></html>
