@@ -208,6 +208,14 @@ function inspect() {
     m = s.meta,
     a = m.audit,
     g = m.status === 'solid';
+  const faults = study.mesh.faults;
+  $('faults').hidden = !faults;
+  if (faults) {
+    $('edgeStats').innerHTML =
+      detail('Open boundary', num(faults.open.length / 2)) +
+      detail('Inconsistent winding', num(faults.winding.length / 2)) +
+      detail('More than two faces', num(faults.multiple.length / 2));
+  }
   $('badge').textContent = g ? '1 CLOSED SOLID' : m.status === 'shell' ? 'OPEN SHELL' : 'REVIEW';
   $('badge').classList.toggle('good', g);
   $('subheading').textContent =
@@ -827,6 +835,7 @@ $('tolerance').onchange = () => {
 $('run').onclick = () => (busy ? busy.controller.abort() : execute('run', run));
 $('verify').onclick = () => execute('verify', check);
 $('replay').onclick = () => execute('replay', replay);
+$('showEdges').onclick = () => setMode('source');
 $('home').onclick = () => viewer.fit();
 $('spin').onclick = () => flag($('spin'), viewer.spin());
 $('wire').onclick = () => {
@@ -905,6 +914,7 @@ async function boot() {
         : 'pod';
   await execute('load', async (signal) => {
     await openStudy(id, signal, 'Private local study');
+    if (params.get('view') === 'source') mode = 'source';
     if (id === 'pod' && ['flow', 'fea'].includes(params.get('run'))) {
       physics = params.get('run');
       await replay(signal);

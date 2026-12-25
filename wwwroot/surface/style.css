@@ -451,6 +451,27 @@ h2 {
 .row h2 {
   margin: 0;
 }
+#faults {
+  margin-bottom: 14px;
+}
+#edgeStats .detail::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  align-self: center;
+  background: #ff653f;
+}
+#edgeStats .detail:nth-child(2)::before {
+  background: #ff65d8;
+}
+#edgeStats .detail:nth-child(3)::before {
+  background: #ffda46;
+}
+#edgeStats .detail b {
+  margin-left: auto;
+}
+#faults,
 #summary,
 #results:not(:empty),
 #decision:not(:empty) {

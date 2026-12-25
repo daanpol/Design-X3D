@@ -7,7 +7,7 @@ const shots = process.argv.includes('--shots'),
   live = process.argv.includes('--live'),
   convert = process.argv.includes('--convert');
 (async () => {
-  const { loadStudy, hash, volume, featureMask, move, exportStl, subdivide } = await import(
+  const { loadStudy, hash, volume, featureMask, move, exportStl, subdivide, edgeFaults } = await import(
     '../wwwroot/surface/geometry.mjs'
   );
   const { lockEnds, conditions } = await import('../wwwroot/surface/solve.mjs');
@@ -27,7 +27,13 @@ const shots = process.argv.includes('--shots'),
   assert.equal(bearing.meta.audit.cylinders.length, 7);
   assert.equal(bearing.meta.audit.solids, 1);
   assert.ok(featureMask(bearing.mesh, bearing.features).filter(Boolean).length > 1000);
-  assert.equal((await loadStudy(root + 'examples/skin')).meta.status, 'shell');
+  const skin = await loadStudy(root + 'examples/skin');
+  assert.equal(skin.meta.status, 'shell');
+  assert.equal(skin.mesh.faults.open.length / 2, skin.meta.badEdges);
+  assert.deepEqual(edgeFaults(pod.mesh), { open: [], winding: [], multiple: [] });
+  const defects = (indices) => edgeFaults({ indices, positions: new Float32Array(15) });
+  assert.deepEqual(defects([0, 1, 2, 0, 1, 3]).winding, [0, 1]);
+  assert.deepEqual(defects([0, 1, 2, 1, 0, 3, 0, 1, 4]).multiple, [0, 1]);
   for (const mode of ['flow', 'fea']) {
     const rec = await (await fetch(root + 'examples/pod/' + mode + '.json')).json();
     const mask = lockEnds(pod.mesh, conditions(pod.mesh, mode), collar);
@@ -162,6 +168,9 @@ const shots = process.argv.includes('--shots'),
     }
     await p.selectOption('#sample', 'skin');
     await done();
+    await click('showEdges');
+    assert.match(await txt('status'), /Original/);
+    assert.ok((await txt('edgeStats')).includes(skin.meta.badEdges.toLocaleString('en-US')));
     await tab('solve');
     assert.ok(await p.isDisabled('#run'));
     assert.ok(await p.isDisabled('#verify'));

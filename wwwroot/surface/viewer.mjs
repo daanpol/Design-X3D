@@ -193,6 +193,19 @@ export function createViewer(canvas, action) {
       group.add(new T.LineSegments(new T.EdgesGeometry(g, 32), new T.LineBasicMaterial({ color: 0x254557 })));
     body = new T.Mesh(hard ? sharpNormals(g) : g, mat);
     group.add(body);
+    if (mode === 'source' && surface.faults) {
+      for (const [name, color] of [['open', 0xff653f], ['winding', 0xff65d8], ['multiple', 0xffda46]]) {
+        const ids = surface.faults[name];
+        if (!ids.length) continue;
+        const geo = new T.BufferGeometry();
+        geo.setAttribute('position', new T.BufferAttribute(surface.positions, 3));
+        geo.setIndex(ids);
+        const outline = new T.LineSegments(geo, new T.LineBasicMaterial({ color }));
+        group.add(outline);
+        const dots = new T.Points(geo, new T.PointsMaterial({ color, size: 3, sizeAttenuation: false }));
+        group.add(dots);
+      }
+    }
     if (wire) {
       const wireObj = new T.LineSegments(
         new T.WireframeGeometry(g),

@@ -113,6 +113,30 @@ export function controls(cage, id, level = 1) {
 export function normal(q) {
   return unit(cross(plus(q[2], q[0], -1), plus(q[3], q[1], -1)));
 }
+// Classify edge incidence in the original indexed mesh. A signed first use
+// records direction, 0 means a good pair, 2 a reversed pair, 3 a crowded edge.
+export function edgeFaults({ positions, indices }) {
+  const size = positions.length / 3;
+  const seen = new Map();
+  for (let i = 0; i < indices.length; i += 3) {
+    for (let j = 0; j < 3; j++) {
+      const a = indices[i + j], b = indices[i + ((j + 1) % 3)];
+      const key = Math.min(a, b) * size + Math.max(a, b);
+      const dir = a <= b ? 1 : -1;
+      const prev = seen.get(key);
+      if (prev === undefined) seen.set(key, dir);
+      else if (Math.abs(prev) === 1) seen.set(key, prev === dir ? 2 : 0);
+      else seen.set(key, 3);
+    }
+  }
+  const open = [], winding = [], multiple = [];
+  for (const [key, state] of seen) {
+    if (!state) continue;
+    const dest = state === 2 ? winding : state === 3 ? multiple : open;
+    dest.push(Math.floor(key / size), key % size);
+  }
+  return { open, winding, multiple };
+}
 export function inspect(mesh) {
   const { positions: p, indices: f } = mesh,
     box = bounds(p),
@@ -147,6 +171,7 @@ export async function loadStudy(url, signal) {
     distance = new Float32Array(dist);
   if (distance.length !== mesh.positions.length / 3 || cage.quads.length !== meta.quads)
     throw Error('Inconsistent cage or deviation data.');
+  if (meta.badEdges) mesh.faults = edgeFaults(mesh);
   const features = detect(mesh);
   return { meta, bytes, cadBytes, mesh, cad, cage, distance, features, url };
 }
