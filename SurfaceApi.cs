@@ -47,7 +47,7 @@ internal static class SurfaceApi
                 (!int.TryParse(count, out pinCount) || pinCount is < 3 or > 1500000))
                 return Results.BadRequest("Invalid protected vertex count.");
             if ((req.ContentLength - pinCount) is not (>=134 and <=25000084) ||
-                mode is not ("freeform" or "auto" or "prismatic" or "faceted" or "trimmed") || quads is <128 or >6000)
+                mode is not ("freeform" or "auto" or "prismatic" or "faceted" or "trimmed" or "multi") || quads is <128 or >6000)
                 return Results.BadRequest("Check the conversion mode, cage count and binary STL size.");
             if (!await gate.WaitAsync(0)) return Results.Conflict("One converter is already running.");
             var id = Guid.NewGuid().ToString();
@@ -86,9 +86,12 @@ internal static class SurfaceApi
                 }
                 await File.WriteAllTextAsync(Path.Combine(dir,"worker.log"),(await output)+(await error));
                 if (process.ExitCode!=0 || !File.Exists(Path.Combine(dir,"report.json")))
-                    return Results.BadRequest(mode == "trimmed"
-                        ? "Panel fit needs a continuous open sheet without folds and with simple rims. Try Freeform or inspect the input."
-                        : $"Conversion or STEP inspection failed. See .work/surface/{id}/worker.log.");
+                    return Results.BadRequest(mode switch
+                    {
+                        "trimmed" => "Panel fit needs a continuous open sheet without folds and with simple rims. Try Freeform or inspect the input.",
+                        "multi" => $"Could not sew and verify a single mixed shell. Check the regions and connections in .work/surface/{id}/worker.log.",
+                        _ => $"Conversion or STEP inspection failed. See .work/surface/{id}/worker.log."
+                    });
                 return Results.Json(new { id });
             }
             finally { gate.Release(); }

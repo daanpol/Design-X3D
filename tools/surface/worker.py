@@ -76,6 +76,15 @@ def convert(folder,mode,count):
     cage=(folder/'cages.jsonl').resolve()
     if cage.exists() or (folder/'model.step').exists():
         raise ValueError('Use a fresh revision folder.')
+    if mode == 'multi':
+        from regions import prepare
+        result = prepare(surface(folder/'source.stl'), folder)
+        with (folder/'log.txt').open('wb') as log:
+            sp.run([FC, str(Path(__file__).with_name('stitch.py')), str(folder.resolve())],
+                   stdout=log, stderr=sp.STDOUT, check=True)
+        (folder/'faces.json').write_text(json.dumps(dict(kind='multi',
+            summary=dict(regions=len(result['pieces']),joins=len(result['neighbors'])))))
+        return
     if mode == 'trimmed':
         from panel import prepare
         prepare(surface(folder/'source.stl'), folder)
@@ -139,6 +148,14 @@ def finish(folder,source,mode,count):
     if info['kind']=='faceted':
         verified=not bad and not audit['badEdges'] and audit['closed'] and abs(audit['volume']/volume-1)<1e-5
     status='solid' if verified and audit['closed'] and audit['valid'] and audit['solids']==1 else 'shell' if not audit['solids'] else 'review'
+    if mode == 'multi':
+        seams = audit['regions']
+        consistent = (not bad and audit['closed'] and audit['solids']==1 and not audit['badEdges']
+                      and volume and abs(audit['volume']/volume-1) <= .01)
+        sheet = bad and not audit['closed'] and not audit['solids'] and audit['badEdges']
+        status = 'review'
+        if audit['valid'] and seams['passed']:
+            status = 'solid' if consistent else 'shell' if sheet else 'review'
     metadata=dict(status=status,mode=info['kind'],requestedMode=mode,requestedQuads=count,
         vertices=len(v),triangles=len(f),sourceHash=digest(folder/'source.stl'),
         span=np.ptp(v,axis=0).tolist(),volume=volume,badEdges=bad,audit=audit,
@@ -157,7 +174,7 @@ if __name__=='__main__':
     folder=Path(sys.argv[1]).resolve()
     mode=sys.argv[2]
     count=int(sys.argv[3])
-    if not (128<=count<=6000 and mode in ['freeform','prismatic','auto','faceted','trimmed']):
+    if not (128<=count<=6000 and mode in ['freeform','prismatic','auto','faceted','trimmed','multi']):
         raise ValueError('Invalid mode or resolution.')
     src=surface(folder/'source.stl')
     if sys.argv[4:]!=['--existing']:

@@ -564,6 +564,8 @@ export function checkFit(model, locks, limit) {
     src.multiple.length
   )
     reasons.push('Invalid CAD or inconsistent edges.');
+  if (meta.mode === 'multi' && (!meta.audit.regions?.passed || meta.status === 'review'))
+    reasons.push('The stitched faces failed the continuity or closure check.');
   if (a.count !== b.count || a.branches !== b.branches) reasons.push('The boundary topology changed.');
   if (!src.open.length && (meta.status !== 'solid' || meta.audit.badEdges))
     reasons.push('Expected one valid closed solid.');

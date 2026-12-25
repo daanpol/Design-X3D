@@ -52,11 +52,13 @@
               ><button data-lens="approved">Approved</button>
             </div>
           </div>
+          <div id="kindKey" hidden></div>
           <div id="modes">
             <button data-view="source" data-icon="box">Source</button>
             <button data-view="cage" data-icon="wrap">Quad cage</button>
             <button data-view="subd" data-icon="slice">Subdivision</button>
-            <button data-view="step" data-icon="lines">STEP</button>
+            <button data-view="step" data-icon="lines">STEP</button
+            ><button data-view="regions" data-icon="wrap" hidden>Surfaces</button>
             <button data-view="delta" data-icon="swirl">Deviation</button>
             <button data-view="field" data-icon="pressure" hidden>Simulation</button>
           </div>
@@ -66,13 +68,16 @@
       </section>
       <aside>
         <div class="row">
-          <small>Surface lab &nbsp;/&nbsp; 0.46</small><span class="tag" id="badge">LOADING</span>
+          <small>Surface lab &nbsp;/&nbsp; 0.47</small><span class="tag" id="badge">LOADING</span>
         </div>
         <select id="sample" aria-label="Select study">
           <option value="pod">Survey pod</option>
           <option value="bearing">Bearing housing</option>
           <option value="skin">Curved skin</option>
           <option value="panel">Panel repair</option>
+          <option value="cover">Bridge cover</option>
+          <option value="blend">Curvature blend</option>
+          <option value="machined">Housing · seams</option>
         </select>
         <div class="caption" id="subheading"></div>
         <div class="tabs">
@@ -129,6 +134,7 @@
             <div class="row">
               <select id="repairFit" aria-label="Repair fit method">
                 <option value="trimmed">Trimmed panel</option>
+                <option value="multi">Multi-surface</option>
                 <option value="freeform">Freeform</option>
                 <option value="prismatic">Prismatic</option>
                 <option value="auto">Auto</option>
@@ -152,6 +158,31 @@
           <button class="link" id="rawSource">Download original STL</button>
         </section>
         <section id="inspect">
+          <div id="seamPanel" hidden>
+            <div class="row" id="joinView">
+              <button id="inputRegions">STL regions</button><button id="cadRegions">STEP faces</button>
+            </div>
+            <div class="row">
+              <h2 id="surfaceStatus">Continuity checks</h2>
+              <small id="seamPass"></small>
+            </div>
+            <div id="joinValues"></div>
+            <p id="joinHelp"></p>
+            <select id="piece" aria-label="Select CAD face"></select>
+            <div class="row" id="joinSelector">
+              <button id="previousJoin" aria-label="Previous seam">‹</button>
+              <select id="joint" aria-label="Select seam"></select>
+              <button id="nextJoin" aria-label="Next seam">›</button>
+            </div>
+            <div class="row">
+              <label for="spread">Separate faces</label><output id="spreadValue"></output>
+            </div>
+            <input id="spread" type="range" min="0" max="100" step="1" value="0" />
+            <div class="row">
+              <button id="isolate">Isolate</button>
+              <button id="resetPatch">Show all</button>
+            </div>
+          </div>
           <div id="faults" hidden>
             <h2>Source edge check</h2>
             <div id="edgeStats"></div>
@@ -176,6 +207,7 @@
               <select id="mode" aria-label="Reconstruction engine">
                 <option value="auto">Auto</option>
                 <option value="prismatic">Prismatic</option>
+                <option value="multi">Multi-surface</option>
                 <option value="freeform">Freeform</option>
               </select>
               <select id="detail" aria-label="Target quad count">
@@ -280,6 +312,7 @@
           <select id="fileMode" aria-label="Fit method">
             <option value="auto">Automatic</option>
             <option value="prismatic">Prismatic</option>
+            <option value="multi">Multi-surface</option>
             <option value="freeform">Freeform</option></select
           ><select id="fileDensity" aria-label="Fit resolution">
             <option value="480">480 quads</option>
@@ -302,7 +335,7 @@
     <dialog id="guide">
       <h1>Surface Lab</h1>
       <p>
-        Drag to orbit, right drag to pan, scroll to zoom. F fits the view. Number keys 1–6 switch layers. The
+        Drag to orbit, right drag to pan, scroll to zoom. F fits the view. Number keys 1–7 switch layers. The
         original source is immutable.
       </p>
       <h2>Repair</h2>
@@ -311,7 +344,13 @@
         open. Changes remain in this tab. The STL export includes approved patches only. Reconstruct and check
         creates a new local revision.
       </p>
-      <h2>Five geometry layers</h2>
+      <h2>Multi-surface</h2>
+      <p>
+        Choose Multi-surface for connected precision meshes with planes, cylinders or freeform bands between
+        straight seams. In Surfaces, click faces and seams or press the arrow keys. G0 checks position, G1
+        checks tangency and G2 also checks curvature. Separate faces affects the display only.
+      </p>
+      <h2>Geometry layers</h2>
       <p>
         Source shows input triangles. Quad cage overlays the fitted controls. Subdivision previews two
         Catmull-Clark passes. STEP displays the independently reopened CAD. Deviation colours original

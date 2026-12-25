@@ -1,4 +1,12 @@
-# Design X3D · v0.46
+# Design X3D · v0.47
+
+[Inspect a bent cover](http://127.0.0.1:5230/surface/?case=cover) · [Check curvature at the shoulders](http://127.0.0.1:5230/surface/?case=blend) · [Inspect a solid housing](http://127.0.0.1:5230/surface/?case=machined) · [How reconstruction works](docs/multi-surface.md)
+
+![Separating the nine recovered faces of a bridge cover](docs/surface/exploded.png)
+
+Surface Lab can now reconstruct several joined CAD surfaces from an unlabelled STL. Switch between the input triangles and the reopened STEP, isolate a face, or select a seam to check where the two sides meet. The cover recovers four planes, four circular bends and one curved roof. All eight seams pass the sampled tangency check. The flanges retain all four openings.
+
+## Scan repair
 
 [Review a damaged curved panel](http://127.0.0.1:5230/surface/?case=panel) · [Scan repair, examples and limits](docs/scan-repair.md)
 

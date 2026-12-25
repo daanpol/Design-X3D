@@ -16,7 +16,8 @@ bounds=shape.BoundBox
 # FreeCAD can include the control polygon in a curved B-spline bounding box.
 span=float(sys.argv[2])
 deflection=max(.001, span*0.00012)
-mesh=MeshPart.meshFromShape(Shape=shape,LinearDeflection=deflection,AngularDeflection=.14,Relative=False)
+multi=(folder/'regions.json').exists()
+mesh=MeshPart.meshFromShape(Shape=shape,LinearDeflection=deflection,AngularDeflection=.14,Relative=False,Segments=multi)
 if not 0<mesh.CountFacets<=1500000:
     raise ValueError('STEP tessellation outside the supported range')
 mesh.write(str(folder/'cad.stl'))
@@ -30,4 +31,7 @@ closed=bool(solids) and all(s.isClosed() and s.isValid() for s in solids) and su
 data=dict(freecad='.'.join(FreeCAD.Version()[:3]),valid=shape.isValid(),closed=closed,solids=len(solids),
           faces=len(faces),volume=sum(abs(s.Volume) for s in solids) if closed else None,area=shape.Area,
           cylinders=cylinders,deflection=deflection,triangles=mesh.CountFacets)
+if multi:
+    from seams import audit
+    data['regions']=audit(folder,shape,mesh)
 (folder/'readback.json').write_text(json.dumps(data,allow_nan=False),encoding='utf-8')

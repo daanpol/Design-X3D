@@ -19,9 +19,11 @@ import {
 import { search, verify, conditions, lockEnds, objective, verdict } from './solve.mjs';
 import { rawStudy } from './repair.mjs';
 import { repairPanel } from './repair-panel.mjs';
+import { surfaceInspector } from './surfaces.mjs';
 import { createViewer } from './viewer.mjs';
 
 const viewer = createViewer($('view'), pick);
+const surfaces = surfaceInspector(viewer, () => refresh());
 const fmt = (n, d = 2) => Number(n).toFixed(d),
   num = (n) => Number(n).toLocaleString('en-US');
 const percent = (r) => (r > 1 ? '+' : '') + fmt(100 * (r - 1)) + '%';
@@ -33,8 +35,9 @@ const faces = [
   'STEP readback',
   'Surface deviation',
   'Simulation',
+  'STEP surfaces',
 ];
-const views = ['source', 'cage', 'subd', 'step', 'delta', 'field'];
+const views = ['source', 'cage', 'subd', 'step', 'delta', 'field', 'regions'];
 const detail = (label, value) => '<div class="detail"><span>' + label + '</span><b>' + value + '</b></div>';
 const download = (data, name, type = 'application/octet-stream') =>
   saveBlob(new Blob([data], { type }), name);
@@ -126,6 +129,14 @@ function renderedLocks() {
 }
 function draw() {
   if (!study) return;
+  $('lockCount').textContent = num(locks.reduce((a, b) => a + b, 0)) + ' vertices';
+  if (mode === 'regions') {
+    $('legend').hidden = true;
+    $('span').textContent = study.meta.span.map((x) => fmt(x, 1)).join(' × ') + ' mm';
+    select('view', mode);
+    surfaces.render(study, wire, !!busy);
+    return;
+  }
   const s = mode === 'source' ? study : comparison(),
     m = study.meta,
     a = s.meta.audit,
@@ -202,7 +213,6 @@ function draw() {
     mode === 'delta' ? 'To STEP · mm' : flow ? 'Pressure · Cp' : 'von Mises · MPa';
   $('low').textContent = low;
   $('high').textContent = fmt(high, mode === 'delta' ? 3 : 2) + '+';
-  $('lockCount').textContent = num(locks.reduce((a, b) => a + b, 0)) + ' vertices';
   $('span').textContent = m.span.map((v) => fmt(v, 1)).join(' × ') + ' mm';
   viewer.show({
     state: show,
@@ -238,7 +248,7 @@ function inspect() {
   $('subheading').textContent =
     num(study.meta.triangles) +
     ' triangles · ' +
-    m.mode +
+    (m.mode === 'multi' ? 'multi-surface' : m.mode) +
     ' · ' +
     (s === study ? 'input STEP' : 'reconstructed ' + label(frame));
   const vol = m.volume && a.volume ? percent(a.volume / m.volume) : '—';
@@ -362,6 +372,8 @@ function refresh(redraw = true) {
   for (const name of ['inspect', 'edit', 'solve'])
     document.querySelector('[data-tab=' + name + ']').hidden = rawMode;
   $('repair').hidden = $('repairBar').hidden = !repairing;
+  $('kindKey').hidden = $('seamPanel').hidden = mode !== 'regions' || repairing;
+  $('detail').disabled = blocked || $('mode').value === 'multi';
   $('modes').hidden = document.querySelector('footer').hidden = repairing;
   $('offset').disabled = blocked || selected === null;
   $('run').disabled = blocked ? busy.kind !== 'run' : !!study.meta.badEdges || !cage;
@@ -405,7 +417,10 @@ function refresh(redraw = true) {
     });
   }
   for (const v of all('[data-view]')) {
-    v.hidden = v.dataset.view === 'field' && !cur;
+    v.hidden =
+      (v.dataset.view === 'field' && !cur) ||
+      (v.dataset.view === 'regions' && !study.meta.audit?.regions) ||
+      (study.meta.mode === 'multi' && ['cage', 'subd'].includes(v.dataset.view) && !cage);
     v.disabled = blocked || (!cage && ['subd', 'cage'].includes(v.dataset.view));
   }
   $('rad').textContent = fmt(region(), 2) + ' mm';
@@ -466,6 +481,12 @@ function setTool(t) {
 function setMode(m) {
   if (!study || busy || tab === 'repair') return;
   if (m === 'field' && !result) return;
+  if (m === 'regions') {
+    if (!study.meta.audit?.regions) return;
+    tab = 'inspect';
+    clearPreview();
+    status();
+  }
   if (['cage', 'subd'].includes(m) && !study.meta.quads) return;
   pause();
   mode = m;
@@ -488,6 +509,7 @@ function setTab(t) {
       status('Editing starts from G00. Applying a change clears the search.');
     }
   }
+  if (t === 'solve' && mode === 'regions') mode = 'step';
   if (t === 'solve' && study.meta.badEdges)
     status('Open or inconsistent source. Repair the input before solving.', true);
   if (t === 'solve' && result) mode = 'field';
@@ -552,8 +574,9 @@ function reset(s, inherited) {
   resetResults();
   clearPreview();
   tab = s.meta.mode === 'raw' ? 'repair' : 'inspect';
-  mode = s.meta.quads ? 'cage' : 'step';
-  physics = key() === 'arm' || key() === 'bearing' ? 'fea' : 'flow';
+  surfaces.reset(s);
+  mode = s.meta.audit?.regions ? 'regions' : s.meta.quads ? 'cage' : 'step';
+  physics = ['arm', 'bearing', 'machined'].includes(key()) ? 'fea' : 'flow';
   $('mode').value = ['trimmed', 'faceted', 'raw'].includes(s.meta.mode) ? 'auto' : s.meta.mode;
   const count = s.meta.requestedQuads;
   if (![...$('detail').options].some((o) => +o.value === count))
@@ -584,7 +607,9 @@ async function execute(kind, fn) {
   }
 }
 function locator(id) {
-  return ['pod', 'bearing', 'skin'].includes(id) ? 'examples/' + id : jobPath(id);
+  return ['pod', 'bearing', 'skin', 'cover', 'blend', 'machined'].includes(id)
+    ? 'examples/' + id
+    : jobPath(id);
 }
 function changeLocation(id) {
   const u = new URL(location.href);
@@ -893,6 +918,12 @@ $('photo').onclick = () => $('view').toBlob((b) => saveBlob(b, 'surface-lab.png'
 $('help').onclick = () => $('guide').showModal();
 $('close').onclick = () => $('guide').close();
 $('showMap').onclick = () => setMode('delta');
+$('mode').onchange = () => {
+  $('detail').disabled = $('mode').value === 'multi';
+};
+$('fileMode').onchange = () => {
+  $('fileDensity').disabled = $('fileMode').value === 'multi';
+};
 $('open').onclick = () => $('import').showModal();
 $('dismiss').onclick = () => $('import').close();
 $('origin').onclick = () => download(study.bytes, 'source.stl');
@@ -954,7 +985,12 @@ document.addEventListener('keydown', (e) => {
     return;
   if (e.key === 'Escape') setTool('orbit');
   if (e.key.toLowerCase() === 'f') viewer.fit();
-  if (/^[1-6]$/.test(e.key)) setMode(views[Number(e.key) - 1]);
+  if (mode === 'regions' && tab === 'inspect' && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+    e.preventDefault();
+    surfaces.cycle(e.key === 'ArrowRight' ? 1 : -1);
+    return;
+  }
+  if (/^[1-7]$/.test(e.key)) setMode(views[Number(e.key) - 1]);
   if (result && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
     pause();
     selectFrame(Math.max(0, Math.min(frame + (e.key === 'ArrowRight' ? 1 : -1), result.frames.length - 1)));
@@ -976,6 +1012,8 @@ async function boot() {
   await execute('load', async (signal) => {
     await openStudy(id, signal, 'Private local study');
     if (params.get('view') === 'source') mode = 'source';
+    if (study.meta.audit?.regions && ['step', 'delta'].includes(params.get('view')))
+      mode = params.get('view');
     if (params.get('view') === 'repair' && study.mesh.faults) tab = 'repair';
     if (id === 'pod' && ['flow', 'fea'].includes(params.get('run'))) {
       physics = params.get('run');

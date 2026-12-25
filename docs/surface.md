@@ -1,4 +1,6 @@
-# Surface Lab · Design X3D v0.46
+# Surface Lab · Design X3D v0.47
+
+[Recover joined CAD faces and inspect seams](multi-surface.md) · [Try the bridge cover](http://127.0.0.1:5230/surface/?case=cover)
 
 [Repair a scan before reconstruction](scan-repair.md) · [Try the synthetic panel](http://127.0.0.1:5230/surface/?case=panel)
 
@@ -10,7 +12,7 @@ Surface Lab keeps an original STL, a working triangle mesh, a fitted quad cage a
 
 ## First session
 
-1. Start Design X3D from the repository root with `dotnet run --project DesignX3D.csproj -c Release -- --port 5230`. Use the 127.0.0.1 links above. The three bundled parts and two recorded searches need only the app and a WebGL browser. Live solves also need WebGPU.
+1. Start Design X3D from the repository root with `dotnet run --project DesignX3D.csproj -c Release -- --port 5230`. Use the 127.0.0.1 links above. The bundled studies and two recorded searches need only the app and a WebGL browser. Live solves also need WebGPU.
 2. Select **Bearing housing** and switch between **Source**, **Quad cage**, **Subdivision**, **STEP** and **Deviation**. Keys 1–5 switch layers. Press F to fit. Inspect the cylindrical faces in the reopened file. Change to **Curved skin** and choose **Locate on source**. Orange marks open boundaries, pink marks inconsistent face winding and yellow marks edges shared by more than two faces. [Inspect the open boundary directly](http://127.0.0.1:5230/surface/?case=skin&view=source).
 3. On **Survey pod**, open **Edit cage**. Choose **Lock** to paint protected material. **Erase** removes brush locks. Review the detected interfaces individually. Select **Patch**, click a quad and adjust the radius and offset. **Apply and pin** freezes changed mesh vertices for subsequent searches. **Undo** restores the previous edit. Applied edits and undo history survive switching studies in this tab. Export before reloading or closing the tab.
 4. In **Optimise**, select CFD or FEA. **Run local search** starts with the current edited baseline. The saved generations apply to the unedited pod with its original collar mask. Choose a generation with the timeline or arrow keys and compare the field, cage and working STL. Editing resumes at G00.
@@ -66,20 +68,20 @@ These are sampled checks. Thin gaps, self-intersections and errors between sampl
 
 ## Optional local conversion on Windows x64
 
-Use the .NET 10 SDK for Design X3D, the .NET 8 runtime for the converter, Git, Python with NumPy and VTK, and FreeCAD with its own Python interpreter. From the repository root, an example setup in PowerShell is
+Use the .NET 10 SDK for Design X3D, the .NET 8 runtime for the converter, Git, Python with NumPy, SciPy and VTK, and FreeCAD with its own Python interpreter. From the repository root, an example setup in PowerShell is
 
 ```powershell
 python -m venv .work/fea
-.work/fea/Scripts/python.exe -m pip install numpy vtk
+.work/fea/Scripts/python.exe -m pip install numpy scipy vtk
 python tools/surface/install.py
 dotnet run --project DesignX3D.csproj -c Release -- --port 5230
 ```
 
-An existing project FEA environment with VTK is sufficient. The default FreeCAD interpreter is `C:\Program Files\FreeCAD 1.0\bin\python.exe`. Override absolute executable paths with `DESIGNX3D_FEA_PYTHON`, `DESIGNX3D_FREECAD_PYTHON` or `DESIGNX3D_MESHSMITH`. Check [converter availability](http://127.0.0.1:5230/surface-api/status) after restarting. The status checks file presence. Use a test conversion to check native dependencies.
+An existing project FEA environment with NumPy, SciPy and VTK is sufficient. The default FreeCAD interpreter is `C:\Program Files\FreeCAD 1.0\bin\python.exe`. Override absolute executable paths with `DESIGNX3D_FEA_PYTHON`, `DESIGNX3D_FREECAD_PYTHON` or `DESIGNX3D_MESHSMITH`. Check [converter availability](http://127.0.0.1:5230/surface-api/status) after restarting. The status checks file presence. Use a test conversion to check native dependencies.
 
 The installer builds [Meshsmith at a pinned revision](https://github.com/TankTopGorilla/Meshsmith/tree/942e5a31c2d78a3895e5adb047d18e590a1161e2) in `.work/Meshsmith`. It checks the bundled remesher digest and adds an opt-in cage export before surface packing. Prismatic conversions can use a separate freeform pass to obtain handles while keeping the analytic STEP. Review the [upstream MIT + Commons Clause licence](https://github.com/TankTopGorilla/Meshsmith/blob/942e5a31c2d78a3895e5adb047d18e590a1161e2/LICENSE) and component notices before distributing a product. The converter and its native binaries are separate from this repository.
 
-Use trusted binary STL files in mm with at most 500,000 triangles. Choose **Prismatic** for planes and cylinders or **Freeform** for smoothly varying shapes. Quad targets are approximate. Hole filling and denoising are disabled. The loopback server runs one conversion at a time with a six-minute timeout. Files, including failed jobs and logs, remain under the ignored `.work/surface/<id>` directory until removed locally. Keep local job URLs private. The server serves only the allowlisted study artifacts. Do not expose this service over the network.
+Use trusted binary STL files in mm with at most 500,000 triangles. Choose **Prismatic** for machined parts, **Freeform** for a fitted cage or [**Multi-surface**](multi-surface.md) to recover joined planes, cylinders and supported freeform bands. Quad targets are approximate. Hole filling and denoising are disabled. The loopback server runs one conversion at a time with a six-minute timeout. Files, including failed jobs and logs, remain under the ignored `.work/surface/<id>` directory until removed locally. Keep local job URLs private. The server serves only the allowlisted study artifacts. Do not expose this service over the network.
 
 ## Reproduce the checks
 

@@ -1,3 +1,4 @@
+import { types } from './surfaces.mjs';
 import * as T from '../vendor/three/three.module.min.js';
 import { OrbitControls } from '../vendor/three/OrbitControls.js';
 import { point, plus, times, mean, controls, subdivide } from './geometry.mjs';
@@ -74,6 +75,7 @@ export function createViewer(canvas, action) {
   });
   let reviewPoints;
   function clear() {
+    regionPick = null;
     reviewItems = null;
     reviewPoints = null;
     for (const item of [...group.children]) {
@@ -148,6 +150,7 @@ export function createViewer(canvas, action) {
     low,
     high,
     activePatch,
+    inspection,
     showLocks = true,
   }) {
     clear();
@@ -155,6 +158,7 @@ export function createViewer(canvas, action) {
     group.scale.setScalar(1 / box.span);
     group.position.copy(v(times(box.center, -1 / box.span)));
     floor.position.z = (-0.5 * box.size[2]) / box.span - 0.035;
+    if (mode === 'regions') return showRegions(stud, inspection, wire);
     const cage = state.cage,
       source = mode === 'source' || mode === 'delta';
     const surface =
@@ -192,7 +196,10 @@ export function createViewer(canvas, action) {
           polygonOffsetUnits: 1,
         });
     const hard =
-      stud.meta.mode === 'prismatic' && mode !== 'subd' && !values && surface.indices.length < 300000;
+      ['prismatic', 'multi'].includes(stud.meta.mode) &&
+      mode !== 'subd' &&
+      !values &&
+      surface.indices.length < 300000;
     if (mode === 'step' && hard)
       group.add(new T.LineSegments(new T.EdgesGeometry(g, 32), new T.LineBasicMaterial({ color: 0x254557 })));
     body = new T.Mesh(hard ? sharpNormals(g) : g, mat);
@@ -282,6 +289,138 @@ export function createViewer(canvas, action) {
     group.updateMatrixWorld(true);
     dirty = true;
   }
+  // Face ranges refer to the triangle order of the independently tessellated
+  // STEP file. Offsets and highlights never change the exported geometry.
+  let regionPick, press;
+  function showRegions(study, settings, wire) {
+    const { faces, joins } = study.meta.audit.regions;
+    const { input } = settings;
+    const { positions, indices } = input ? study.mesh : study.cad;
+    const { face, seam, isolated, spread, pick } = settings;
+    const chosen = joins[seam]?.faces || (face >= 0 ? [face] : []);
+    group.scale.multiplyScalar(0.94 - 0.00065 * spread);
+    group.position.copy(v(times(box.center, -group.scale.x)));
+    const parts = [],
+      paths = [],
+      offsets = [];
+    for (const [id, f] of faces.entries()) {
+      const active = chosen.includes(id);
+      if (!active && isolated) continue;
+      const offset = v(f.center)
+        .sub(v(box.center))
+        .multiplyScalar(spread * 0.0034);
+      offsets[id] = offset;
+      // Use a per-face index map. Smooth normals only inside the same CAD face.
+      const table = new Map(),
+        vertices = [],
+        tri = [];
+      const range = input ? input[id] : indices.subarray(f.start * 3, (f.start + f.triangles) * 3);
+      for (const key of range) {
+        if (!table.has(key)) {
+          table.set(key, table.size);
+          vertices.push(...point(positions, key));
+        }
+        tri.push(table.get(key));
+      }
+      const geo = geom({ positions: new Float32Array(vertices), indices: new Uint32Array(tri) });
+      const color = new T.Color(types[f.kind][1]);
+      if (chosen.length && !active) color.lerp(new T.Color('#243947'), 0.85);
+      const material = new T.MeshStandardMaterial({
+        color,
+        side: T.DoubleSide,
+        roughness: 0.43,
+        metalness: 0.27,
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1,
+      });
+      const patch = new T.Mesh(geo, material);
+      patch.position.copy(offset);
+      patch.userData.face = id;
+      group.add(patch);
+      parts.push(patch);
+      const edge = new T.LineSegments(
+        wire || input ? new T.WireframeGeometry(geo) : new T.EdgesGeometry(geo, 50),
+        new T.LineBasicMaterial({
+          color: active ? 0xb7f3ff : 0x122431,
+          transparent: true,
+          opacity: wire ? 0.36 : input ? 0.21 : 0.9,
+        }),
+      );
+      edge.position.copy(offset);
+      group.add(edge);
+    }
+    for (const [id, j] of joins.entries()) {
+      const active = id === seam || j.faces.includes(face);
+      const connected = j.faces.filter((k) => offsets[k]);
+      if (!spread) connected.splice(1);
+      for (const index of connected) {
+        const path = new T.BufferGeometry().setFromPoints(j.path.map(v));
+        const color = !j.passed
+          ? 0xff3545
+          : active
+            ? 0xffffff
+            : j.grade === 2
+              ? 0x35ffc7
+              : j.grade === 1
+                ? 0x15354a
+                : 0x081d2b;
+        const line = new T.Line(
+          path,
+          new T.LineBasicMaterial({
+            color,
+            depthTest: !active,
+            transparent: true,
+            opacity: active ? 1 : 0.86,
+          }),
+        );
+        line.userData.seam = id;
+        line.position.copy(offsets[index]);
+        line.renderOrder = active ? 3 : 1;
+        group.add(line);
+        paths.push(line);
+        if (id === seam) {
+          const marker = new T.Points(
+            new T.BufferGeometry().setFromPoints([v(j.path[0]), v(j.path.at(-1))]),
+            new T.PointsMaterial({
+              color: 0xffffff,
+              size: 7,
+              sizeAttenuation: false,
+              depthTest: false,
+              transparent: true,
+            }),
+          );
+          marker.position.copy(offsets[index]);
+          marker.renderOrder = 4;
+          group.add(marker);
+        }
+      }
+    }
+    regionPick = pick ? { parts, paths, pick } : null;
+    group.updateMatrixWorld(true);
+    dirty = true;
+  }
+  canvas.addEventListener('pointerdown', (e) => {
+    press = regionPick && e.button === 0 ? [e.clientX, e.clientY] : null;
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    if (!regionPick || !press || Math.hypot(e.clientX - press[0], e.clientY - press[1]) > 4) return;
+    const rect = canvas.getBoundingClientRect();
+    ray.setFromCamera(
+      new T.Vector2(
+        ((e.clientX - rect.left) * 2) / rect.width - 1,
+        1 - ((e.clientY - rect.top) * 2) / rect.height,
+      ),
+      camera,
+    );
+    ray.params.Line.threshold = (camera.position.distanceTo(orbit.target) * 3) / rect.height;
+    const surface = ray.intersectObjects(regionPick.parts, false)[0];
+    const join = ray.intersectObjects(regionPick.paths, false)[0];
+    if (join && (!surface || join.distance <= surface.distance + ray.params.Line.threshold * 2))
+      regionPick.pick(-1, join.object.userData.seam);
+    else regionPick.pick(surface?.object.userData.face ?? -1);
+  });
+
   function pick(e) {
     const b = canvas.getBoundingClientRect();
     ray.setFromCamera(

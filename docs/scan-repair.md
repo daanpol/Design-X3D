@@ -27,6 +27,7 @@ A proposed patch follows the opposite winding of the existing boundary. The algo
 | Method | Intended use | Limits |
 | --- | --- | --- |
 | Trimmed panel | Single curved sheet with one perimeter and simple openings | Needs a single height field without folds. At most 4,096 total rim edges. Returns a trimmed CAD surface without a separate editable quad cage. |
+| [Multi-surface](multi-surface.md) | Connected precision meshes combining planes, round bends, bores and smooth bands | Freeform bands need two parallel straight seams. Inspect each join on the reopened STEP. |
 | Freeform | General smooth shapes with a fitted control cage | The fit may bridge an opening. The checks can reject the result. |
 | Prismatic | Parts with machined planes and cylinders | Review the inferred mechanical features and their dimensions. |
 | Preserve facets | One connected closed solid or open shell with at most 20,000 triangles | Preserves planar facets and can create a large file. |

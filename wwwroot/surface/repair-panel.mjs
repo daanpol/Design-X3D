@@ -220,8 +220,8 @@ export function repairPanel({ viewer, download, execute, convert, loadResult, pr
         method:
           data.url === 'raw/panel' || data.meta.mode === 'trimmed'
             ? 'trimmed'
-            : data.meta.mode === 'prismatic'
-              ? 'prismatic'
+            : ['multi', 'prismatic'].includes(data.meta.mode)
+              ? data.meta.mode
               : 'freeform',
         limit: '0.1',
       };
