@@ -1,4 +1,12 @@
-# Design X3D · v0.39
+# Design X3D · v0.45
+
+[Open Surface Lab](http://127.0.0.1:5230/surface/) · [CFD generations](http://127.0.0.1:5230/surface/?run=flow) · [FEA generations](http://127.0.0.1:5230/surface/?run=fea) · [Installation, results and limits](docs/surface.md)
+
+![A fitted quad cage and protected centre collar in Surface Lab](docs/surface/cage.png)
+
+Inspect a fitted mesh, a subdivision preview, the reopened STEP and a two-way deviation report. A local search adds controls where the measured flow or stress suggests an edit. Pinned coordinates remain fixed. STEP conversion is a separate revision with its own geometry and simulation checks. The included examples work without the optional Meshsmith converter. Live conversion runs locally on Windows.
+
+## Flow Studio · STL cage
 
 [Open the STL cage](http://127.0.0.1:5230/flow/?demo=wrap) · [Workflow, results and limits](docs/flow-wrap.md) · [Original survey pod](wwwroot/flow/pod/survey.stl)
 

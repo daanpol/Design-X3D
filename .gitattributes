@@ -9,6 +9,8 @@ wwwroot/vendor/manifold/* -text
 wwwroot/vendor/three/* -text
 wwwroot/vendor/three/*.min.js -diff
 *.step -text
+# Preserve generated, hash-checked CAD exports without line diffs.
+wwwroot/surface/examples/*/model.step -diff
 *.json text eol=lf
 *.py text eol=lf
 docs/chassis/*.pdf binary

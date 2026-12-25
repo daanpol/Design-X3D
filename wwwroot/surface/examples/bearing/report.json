@@ -1,0 +1,164 @@
+{
+  "status": "solid",
+  "mode": "prismatic",
+  "requestedMode": "prismatic",
+  "requestedQuads": 1900,
+  "vertices": 1324,
+  "triangles": 2664,
+  "sourceHash": "3a62e92a8700215f5dfbe83c9448f2a56abf334aee9c2f215b4f5b81a739e702",
+  "span": [
+    110.0,
+    62.0,
+    24.0
+  ],
+  "volume": 97796.7692684189,
+  "badEdges": 0,
+  "audit": {
+    "freecad": "1.0.2",
+    "valid": true,
+    "closed": true,
+    "solids": 1,
+    "faces": 15,
+    "volume": 97798.69078721075,
+    "area": 22188.061901365803,
+    "cylinders": [
+      {
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "center": [
+          -42.99998985501,
+          -19.99998297504,
+          0.0
+        ],
+        "radius": 3.999873026689,
+        "area": 351.84720804624453
+      },
+      {
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "center": [
+          43.000010144985,
+          -19.99998297504,
+          0.0
+        ],
+        "radius": 3.999873026688,
+        "area": 351.8472080461566
+      },
+      {
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "center": [
+          -42.99998985501,
+          20.00001702496,
+          0.0
+        ],
+        "radius": 3.999873026689,
+        "area": 351.8472080462446
+      },
+      {
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "center": [
+          -3.681613693236e-05,
+          -0.0003332978100049,
+          0.0
+        ],
+        "radius": 24.999438391604,
+        "area": 1570.761039898675
+      },
+      {
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "center": [
+          43.000010144985,
+          20.00001702496,
+          -0.0
+        ],
+        "radius": 3.999873026688,
+        "area": 351.8472080461566
+      },
+      {
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "center": [
+          8.508622505504e-05,
+          -5.797851729424e-05,
+          0.0
+        ],
+        "radius": 16.999393572202,
+        "area": 854.4827193905816
+      },
+      {
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "center": [
+          5.12901494655e-05,
+          -0.0001883598823872,
+          0.0
+        ],
+        "radius": 11.999603705855,
+        "area": 1206.3317391456055
+      }
+    ],
+    "deflection": 0.0132,
+    "triangles": 2852,
+    "badEdges": 0,
+    "sha256": "7dd21850f28518849517069e980431e123572bcbaef8c204305194904d467553",
+    "meshHash": "3412cd39b41a5e64865f4237c9526a3815d2218fa748c7861f385afbb0e6b37a",
+    "forward": {
+      "median": 0.0,
+      "p95": 0.006374383550490809,
+      "maximum": 0.012310996341359768,
+      "samples": 3988
+    },
+    "reverse": {
+      "median": 0.0,
+      "p95": 0.007311064959762779,
+      "maximum": 0.01396050919111804,
+      "samples": 4270
+    }
+  },
+  "quads": 2361,
+  "components": 1,
+  "creaseCount": 64,
+  "recognition": {
+    "faces": 15,
+    "triangles": 2664,
+    "planes": 8,
+    "cylinders": 7,
+    "cones": 0,
+    "toruses": 0,
+    "spheres": 0,
+    "nurbs": 0,
+    "faceted_triangles": 0,
+    "recon_coverage": 1,
+    "region_fallbacks": 0,
+    "edges": 66,
+    "delivered_coverage": 1,
+    "tris_per_face": 177.6,
+    "usable_face_share": 0.7829481523519936,
+    "decimate_from_triangles": 0,
+    "decimate_deviation": 0
+  }
+}

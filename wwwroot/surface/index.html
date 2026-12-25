@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Surface Lab · Design X3D</title>
+    <link rel="icon" href="../mark.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="../"><img src="../mark.svg" width="31" alt="" /> DESIGN <b>X3D</b></a>
+      <span class="divider">/</span><strong>Surface Lab</strong>
+      <nav><a href="../flow/">Flow Studio ↗</a><a href="../structure.html">Structure ↗</a></nav>
+      <button id="help" data-icon="help" title="Study guide" aria-label="Study guide"></button>
+      <button id="open" data-icon="upload">Import STL</button>
+    </header>
+    <main>
+      <section id="stage">
+        <canvas id="view" aria-label="Interactive geometry" tabindex="0"></canvas>
+        <div id="hud">
+          <small><i></i><span id="status">Reading geometry</span></small>
+          <div id="metrics"></div>
+        </div>
+        <div class="tools">
+          <button id="wire" data-icon="wrap" aria-label="Triangle edges" title="Triangle edges"></button
+          ><button id="spin" data-icon="orbit" aria-label="Turntable" title="Turntable"></button
+          ><button id="home" data-icon="fit" aria-label="Fit camera" title="Fit camera"></button
+          ><button id="photo" data-icon="camera" aria-label="Save image" title="Save image"></button>
+        </div>
+        <div id="legend" hidden>
+          <div id="legendTitle"></div>
+          <div class="ramp"></div>
+          <div class="row"><span id="low"></span><span id="high"></span></div>
+        </div>
+        <div id="bottom">
+          <div id="notice" role="status" hidden></div>
+          <div id="brushes" hidden>
+            <button data-tool="orbit" data-icon="orbit">Orbit</button
+            ><button data-tool="patch" data-icon="fit">Patch</button
+            ><button data-tool="lock" data-icon="brush">Lock</button
+            ><button data-tool="erase" data-icon="erase">Erase</button>
+          </div>
+          <div id="timeline" hidden></div>
+          <div id="modes">
+            <button data-view="source" data-icon="box">Source</button>
+            <button data-view="cage" data-icon="wrap">Quad cage</button>
+            <button data-view="subd" data-icon="slice">Subdivision</button>
+            <button data-view="step" data-icon="lines">STEP</button>
+            <button data-view="delta" data-icon="swirl">Deviation</button>
+            <button data-view="field" data-icon="pressure" hidden>Simulation</button>
+          </div>
+        </div>
+        <div class="axis">+X <span>→</span> &nbsp; Z UP</div>
+        <div class="scale" id="span"></div>
+      </section>
+      <aside>
+        <div class="row">
+          <small>Surface lab &nbsp;/&nbsp; 0.45</small><span class="tag" id="badge">LOADING</span>
+        </div>
+        <select id="sample" aria-label="Select study">
+          <option value="pod">Survey pod</option>
+          <option value="bearing">Bearing housing</option>
+          <option value="skin">Curved skin</option>
+        </select>
+        <div class="caption" id="subheading"></div>
+        <div class="tabs">
+          <button data-tab="inspect">Inspect</button><button data-tab="edit">Edit cage</button
+          ><button data-tab="solve">Optimise</button>
+        </div>
+        <section id="inspect">
+          <div id="summary"></div>
+          <div id="accuracy">
+            <div class="row">
+              <h2>Surface deviation</h2>
+              <span class="caption">mm</span>
+            </div>
+            <div id="table"></div>
+            <button id="showMap" class="link">Show deviation map ↗</button>
+          </div>
+          <div id="measured"></div>
+          <div class="block">
+            <h2>Reconstruction</h2>
+            <div class="row">
+              <select id="mode" aria-label="Reconstruction engine">
+                <option value="auto">Auto</option>
+                <option value="prismatic">Prismatic</option>
+                <option value="freeform">Freeform</option>
+              </select>
+              <select id="detail" aria-label="Target quad count">
+                <option value="480">480 quads</option>
+                <option value="1200">1,200 quads</option>
+                <option value="2400">2,400 quads</option>
+                <option value="4800">4,800 quads</option>
+              </select>
+            </div>
+            <button id="rebuild" class="wide" data-icon="reset">Rebuild from source</button>
+          </div>
+        </section>
+        <section id="edit" hidden>
+          <h2>Local surface edit</h2>
+          <p>
+            Select Patch and click the cage. A smaller control patch follows the surface. Set the offset along
+            its normal.
+          </p>
+          <div class="row"><label for="radius">Influence radius</label><output id="rad"></output></div>
+          <input type="range" id="radius" min="2" max="35" step="1" value="15" />
+          <div class="row"><label for="offset">Normal offset</label><output id="shift"></output></div>
+          <input id="offset" type="range" min="-4" max="4" step=".1" value="0" />
+          <div class="row">
+            <button id="undo" data-icon="undoPaint">Undo</button
+            ><button id="apply" class="primary" data-icon="lock">Apply and pin</button>
+          </div>
+          <p id="selection"></p>
+          <div class="block">
+            <div class="row">
+              <h2>Protected features</h2>
+              <output id="lockCount"></output>
+            </div>
+            <p>
+              Amber vertices stay fixed. A manual edit pins its changed vertices. Paint adds locks to the
+              source surface.
+            </p>
+            <div id="features"></div>
+            <button id="unpaint" class="link">Clear brush locks</button>
+          </div>
+        </section>
+        <section id="solve" hidden>
+          <h2>Local optimisation</h2>
+          <div class="row">
+            <button data-physics="flow" data-icon="wind">CFD</button
+            ><button data-physics="fea" data-icon="box">FEA</button>
+          </div>
+          <div id="aero">
+            <p>Free air · +X flow · 32 m/s. Minimise drag on 25 and 20 mm grids at a fixed preview scale.</p>
+            <label><input id="hold" type="checkbox" /> Retain 100–101% downforce</label>
+          </div>
+          <div id="mech" hidden>
+            <p>
+              Aluminium · E 69 GPa · ν 0.33. Fixed −X end, distributed −Z load at +X. Minimise compliance on
+              36 and 48 cell grids.
+            </p>
+            <div class="row">
+              <label for="force">Force in N</label
+              ><input id="force" type="number" value="100" min="1" max="100000" />
+            </div>
+          </div>
+          <p>Two generations · up to six trials each · volume within ±1%. Preview only.</p>
+          <button class="primary wide" id="run" data-icon="evolve">Run local search</button>
+          <button id="replay" class="link">Load saved generations ↗</button>
+          <div id="results"></div>
+          <div class="block">
+            <h2>Final STEP check</h2>
+            <p>
+              Rebuild the selected mesh, reopen the STEP in FreeCAD and solve its tessellation on both grids.
+            </p>
+            <div class="row">
+              <label for="tolerance">Lock tolerance in mm</label
+              ><input id="tolerance" type="number" min="0" max="100" step=".01" value=".1" />
+            </div>
+            <label><input id="faceted" type="checkbox" /> Preserve facets · ≤20k triangles</label
+            ><button id="verify" data-icon="send" class="wide">Reconstruct and verify</button>
+            <div id="decision"></div>
+          </div>
+        </section>
+        <footer>
+          <div class="row">
+            <button id="stl" data-icon="download">STL</button
+            ><button id="obj" data-icon="download">Cage OBJ</button
+            ><button id="step" data-icon="download">STEP</button>
+          </div>
+          <div class="row">
+            <button class="link" id="report">Download report</button
+            ><button class="link" id="origin">Original STL</button>
+          </div>
+          <p id="foot"></p>
+        </footer>
+      </aside>
+    </main>
+    <dialog id="import">
+      <form id="fileForm">
+        <h1>Reconstruct a mesh</h1>
+        <p>
+          Choose a local binary STL in mm, +Z up and +X downstream. Maximum 500,000 faces. A new copy stays in
+          this machine’s .work/surface folder.
+        </p>
+        <input id="file" type="file" required accept=".stl" />
+        <div class="row">
+          <select id="fileMode" aria-label="Fit method">
+            <option value="auto">Automatic</option>
+            <option value="prismatic">Prismatic</option>
+            <option value="freeform">Freeform</option></select
+          ><select id="fileDensity" aria-label="Fit resolution">
+            <option value="480">480 quads</option>
+            <option value="1200" selected>1,200 quads</option>
+            <option value="2400">2,400 quads</option>
+            <option value="4800">4,800 quads</option>
+          </select>
+        </div>
+        <p>
+          Prismatic reconstructs analytic surfaces and fits a separate cage. Freeform fits NURBS. Automatic
+          hole filling and denoising are disabled.
+        </p>
+        <div class="row">
+          <button type="button" id="dismiss">Cancel</button><button class="primary">Reconstruct</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="guide">
+      <h1>Surface Lab</h1>
+      <p>
+        Drag to orbit, right drag to pan, scroll to zoom. F fits the view. Number keys 1–6 switch layers. The
+        original source is immutable.
+      </p>
+      <h2>Five geometry layers</h2>
+      <p>
+        Source shows input triangles. Quad cage overlays the fitted controls. Subdivision previews two
+        Catmull-Clark passes. STEP displays the independently reopened CAD. Deviation colours original
+        vertices by distance to that STEP tessellation. Fit statistics include sampled triangle centres in
+        both directions.
+      </p>
+      <p>
+        Hand edits and paint are kept in this tab when changing studies. Download the working STL and OBJ
+        before leaving or reloading. The report is a record of the study.
+      </p>
+      <h2>Editing and optimisation</h2>
+      <p>
+        Edits change a connected region of the original triangles using the selected control patch. Pins
+        preserve coordinates. Click a generation to inspect its field. Pressure and stress guide local
+        refinement. STEP and Deviation continue to describe the last conversion until you explicitly
+        reconstruct the candidate.
+      </p>
+      <p>
+        Open shells are for inspection. Thickness, gaps, self-intersection, fatigue, turbulence and real-world
+        performance require separate checks. Supports and loads here are example conditions. Local files stay
+        under .work/surface.
+      </p>
+      <button id="close" class="primary">Close</button>
+    </dialog>
+  </body>
+</html>

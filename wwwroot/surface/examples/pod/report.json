@@ -1,0 +1,65 @@
+{
+  "status": "solid",
+  "mode": "freeform",
+  "requestedMode": "freeform",
+  "requestedQuads": 480,
+  "vertices": 6722,
+  "triangles": 13440,
+  "sourceHash": "9a3e5d47869c8eab5bcf98fe381a4696fd8049fe8ddfb8c9da8ee5fb3c9962ad",
+  "span": [
+    1650.0,
+    670.0,
+    490.0
+  ],
+  "volume": 357560534.8764904,
+  "badEdges": 0,
+  "audit": {
+    "freecad": "1.0.2",
+    "valid": true,
+    "closed": true,
+    "solids": 1,
+    "faces": 125,
+    "volume": 357564028.5334892,
+    "area": 2996700.699694943,
+    "cylinders": [],
+    "deflection": 0.198,
+    "triangles": 55578,
+    "badEdges": 0,
+    "sha256": "0ac3134986fa6b52e15b6d6792172266e7416f6154ee94f8c1fb5ffb235682ab",
+    "meshHash": "4256cb72dafbe34414227da83d76d92b412d82ab56f92c33a44fc181675b2375",
+    "forward": {
+      "median": 0.2502400871936161,
+      "p95": 1.7235583479199457,
+      "maximum": 7.012837064935668,
+      "samples": 20162
+    },
+    "reverse": {
+      "median": 0.2985164773473098,
+      "p95": 1.7672792795137595,
+      "maximum": 6.765467535297339,
+      "samples": 83369
+    }
+  },
+  "quads": 675,
+  "components": 1,
+  "creaseCount": 0,
+  "recognition": {
+    "faces": 125,
+    "triangles": 13440,
+    "planes": 0,
+    "cylinders": 0,
+    "cones": 0,
+    "toruses": 0,
+    "spheres": 0,
+    "nurbs": 125,
+    "faceted_triangles": 0,
+    "recon_coverage": 1,
+    "region_fallbacks": 0,
+    "edges": 329,
+    "delivered_coverage": 1,
+    "tris_per_face": 107.52,
+    "usable_face_share": 1,
+    "decimate_from_triangles": 0,
+    "decimate_deviation": 0
+  }
+}
