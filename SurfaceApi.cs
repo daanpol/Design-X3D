@@ -40,8 +40,14 @@ internal static class SurfaceApi
             var req = ctx.Request;
             if (!GeometryApi.Local(req)) return Results.StatusCode(403);
             if (!Ready()) return Results.BadRequest("Install the optional Meshsmith, FreeCAD and Python tools first.");
-            if (req.ContentLength is not (>=134 and <=25000084) ||
-                mode is not ("freeform" or "auto" or "prismatic" or "faceted") || quads is <128 or >6000)
+            // Repair requests may prefix the exact STL with one byte per
+            // original vertex. New interior vertices are not pinned.
+            var pinCount = 0;
+            if (req.Headers.TryGetValue("X-Design-Pins", out var count) &&
+                (!int.TryParse(count, out pinCount) || pinCount is < 3 or > 1500000))
+                return Results.BadRequest("Invalid protected vertex count.");
+            if ((req.ContentLength - pinCount) is not (>=134 and <=25000084) ||
+                mode is not ("freeform" or "auto" or "prismatic" or "faceted" or "trimmed") || quads is <128 or >6000)
                 return Results.BadRequest("Check the conversion mode, cage count and binary STL size.");
             if (!await gate.WaitAsync(0)) return Results.Conflict("One converter is already running.");
             var id = Guid.NewGuid().ToString();
@@ -49,6 +55,13 @@ internal static class SurfaceApi
             try
             {
                 Directory.CreateDirectory(dir);
+                if (pinCount > 0)
+                {
+                    var pins = new byte[pinCount];
+                    await req.Body.ReadExactlyAsync(pins, ctx.RequestAborted);
+                    if (pins.Any(value => value > 1)) return Results.BadRequest("Invalid protected vertex mask.");
+                    await File.WriteAllBytesAsync(Path.Combine(dir, "pins.bin"), pins, ctx.RequestAborted);
+                }
                 await using (var stream = File.Create(Path.Combine(dir,"source.stl")))
                     await req.Body.CopyToAsync(stream,ctx.RequestAborted);
                 var info = new ProcessStartInfo(python)
@@ -73,7 +86,9 @@ internal static class SurfaceApi
                 }
                 await File.WriteAllTextAsync(Path.Combine(dir,"worker.log"),(await output)+(await error));
                 if (process.ExitCode!=0 || !File.Exists(Path.Combine(dir,"report.json")))
-                    return Results.BadRequest($"Conversion or STEP inspection failed. See .work/surface/{id}/worker.log.");
+                    return Results.BadRequest(mode == "trimmed"
+                        ? "Panel fit needs a continuous open sheet without folds and with simple rims. Try Freeform or inspect the input."
+                        : $"Conversion or STEP inspection failed. See .work/surface/{id}/worker.log.");
                 return Results.Json(new { id });
             }
             finally { gate.Release(); }

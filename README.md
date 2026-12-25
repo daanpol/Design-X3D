@@ -1,4 +1,12 @@
-# Design X3D · v0.45
+# Design X3D · v0.46
+
+[Review a damaged curved panel](http://127.0.0.1:5230/surface/?case=panel) · [Scan repair, examples and limits](docs/scan-repair.md)
+
+![Reviewing two missing regions while preserving four round ports](docs/surface/repair.png)
+
+Open a binary STL in the browser, review likely scan gaps and approve individual curved patches. The original stays available. A trimmed panel fit can reconstruct a single smooth sheet around its openings. Design X3D reopens the STEP to check boundary topology, surface distances and protected points before offering it as a new revision.
+
+## Surface Lab
 
 [Open Surface Lab](http://127.0.0.1:5230/surface/) · [CFD generations](http://127.0.0.1:5230/surface/?run=flow) · [FEA generations](http://127.0.0.1:5230/surface/?run=fea) · [Installation, results and limits](docs/surface.md)
 

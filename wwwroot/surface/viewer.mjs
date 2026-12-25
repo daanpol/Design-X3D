@@ -17,7 +17,7 @@ export function createViewer(canvas, action) {
   camera.up.set(0, 0, 1);
   const orbit = new OrbitControls(camera, canvas);
   orbit.enableDamping = true;
-  orbit.minDistance = 0.18;
+  orbit.minDistance = 0.018;
   orbit.maxDistance = 14;
   scene.add(new T.HemisphereLight(0xe4f6ff, 0x44455b, 1.22));
   for (const [color, strength, xyz] of [
@@ -72,7 +72,10 @@ export function createViewer(canvas, action) {
       dirty = false;
     }
   });
+  let reviewPoints;
   function clear() {
+    reviewItems = null;
+    reviewPoints = null;
     for (const item of [...group.children]) {
       group.remove(item);
       item.geometry.dispose();
@@ -162,6 +165,7 @@ export function createViewer(canvas, action) {
           : source
             ? stud.mesh
             : state.mesh;
+    if (mode === 'review') reviewPoints = surface.positions;
     const g = geom(surface),
       values = mode === 'delta' ? stud.distance : mode === 'field' ? field : null;
     const colors = new Float32Array(surface.positions.length),
@@ -194,7 +198,11 @@ export function createViewer(canvas, action) {
     body = new T.Mesh(hard ? sharpNormals(g) : g, mat);
     group.add(body);
     if (mode === 'source' && surface.faults) {
-      for (const [name, color] of [['open', 0xff653f], ['winding', 0xff65d8], ['multiple', 0xffda46]]) {
+      for (const [name, color] of [
+        ['open', 0xff653f],
+        ['winding', 0xff65d8],
+        ['multiple', 0xffda46],
+      ]) {
         const ids = surface.faults[name];
         if (!ids.length) continue;
         const geo = new T.BufferGeometry();
@@ -301,7 +309,118 @@ export function createViewer(canvas, action) {
   });
   for (const t of ['pointerup', 'lostpointercapture', 'pointercancel'])
     canvas.addEventListener(t, () => (painting = false));
+  // Geometry uses input millimetres. Project the cursor onto the boundary
+  // segments so a click can select a tiny opening without losing orbit.
+  let reviewItems, selectGroup, down;
+  function plotReview(items, current, lens, onSelect) {
+    reviewItems = items;
+    selectGroup = onSelect;
+    for (const g of items) {
+      const chosen = g === current;
+      const filled = g.choice === 'fill' && lens !== 'input';
+      const preview = g.patch && chosen && lens === 'preview' && !g.choice;
+      const color = filled ? 0x4af0a9 : g.tint;
+      const geo = new T.BufferGeometry();
+      geo.setAttribute('position', new T.BufferAttribute(reviewPoints, 3));
+      geo.setIndex(g.segments);
+      const outline = new T.LineSegments(
+        geo,
+        new T.LineBasicMaterial({ color, depthTest: false, transparent: true, opacity: chosen ? 1 : 0.83 }),
+      );
+      group.add(outline);
+      group.add(
+        new T.Points(
+          geo,
+          new T.PointsMaterial({
+            color,
+            size: chosen ? 5 : 3,
+            sizeAttenuation: false,
+            depthTest: false,
+            transparent: true,
+          }),
+        ),
+      );
+      if (filled || preview) {
+        const patch = {
+          positions: new Float32Array(g.patch.vertices.flat()),
+          indices: new Uint32Array(g.patch.faces.flat()),
+        };
+        const face = new T.Mesh(
+          geom(patch),
+          new T.MeshStandardMaterial({
+            color: preview ? 0xff7c32 : 0x28d9a1,
+            roughness: 0.5,
+            side: T.DoubleSide,
+            polygonOffset: true,
+            polygonOffsetFactor: 1,
+            polygonOffsetUnits: 1,
+          }),
+        );
+        group.add(face);
+        group.add(
+          new T.LineSegments(
+            new T.WireframeGeometry(face.geometry),
+            new T.LineBasicMaterial({ color: 0x341e10, transparent: true, opacity: 0.32 }),
+          ),
+        );
+      }
+      if (chosen) {
+        const around = new T.Box3().setFromPoints(g.ids.map((i) => v(point(reviewPoints, i))));
+        around.expandByScalar(g.span * 0.11);
+        const boxLines = new T.Box3Helper(around, 0xffffff);
+        boxLines.material.transparent = true;
+        boxLines.material.opacity = 0.6;
+        boxLines.material.depthTest = false;
+        group.add(boxLines);
+      }
+    }
+    group.updateMatrixWorld(true);
+    dirty = true;
+  }
+  canvas.addEventListener('pointerdown', (e) => {
+    down = reviewItems && e.button === 0 ? [e.clientX, e.clientY] : null;
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    if (!reviewItems || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+    const rect = canvas.getBoundingClientRect();
+    const screen = (i) => {
+      const q = group.localToWorld(v(point(reviewPoints, i))).project(camera);
+      return [((q.x + 1) * rect.width) / 2 + rect.left, ((1 - q.y) * rect.height) / 2 + rect.top, q.z];
+    };
+    let best = 13,
+      index;
+    for (const g of reviewItems) {
+      for (let j = 0; j < g.segments.length; j += 2) {
+        const [ax, ay, z] = screen(g.segments[j]),
+          [bx, by] = screen(g.segments[j + 1]);
+        if (z < -1 || z > 1) continue;
+        const x = bx - ax,
+          y = by - ay,
+          dx = e.clientX - ax,
+          dy = e.clientY - ay;
+        const t = Math.max(0, Math.min(1, (dx * x + dy * y) / (x * x + y * y || 1)));
+        const d = Math.hypot(dx - x * t, dy - y * t);
+        if (d < best) {
+          best = d;
+          index = g.id;
+        }
+      }
+    }
+    if (index) selectGroup(index);
+  });
+  function focusBoundary(g) {
+    orbit.target.copy(group.localToWorld(v(g.center)));
+    const from = g.normal ? v(g.normal) : camera.position.clone().sub(orbit.target).normalize();
+    if (Math.abs(from.z) > 0.999) from.y -= 0.02;
+    camera.position
+      .copy(orbit.target)
+      .addScaledVector(from, Math.max(0.026, (3.8 * g.span) / box.span / Math.min(1, camera.aspect)));
+    orbit.update();
+    dirty = true;
+  }
   return {
+    plotReview,
+    focusBoundary,
     fit,
     show,
     clear,

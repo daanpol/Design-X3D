@@ -76,6 +76,14 @@ def convert(folder,mode,count):
     cage=(folder/'cages.jsonl').resolve()
     if cage.exists() or (folder/'model.step').exists():
         raise ValueError('Use a fresh revision folder.')
+    if mode == 'trimmed':
+        from panel import prepare
+        prepare(surface(folder/'source.stl'), folder)
+        with (folder/'log.txt').open('wb') as log:
+            sp.run([FC, str(Path(__file__).with_name('trim.py')), str(folder.resolve())],
+                   stdout=log, stderr=sp.STDOUT, check=True)
+        (folder/'faces.json').write_text('{"kind":"trimmed"}')
+        return
     if mode=='faceted':
         with (folder/'log.txt').open('wb') as log:
             sp.run([FC,str(Path(__file__).with_name('facets.py')),str(folder.resolve())],stdout=log,stderr=sp.STDOUT,check=True)
@@ -136,6 +144,11 @@ def finish(folder,source,mode,count):
         span=np.ptp(v,axis=0).tolist(),volume=volume,badEdges=bad,audit=audit,
         quads=sum(len(p['quads']) for p in pieces),components=len(pieces),
         creaseCount=sum(len(p['creases']) for p in pieces),recognition=info.get('summary',{}))
+    if (folder/'pins.bin').is_file():
+        pins = np.fromfile(folder/'pins.bin', dtype=np.uint8)
+        if len(pins) > len(v) or np.any(pins > 1):
+            raise ValueError('The protection mask does not match the mesh.')
+        metadata['protectedVertices'] = np.flatnonzero(pins).tolist()
     (folder/'report.json').write_text(json.dumps(metadata,allow_nan=False,indent=2))
     print(folder.name,status,len(f),audit['faces'],metadata['quads'],audit['badEdges'],
           audit['forward']['p95'],audit['reverse']['p95'],volume,audit['volume'],flush=True)
@@ -144,7 +157,7 @@ if __name__=='__main__':
     folder=Path(sys.argv[1]).resolve()
     mode=sys.argv[2]
     count=int(sys.argv[3])
-    if not (128<=count<=6000 and mode in ['freeform','prismatic','auto','faceted']):
+    if not (128<=count<=6000 and mode in ['freeform','prismatic','auto','faceted','trimmed']):
         raise ValueError('Invalid mode or resolution.')
     src=surface(folder/'source.stl')
     if sys.argv[4:]!=['--existing']:

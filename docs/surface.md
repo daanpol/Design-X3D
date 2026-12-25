@@ -1,4 +1,6 @@
-# Surface Lab · Design X3D v0.45
+# Surface Lab · Design X3D v0.46
+
+[Repair a scan before reconstruction](scan-repair.md) · [Try the synthetic panel](http://127.0.0.1:5230/surface/?case=panel)
 
 Surface Lab keeps an original STL, a working triangle mesh, a fitted quad cage and a reconstructed STEP in separate revisions. The central question is whether a change that helps in the browser still helps after export.
 

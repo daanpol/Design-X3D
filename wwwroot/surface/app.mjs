@@ -17,6 +17,8 @@ import {
   flood,
 } from './geometry.mjs';
 import { search, verify, conditions, lockEnds, objective, verdict } from './solve.mjs';
+import { rawStudy } from './repair.mjs';
+import { repairPanel } from './repair-panel.mjs';
 import { createViewer } from './viewer.mjs';
 
 const viewer = createViewer($('view'), pick);
@@ -63,7 +65,22 @@ let tab = 'inspect',
   wire = false,
   timer;
 const key = () => $('sample').value;
-const sessions = new Map();
+const sessions = new Map(),
+  raw = new Map();
+const review = repairPanel({
+  viewer,
+  download,
+  execute,
+  convert,
+  status: (...args) => status(...args),
+  loadResult: (id, signal) => loadStudy(jobPath(id), signal),
+  promote: (model, pins) => {
+    const id = model.url.split('/').pop();
+    localOption(id, 'Checked repair');
+    reset(model, pins);
+    status('Reopened STEP. Interface and rim pins are saved with this local revision.');
+  },
+});
 function remember() {
   if (!study) return;
   sessions.set(study.url, {
@@ -199,7 +216,7 @@ function draw() {
     selected,
     activePatch: op,
     overlay: !!op && mode === 'field',
-    showLocks: mode !== 'source',
+    showLocks: mode !== 'source' || tab === 'edit',
   });
   select('view', mode);
 }
@@ -334,21 +351,32 @@ function refresh(redraw = true) {
   document
     .querySelectorAll('aside button,aside select,aside input,#open,#brushes button,#timeline button')
     .forEach((el) => (el.disabled = blocked || !has));
-  $('open').disabled = blocked || !ready;
+  $('open').disabled = blocked;
+  $('fitButton').disabled = !ready;
   $('sample').disabled = blocked;
   if (!has) return;
   const cage = study.cage.quads.length > 0;
+  const rawMode = study.meta.mode === 'raw',
+    repairing = tab === 'repair';
+  document.querySelector('[data-tab=repair]').hidden = !study.mesh.faults;
+  for (const name of ['inspect', 'edit', 'solve'])
+    document.querySelector('[data-tab=' + name + ']').hidden = rawMode;
+  $('repair').hidden = $('repairBar').hidden = !repairing;
+  $('modes').hidden = document.querySelector('footer').hidden = repairing;
   $('offset').disabled = blocked || selected === null;
   $('run').disabled = blocked ? busy.kind !== 'run' : !!study.meta.badEdges || !cage;
   $('run').innerHTML =
     icon(blocked && busy.kind === 'run' ? 'stop' : 'evolve') +
     (blocked && busy.kind === 'run' ? 'Stop search' : 'Run local search');
   $('verify').disabled = blocked || !ready || !!study.meta.badEdges || !!preview;
-  $('rebuild').disabled = blocked || !ready || !!preview || !!history.length;
+  $('rebuild').disabled = blocked || !ready || !!preview || !!history.length || frozen.some(Boolean);
   $('rebuild').title = history.length
     ? 'Use Reconstruct and verify for the pinned revision. Undo edits to refit the original.'
-    : '';
+    : frozen.some(Boolean)
+      ? 'This revision has protected interfaces.'
+      : '';
   $('obj').disabled = blocked || !cage;
+  document.querySelector('[data-tool=patch]').disabled = blocked || !cage;
   $('apply').disabled = blocked || !preview;
   $('faceted').disabled = blocked || study.meta.triangles > 20000;
   $('undo').disabled = blocked || !undo.length;
@@ -393,9 +421,17 @@ function refresh(redraw = true) {
     blocked ||
     !!history.length ||
     !!brush.some((v, i) => v !== +(Math.abs(study.mesh.positions[3 * i] - 825) < 69));
-  inspect();
-  readings();
-  if (redraw) draw();
+  if (repairing) {
+    $('badge').textContent = study.meta.badEdges ? 'EDGE REVIEW' : 'STL CHECK';
+    $('badge').classList.toggle('good', !study.meta.badEdges);
+    $('subheading').textContent =
+      num(study.meta.triangles) + ' triangles · ' + (history.length ? 'pinned draft' : 'input STL');
+    review.mount(study, draft, locks, busy, ready, redraw);
+  } else {
+    inspect();
+    readings();
+    if (redraw) draw();
+  }
 }
 function pause() {
   clearInterval(timer);
@@ -428,7 +464,7 @@ function setTool(t) {
   select('tool', t);
 }
 function setMode(m) {
-  if (!study || busy) return;
+  if (!study || busy || tab === 'repair') return;
   if (m === 'field' && !result) return;
   if (['cage', 'subd'].includes(m) && !study.meta.quads) return;
   pause();
@@ -440,9 +476,12 @@ function setTab(t) {
   if (!study || busy) return;
   pause();
   setTool('orbit');
+  if (tab === 'repair' && t !== 'repair') viewer.fit();
   tab = t;
   status();
   if (t === 'edit') {
+    if (!study.meta.quads)
+      status('This revision has no fitted quad cage. You can still protect vertices on the mesh.');
     mode = study.meta.quads ? 'cage' : 'source';
     if (result) {
       frame = 0;
@@ -490,7 +529,7 @@ function clearPreview() {
   selected = null;
   $('offset').value = 0;
 }
-function reset(s) {
+function reset(s, inherited) {
   remember();
   const prior = sessions.get(s.url);
   const same =
@@ -503,7 +542,8 @@ function reset(s) {
   undo = prior?.undo || [];
   history = prior?.history || [];
   brush = (prior || same)?.brush.slice() || new Uint8Array(s.meta.vertices);
-  frozen = prior?.frozen.slice() || new Uint8Array(s.meta.vertices);
+  frozen = prior?.frozen.slice() || inherited?.slice() || new Uint8Array(s.meta.vertices);
+  for (const id of s.meta.protectedVertices || []) frozen[id] = 1;
   if (prior || same) s.features.forEach((f, i) => (f.on = (prior || same).features[i] ?? f.on));
   else if (key() === 'pod')
     for (let i = 0; i < brush.length; i++) brush[i] = +(Math.abs(s.mesh.positions[3 * i] - 825) < 69);
@@ -511,10 +551,10 @@ function reset(s) {
   makeFeatures();
   resetResults();
   clearPreview();
-  tab = 'inspect';
+  tab = s.meta.mode === 'raw' ? 'repair' : 'inspect';
   mode = s.meta.quads ? 'cage' : 'step';
   physics = key() === 'arm' || key() === 'bearing' ? 'fea' : 'flow';
-  $('mode').value = s.meta.mode === 'faceted' ? 'auto' : s.meta.mode;
+  $('mode').value = ['trimmed', 'faceted', 'raw'].includes(s.meta.mode) ? 'auto' : s.meta.mode;
   const count = s.meta.requestedQuads;
   if (![...$('detail').options].some((o) => +o.value === count))
     $('detail').add(new Option(num(count) + ' quads', count));
@@ -557,7 +597,7 @@ function localOption(id, name) {
   $('sample').value = id;
   changeLocation(id);
 }
-async function convert(bytes, method, count, signal) {
+async function convert(bytes, method, count, signal, pins) {
   validate(
     bytes.byteLength >= 134 && bytes.byteLength <= 25000084,
     'Choose a binary STL up to 500,000 triangles.',
@@ -568,8 +608,8 @@ async function convert(bytes, method, count, signal) {
   status('Reconstructing and checking the STEP in FreeCAD…');
   const r = await fetch('/surface-api/convert?mode=' + method + '&quads=' + count, {
     method: 'POST',
-    headers: { 'X-Design-Run': '1' },
-    body: bytes,
+    headers: { 'X-Design-Run': '1', ...(pins ? { 'X-Design-Pins': String(pins.length) } : {}) },
+    body: pins ? new Blob([pins, bytes]) : bytes,
     signal,
   });
   if (!r.ok) throw Error((await r.text()).slice(0, 200));
@@ -580,7 +620,12 @@ async function openStudy(id, signal, name) {
   status('Reading the surface and its fitted cage…');
   let s;
   try {
-    s = await loadStudy(locator(id), signal);
+    if (id === 'panel' && !raw.has(id)) {
+      const r = await fetch('examples/panel.stl', { signal });
+      if (!r.ok) throw Error('Missing repair sample.');
+      raw.set(id, await rawStudy(await r.arrayBuffer(), 'raw/panel'));
+    }
+    s = raw.get(id) || (await loadStudy(locator(id), signal));
   } catch (e) {
     if (study) $('sample').value = study.url.split('/').pop();
     throw e;
@@ -791,7 +836,7 @@ for (const b of all('[data-tab]')) b.onclick = () => setTab(b.dataset.tab);
 for (const b of all('[data-view]')) b.onclick = () => setMode(b.dataset.view);
 for (const b of all('[data-tool]'))
   b.onclick = () => {
-    if (b.dataset.tool !== 'orbit') setMode('cage');
+    if (b.dataset.tool !== 'orbit') setMode(study.meta.quads ? 'cage' : 'source');
     setTool(b.dataset.tool);
   };
 for (const b of all('[data-physics]'))
@@ -836,6 +881,7 @@ $('run').onclick = () => (busy ? busy.controller.abort() : execute('run', run));
 $('verify').onclick = () => execute('verify', check);
 $('replay').onclick = () => execute('replay', replay);
 $('showEdges').onclick = () => setMode('source');
+$('reviewEdges').onclick = () => setTab('repair');
 $('home').onclick = () => viewer.fit();
 $('spin').onclick = () => flag($('spin'), viewer.spin());
 $('wire').onclick = () => {
@@ -868,6 +914,21 @@ $('rebuild').onclick = () =>
     const id = await convert(study.bytes, $('mode').value, $('detail').value, signal);
     await openStudy(id, signal, 'Reconstruction');
   });
+$('rawButton').onclick = () => {
+  const file = $('file').files[0];
+  if (!file) {
+    $('file').click();
+    return;
+  }
+  $('import').close();
+  $('file').value = '';
+  execute('load', async (signal) => {
+    validate(file.size <= 25000084, 'Binary STL must be under 500,001 faces.');
+    const id = 'raw-' + crypto.randomUUID();
+    raw.set(id, await rawStudy(await file.arrayBuffer(), 'raw/' + id));
+    await openStudy(id, signal, file.name);
+  });
+};
 $('fileForm').onsubmit = (e) => {
   e.preventDefault();
   const file = $('file').files[0];
@@ -915,6 +976,7 @@ async function boot() {
   await execute('load', async (signal) => {
     await openStudy(id, signal, 'Private local study');
     if (params.get('view') === 'source') mode = 'source';
+    if (params.get('view') === 'repair' && study.mesh.faults) tab = 'repair';
     if (id === 'pod' && ['flow', 'fea'].includes(params.get('run'))) {
       physics = params.get('run');
       await replay(signal);

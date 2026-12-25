@@ -43,6 +43,15 @@
             ><button data-tool="erase" data-icon="erase">Erase</button>
           </div>
           <div id="timeline" hidden></div>
+          <div id="repairBar" hidden>
+            <div class="row" id="keyRepair">
+              <span>Likely gap</span><span>Uncertain</span><span>Protected</span><span>Manual</span>
+            </div>
+            <div class="row" id="repairViews">
+              <button data-lens="input">Original</button><button data-lens="preview">Preview patch</button
+              ><button data-lens="approved">Approved</button>
+            </div>
+          </div>
           <div id="modes">
             <button data-view="source" data-icon="box">Source</button>
             <button data-view="cage" data-icon="wrap">Quad cage</button>
@@ -57,23 +66,99 @@
       </section>
       <aside>
         <div class="row">
-          <small>Surface lab &nbsp;/&nbsp; 0.45</small><span class="tag" id="badge">LOADING</span>
+          <small>Surface lab &nbsp;/&nbsp; 0.46</small><span class="tag" id="badge">LOADING</span>
         </div>
         <select id="sample" aria-label="Select study">
           <option value="pod">Survey pod</option>
           <option value="bearing">Bearing housing</option>
           <option value="skin">Curved skin</option>
+          <option value="panel">Panel repair</option>
         </select>
         <div class="caption" id="subheading"></div>
         <div class="tabs">
-          <button data-tab="inspect">Inspect</button><button data-tab="edit">Edit cage</button
-          ><button data-tab="solve">Optimise</button>
+          <button data-tab="inspect">Inspect</button><button data-tab="repair" hidden>Repair</button
+          ><button data-tab="edit">Edit cage</button><button data-tab="solve">Optimise</button>
         </div>
+        <section id="repair" hidden>
+          <div class="row">
+            <h2>Boundary review</h2>
+            <output id="groupCount"></output>
+          </div>
+          <p id="reviewHint">
+            Select a boundary in the model or the list. Only approved patches go into the new revision.
+          </p>
+          <div class="row" id="screenRow" hidden>
+            <button class="link" id="screenGaps">Check all likely gaps</button
+            ><span class="caption" id="screenResult"></span>
+          </div>
+          <div id="queue">
+            <select id="groupFilter" aria-label="Filter boundaries">
+              <option value="all">All boundaries</option>
+              <option value="gap">Likely gaps</option>
+              <option value="review">Uncertain</option>
+              <option value="protected">Protected</option>
+              <option value="complex">Manual review</option>
+              <option value="fill">Approved patches</option>
+            </select>
+            <div id="groupList" aria-label="Boundary groups"></div>
+          </div>
+          <div id="candidate">
+            <div class="row">
+              <strong id="groupTitle"></strong><button class="link" id="focusGap">Focus ↗</button>
+            </div>
+            <p id="reason"></p>
+            <div id="gapDetails"></div>
+            <div class="row" id="choices">
+              <button id="keepGap">Keep open</button
+              ><button id="fillGap" class="primary">Approve patch</button>
+            </div>
+          </div>
+          <div class="row" id="decisionRow">
+            <span id="approvedCount"></span><button class="link" id="repairUndo">Undo decision</button>
+          </div>
+          <div class="row">
+            <button id="repairStl" class="primary">Export STL</button
+            ><button id="repairReport">Save report</button>
+          </div>
+          <div class="block">
+            <h2>Constrained reconstruction</h2>
+            <p>
+              Check both surfaces, protected points and remaining rims against the tolerance. Trimmed panel
+              fits a single smooth sheet without overhangs.
+            </p>
+            <div class="row">
+              <select id="repairFit" aria-label="Repair fit method">
+                <option value="trimmed">Trimmed panel</option>
+                <option value="freeform">Freeform</option>
+                <option value="prismatic">Prismatic</option>
+                <option value="auto">Auto</option>
+                <option value="faceted">Preserve facets</option>
+              </select>
+              <label for="repairLimit">mm</label
+              ><input
+                id="repairLimit"
+                type="number"
+                value="0.1"
+                step="0.01"
+                min="0"
+                max="10"
+                aria-label="Maximum drift in mm"
+              />
+            </div>
+            <button id="repairCad" class="wide">Reconstruct and check</button>
+            <div id="repairAudit" hidden></div>
+            <button class="link" id="inspectRepair" hidden>Open checked revision ↗</button>
+          </div>
+          <button class="link" id="rawSource">Download original STL</button>
+        </section>
         <section id="inspect">
           <div id="faults" hidden>
             <h2>Source edge check</h2>
             <div id="edgeStats"></div>
-            <button class="link" id="showEdges">Locate on source ↗</button>
+            <div class="row">
+              <button class="link" id="showEdges">Locate on source ↗</button
+              ><button class="link" id="reviewEdges">Review repairs ↗</button>
+            </div>
           </div>
           <div id="summary"></div>
           <div id="accuracy">
@@ -208,8 +293,10 @@
           hole filling and denoising are disabled.
         </p>
         <div class="row">
-          <button type="button" id="dismiss">Cancel</button><button class="primary">Reconstruct</button>
+          <button type="button" id="dismiss">Cancel</button
+          ><button type="submit" id="fitButton" class="primary">Reconstruct</button>
         </div>
+        <button type="button" id="rawButton">Review STL in this browser</button>
       </form>
     </dialog>
     <dialog id="guide">
@@ -217,6 +304,12 @@
       <p>
         Drag to orbit, right drag to pan, scroll to zoom. F fits the view. Number keys 1–6 switch layers. The
         original source is immutable.
+      </p>
+      <h2>Repair</h2>
+      <p>
+        Click a coloured edge or choose a group. Preview the selected patch, approve it or keep the boundary
+        open. Changes remain in this tab. The STL export includes approved patches only. Reconstruct and check
+        creates a new local revision.
       </p>
       <h2>Five geometry layers</h2>
       <p>
