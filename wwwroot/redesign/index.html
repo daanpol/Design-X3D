@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><title>Design X3D · Solid search</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a class="brand" href="/">D<span>×</span>3D</a><a href="/scan/" id="back">← Scan to CAD</a><b>Solid search</b><span id="revision"></span><small>LOCAL · 0.57</small></header>
+<main>
+<aside>
+<form id="brief">
+<fieldset id="fields" disabled>
+<div class="between"><h2>Design brief</h2><span id="from"></span></div>
+<p id="source"></p>
+<div class="row"><label>Material<select id="material"><option value="al">Aluminium</option><option value="ti">Titanium</option><option value="steel">Steel</option><option value="pla">PLA</option></select></label>
+<label>Machine<select id="machine"><option value="powder">Metal powder</option><option value="h2d">H2D</option><option value="creatbot">Creatbot</option><option value="mill">3-axis mill</option></select></label></div>
+<p id="properties"></p>
+<h3>Protected interfaces</h3>
+<div class="row"><label><span id="roleLabel">Fixed end</span><select id="role"></select></label><label><span id="lockLabel">Pad depth · mm</span><input id="lock" type="number" step="any" min=".5" max="1000" required value="6"></label></div>
+<p id="roles"></p>
+<div class="between"><h3>Forces in scanner axes</h3><button type="button" id="add">+ Case</button></div>
+<div id="loads"></div>
+<h3>Performance limits</h3>
+<div class="row"><label>Saving ≥ %<input id="saving" type="number" min="1" max="95" step="any" value="30" required></label>
+<label>Motion rise ≤ %<input id="rise" type="number" min="0" max="200" step="any" value="5" required></label></div>
+<div class="row"><label>Motion ≤ mm<input id="motion" type="number" min=".000001" max="1000" step="any" value=".15" required></label>
+<label>Stress P99 &lt; MPa<input id="stress" type="number" min=".01" max="10000" step="any" value="50" required></label></div>
+<div class="row"><label>Wall ≥ mm<input id="wall" type="number" min=".5" max="50" step="any" value="2" required></label>
+<label>Autonomy<select id="autonomy"><option value="manual">Manual</option><option value="guided" selected>Guided</option><option value="auto">Auto</option></select></label></div>
+<div class="row"><label id="genLabel">Generation<select id="generation"><option value="0">01 · Light cut</option><option value="1" selected>02 · Target</option><option value="2">03 · Deep cut</option></select></label>
+<label id="familyLabel" hidden>Design<select id="family"></select></label></div>
+<p id="scope"></p>
+<label class="review"><input type="checkbox" required id="confirmed">I reviewed the fixture, loads and limits.</label>
+<button id="run" type="submit">Generate &amp; screen →</button>
+</fieldset>
+</form>
+</aside>
+<section>
+<div class="panel stage">
+<div class="between top"><div><div class="eyebrow" id="counter">Recovered solid</div><h1 id="title">Opening checked CAD…</h1></div>
+<div class="buttons"><button id="locks" aria-pressed="true">Locks</button><button id="cut" aria-pressed="false">Section</button><button id="fit">Fit</button></div></div>
+<canvas id="model" aria-label="Interactive CAD comparison"></canvas>
+<div class="bottom between"><div class="key"><i></i>Fixed <i></i>Loaded</div><div id="size"></div><div class="buttons" id="exports"></div></div>
+</div>
+<div id="status" role="status">Reading the registered source…</div>
+<div class="panel compare"><div class="between"><h2>Generation replay</h2><div class="buttons"><button id="play" disabled>▶ Replay</button><button id="report" disabled>Report ↓</button></div></div>
+<div class="scroll"><table><thead><tr><th>Solid</th><th>Mass · g</th><th>Saved</th><th>Motion · mm</th><th>Worst rise</th><th>P99 · MPa</th><th>Screen</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div id="detail"></div>
+</div>
+<footer>Linear elastic screening only. Acceptance requires independent FEA, refinement, fit and manufacturing checks.</footer>
+</section>
+</main>
+<script type="module" src="app.mjs"></script>
+</body></html>

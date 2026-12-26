@@ -48,9 +48,17 @@ export function problem(g,s,interfaces=regions(g,s)){
   }
   function choose(c){
     force.fill(0);
-    const df=((c.direction&1)?1:-1)*c.force/(c.faces.length*4);
-    for(const [e,f] of c.faces)for(const j of faces[f])
-      force[4*nodes[8*e+j]+(c.direction>>1)]+=df;
+    const sign=(c.direction&1)?1:-1,axis=c.direction>>1;
+    if(!s.localAxes){
+      const df=sign*c.force/(c.faces.length*4);
+      for(const [e,f] of c.faces)for(const j of faces[f])force[4*nodes[8*e+j]+axis]+=df;
+      return;
+    }
+    const area=c.faces.reduce((sum,[,,w=1])=>sum+w,0);
+    if(!(area>0))throw Error("Empty traction patch.");
+    const df=s.localAxes.map(row=>sign*c.force*row[axis]/(area*4));
+    for(const [e,f,w=1] of c.faces)for(const j of faces[f])
+      for(let a=0;a<3;a++)force[4*nodes[8*e+j]+a]+=df[a]*w;
   }
   choose(scenarios[0]);
   if(!(s.force>0&&s.E>0&&s.nu>=0&&s.nu<.49&&s.density>0))throw Error("Check load and material inputs.");

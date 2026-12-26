@@ -1,4 +1,6 @@
-# Design X3D · v0.56
+# Design X3D · v0.57
+
+[Compare lighter solids](docs/scan-redesign.md#search-the-checked-solid). Select a recovered rectangular blank or bored plate in Scan to CAD, confirm the locks and loads, then replay native FreeCAD alternatives with WebGPU displacement and stress screens. [Review the measured shortfalls](docs/scan-redesign.md#first-webgpu-screen) before choosing a design for verification.
 
 [Recover a multi-part scan](docs/scan-history.md#fit-separate-closed-shells), check proposed mating bores and review a design brief before simulation. [Reproduce the two noisy scan benchmarks](docs/scan-redesign.md#frozen-tests-and-current-evidence).
 

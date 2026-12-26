@@ -1,6 +1,6 @@
 # Design X3D | Operating guide for Claude and other coding agents
 
-**Design X3D v0.56** is a local engineering workbench for going from design intent or a scan to editable geometry, candidate designs and checked exports. It contains several distinct workflows. Start with the one that matches the input and the question. [README](README.md) is the gallery and [docs](docs/) contains the methods and recorded experiments.
+**Design X3D v0.57** is a local engineering workbench for going from design intent or a scan to editable geometry, candidate designs and checked exports. It contains several distinct workflows. Start with the one that matches the input and the question. [README](README.md) is the gallery and [docs](docs/) contains the methods and recorded experiments.
 
 [Start](#start-here-on-windows-x64) · [Setup](#tool-setup) · [Workflow map](#choose-a-workflow) · [Scan to CAD](#scan-to-cad-end-to-end) · [CAD and voxels](#cad-surfaces-voxels-and-blender) · [FEA](#generative-design-and-engineering-checks) · [CFD](#cfd-and-shape-optimisation) · [Tests](#verify-before-handing-back)
 
@@ -195,6 +195,15 @@ New-Item -ItemType Directory -Path $root | Out-Null
 
 ## Generative design and engineering checks
 
+### Solid search from recovered CAD
+
+From Scan to CAD select a checked rectangular stock or a plate with aligned through bores. Choose **Compare lighter solids** to open `/redesign/?scan=<revision>` with optional `&part=<one-based component>`. An unmodified Studio beam project can pass its saved end loads, pad depth, machine and limits via `/redesign/?project=<id>`. Do not bypass an edit, brush or fixture conflict. Keep unsupported studies in Studio. The example load rows are synthetic. Confirm the scanner directions, force, lock depths and material before running.
+
+- Manual chooses one design. Guided runs the whole family set. Auto runs three depths against unchanged limits. Use Section to inspect the hollow spar. Select any row for per-case motion, P99 stress, peak and location. Replay uses a common camera. Copy the direct scan replay link for local use only. Studio sessions use the browser profile. Download the comparison JSON and native FreeCAD history before deleting local jobs.
+- `tools/surface/redesign.py` checks the parent hashes, brief and locked material bound. `tools/surface/redesign_cad.py` uses that STEP, builds editable cuts, reopens the document and STEP, then checks protected volume and tessellates. The base STEP and loft wires are fixed geometry. Wire placements, loft links, primitive tools and cut operations are editable. A replacement has no SolidCraft export yet.
+- `wwwroot/redesign/screen.mjs` voxelises the checked meshes and rotates scanner loads into the stock basis. Verify that every supported sleeve participates. Browser-reported screens can reject a design. A surviving row always needs independent FEA, refinement, assembly and process checks. A lost WebGPU device or missing solver never qualifies a result.
+- Follow [the challenge commands](docs/scan-redesign.md#frozen-tests-and-current-evidence) to create the two inputs and local revision IDs, then run `node tools/test_redesign.mjs` and `node tools/test_redesign.cjs $port $boomId $assemblyId` with hardware Chrome and the local server. [Results and controls](docs/scan-redesign.md#search-the-checked-solid) document the physical cases and recording limitations.
+
 **Structures.** A design starts with a load case. Establish the mounting faces, force locations, axes, units, reaction path, material model, allowable motion, process and envelope. Record uncertainty. Real interface drawings and measurements take precedence over a visual guess.
 
 1. Load a closed binary STL in mm in Topology, transfer a checked scan body, or transfer the intended Recover CAD revision. Check the detected bores. Default extreme end faces can be wrong. Use **Brush only** to paint real supports, loads and keep regions. **Open in workspace** transfers setup. Verify it again before solving.
@@ -255,9 +264,11 @@ Before committing, update this guide, check `git diff --check` and inspect `git 
 
 ## Recent handoffs
 
+- **v0.57** built seven native CAD alternatives and screened nine solids including the baselines in both load cases on NVIDIA WebGPU. The 15.03% lighter support with clipped corners reached +1.50% worst displacement. All three 30% boom designs missed the 5% limit. See [the full screen](docs/scan-redesign.md#first-webgpu-screen) and the separate B30 brief frozen before attempting a tougher support run. Verified direct and saved-project handoffs, STEP/STL/FCStd downloads, local replay, zero-worker rejection and mechanics regressions. Keep A and B visible when adding independent verification. No physical tests have run.
+
 Keep this short. Fold lessons into the relevant section above. Record the actual changes, checks and remaining limits for the next agent. Keep private case data out of this log.
 
-- **v0.56** recovered the new boom and a rotated three-body support, including two shaft matches. Checked all four against independent reference meshes. The largest sampled deviation was below 0.032 mm. The scan challenge Chrome test rejected 95% savings with 6 mm pads in Manual and Auto, with no solver workers or accepted design. Native scan, edit, shell, lock and mechanics tests passed. [Frozen requirements and evidence](docs/scan-redesign.md) include both briefs. Next build family search for both cases and keep the acceptance thresholds fixed. No finished-design FEA or physical validation has been completed on these fixtures.
+- **v0.56** recovered the new boom and a rotated three-body support, including two shaft matches. Checked all four against independent reference meshes. The largest sampled deviation was below 0.032 mm. The scan challenge Chrome test rejected 95% savings with 6 mm pads in Manual and Auto, with no solver workers or accepted design. Native scan, edit, shell, lock and mechanics tests passed. [Frozen requirements and evidence](docs/scan-redesign.md) include both briefs. These were geometry and feasibility checks.
 - **v0.55** connected Scan to CAD, Topology and saved structural projects. Checked the handoff in Chrome on the synthetic mount and an exploded half, including reload, byte equality, invalid revisions and failed file replacement. A private rotated assembly also transferred a protected design bore. Node source and mechanics checks passed. No structural performance result is claimed.
 - **v0.54** added split, join, straight bore, two-point previews and navigable component history. Verified the synthetic scan history, assembly and edit suites, the Chrome scan and assembly tests, and a mount split and rejoin across two separate patches. Locally checked three independent branches of a private assembly and a rejoin of its split housing. STEP and STL checks passed and SolidCraft imported the solids. Hidden passages and manufacturing clearances remain unverified. Automatic separation still targets twin-elbow lever valves.
 - **Guide introduced on v0.53.** Checked the isolated Release build, synthetic mount API and browser flow, flange inspect → edit → field → SolidCraft round trip, mesh checks, pipeline and component suites, and offline topology, cage and segmentation checks. The full FEA, CFD and thermal studies were not rerun for this documentation change.

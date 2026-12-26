@@ -158,6 +158,7 @@ export function assemblyPanel(model,viewer,render,params,build) {
     $('partHeading').lastElementChild.textContent=current==='segments' ? 'Scan triangles' : 'STEP + STL';
     $('distanceKey').hidden=current!=='support';
     $('partInfo').hidden=!part;
+    $('explorePart').hidden=!part?.stock;
     $('interpretation').textContent = ({
       segments:(a.coverage*100).toFixed(1)+'% of cleaned area assigned by nearest solid within '+threshold+' mm. Grey is unassigned and hides when separated.',
       parts:'Select a part to inspect it. Each closed mesh was checked against its reimported STEP solid.',
@@ -313,6 +314,9 @@ export function assemblyPanel(model,viewer,render,params,build) {
     focus();
   };
   $('allParts').onclick=()=>select(0);
+  $('explorePart').onclick=()=>{
+    if (parts[selected-1]?.stock) location.assign('../redesign/?scan='+model.id+'&part='+selected);
+  };
   $('studyPart').onclick=()=>{
     if (parts[selected-1]) location.assign('../structure.html?scan='+model.id+'&part='+selected);
   };

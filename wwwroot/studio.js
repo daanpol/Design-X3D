@@ -822,6 +822,10 @@ async function start(){
   if(seed.scan){
     $("origin").textContent="Open scan · "+seed.scan.revision.slice(0,8)+" ↗";
     $("origin").href=seed.scan.url;
+    if(seed.scan.stock){
+      $("solidStudy").hidden=false;
+      $("solidStudy").href="redesign/?project="+p.id;
+    }
     $("origin").hidden=false;
   }else if(seed.sourceUrl){
     const id=new URL(seed.sourceUrl,location.origin).searchParams.get("id");

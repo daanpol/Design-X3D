@@ -55,6 +55,14 @@ def history(folder,src,mode):
     assemble = False
     if edits:
         payload = read(folder/'edits.json')
+        if isinstance(payload,dict) and set(payload) in ({'redesign'},{'redesignRecord'}):
+            from redesign import run,record,Unsupported
+            try:
+                result=run(folder,payload['redesign']) if 'redesign' in payload else record(folder,payload['redesignRecord'])
+            except Unsupported as exc:
+                result=dict(mode='redesign',status='unmatched',reason=str(exc))
+            save(folder/'report.json',result)
+            return
         if isinstance(payload,dict) and set(payload)=={'componentEdit'}:
             from component_edit import apply,Unsupported
             try:

@@ -249,6 +249,8 @@ function report(requested) {
   if (a?.parts) model.assembly = assemblyPanel(model,viewer,render,requested,editComponent);
   $('openWorkshop').hidden=!(a?.valid && a.closed && a.solids===1 && !a.badEdges && ['solid','edited'].includes(m.status));
   $('studySolid').hidden=$('openWorkshop').hidden;
+  $('exploreSolid').hidden=$('studySolid').hidden || !h?.stock;
+  $('exploreSolid').onclick=()=>location.assign('../redesign/?scan='+id);
   $('studySolid').onclick=()=>location.assign('../structure.html?scan='+id);
   $('openWorkshop').onclick=()=>editComponent({kind:'start'});
   $('details').hidden = !!h?.review || !!a?.parts;
@@ -370,7 +372,7 @@ function changed() {
     input.classList.toggle('changed', diff);
     if (diff) edits[input.name] = input.valueAsNumber;
   }
-  $('studySolid').disabled=!!running || !!Object.keys(edits).length;
+  $('exploreSolid').disabled=$('studySolid').disabled=!!running || !!Object.keys(edits).length;
   $('openWorkshop').disabled=!!running || !ready || !!Object.keys(edits).length;
   $('revise').disabled = !!running || !ready || !Object.keys(edits).length || !$('edit').checkValidity();
   return edits;

@@ -2,7 +2,7 @@
 
 **Drop in a scan. Select a part. Give the workbench a design brief. Inspect a lighter replacement in place, trace every change and test the predictions on a bench.**
 
-v0.56 reconstructs two new synthetic scans and rejects the impossible brief. Family search on these fixtures, final mechanical verification, reassembly and bench testing remain ahead.
+v0.57 generates solid alternatives for both synthetic scans, screens them on WebGPU and rejects the impossible brief. Independent mechanical verification, reassembly and bench testing remain ahead.
 
 ## What counts as a successful demonstration
 
@@ -64,6 +64,43 @@ The independent generator uses explicit surface grids and circular profiles. Onl
 Values are rounded up. The recovered boom is 553.634 g at the specified density versus 552.960 g nominal. The largest sum of bore-end centre error and radius error is 0.0025 mm. Both matched radial gaps display as 0.251 mm. All three assembly pairs passed interference checks. SolidCraft rebuilt the single boom parametrically and imported the assembly. The editable assembly history is in FreeCAD.
 
 The initial assembly run returned reference surfaces only. Fitting each closed shell independently recovered all three. At 6 mm per end the boom pads require 7.50% of the reconstructed CAD volume. Both Manual and Auto rejected 95% saving before any solver worker started. No performance number for a replacement is implied by these checks.
+
+## Search the checked solid
+
+Choose **Compare lighter solids** on a fitted rectangular solid or selected bored plate. Review the highlighted locks, material, machine, limits and forces in scanner axes. The two example force rows are explicit assumptions. Change them or add up to two cases. Confirm, then run. Select a row to compare at one scale, use **Section** for the hidden duct and **Replay** to cycle. Blue is the CAD solid. Green and amber mark fixed and loaded interfaces. These overlays show protected volumes, with loads applied on their functional faces only.
+
+Manual runs one family. Guided runs every family at one depth. Auto compares three depths, requesting approximately 82%, 100% and 112% of the original saving target with a small rounding allowance. Every trial is judged against the same target. Even the lightest cut must meet it. The comparison uses actual reopened STEP volumes. Browser FEA voxelises each checked CAD STL in the fitted frame, using the same grid origin and pitch per study. Scanner force vectors rotate into this basis. The bore fixture weights stair-step facets by projected area. All cases get an independent force balance check, equal-volume cell stress percentiles and a peak cell location in scanner coordinates.
+
+A Studio project with unmodified rectangular stock, opposite ends and one common load patch can also start a search. It carries the selected machine, material, saving, motion limit, loads and end-pad depth. Locked pads stay read-only. Incompatible edits, custom tool envelopes, brushes or unsupported fixtures stop the handoff. A new search never overwrites the Studio project.
+
+The loopback replay URL points to local browser-reported measurements and generated revisions. A JSON comparison, native FreeCAD history and individual STEP/STL files are available. The recovered STEP is the base of each history. Boxes, cylinders and loft operations remain editable. Loft section wires have editable placements and stored dimensions. Original scan fitting history stays on the source revision. Current wall checks use construction dimensions. Finite-element refinement, tool and support access, exact assembly verification and independent checks remain necessary.
+
+To rerun the two browser studies with the synthetic revision IDs above and hardware WebGPU in Chrome, use the same local server and Playwright installation.
+
+```powershell
+node tools/test_redesign.mjs
+node tools/test_redesign.cjs $port $boomId $assemblyId
+```
+
+## First WebGPU screen
+
+| Design | Mass in g | Reduction | Motion change, −Z | Motion change, +Y | Worst P99 in MPa | Outcome |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Boom baseline | 553.634 | — | — | — | 3.841 | Reference |
+| Hollow spar | 387.235 | 30.056% | 13.48% | 14.85% | 3.931 | Rejected |
+| Twin cell | 387.165 | 30.068% | 9.12% | 16.44% | 3.904 | Rejected |
+| Open I-section | 387.378 | 30.030% | 13.89% | 54.00% | 3.962 | Rejected |
+| Support baseline | 175.525 | — | — | — | 1.386 | Reference |
+| Twin rails | 149.144 | 15.030% | 130.50% | 158.47% | 2.250 | Rejected |
+| Scalloped waist | 149.144 | 15.030% | 17.32% | 22.47% | 1.633 | Rejected |
+| Side channels | 149.144 | 15.030% | 239.50% | 185.76% | 2.515 | Rejected |
+| Clipped corners | 149.144 | 15.030% | 1.50% | 1.30% | 1.449 | Needs verification |
+
+The boom used 80 cells along its length (2.0004 mm pitch). The support used 108 (1.0002 mm pitch). Both baselines and all seven edited solids ran in Chrome on NVIDIA Blackwell. The boom’s 2 mm skin is close to the grid pitch. Results are preliminary. All seven had a single closed shell on STEP readback, consistently oriented STL edges, and less than 0.001 mm³ of missing material in each protected volume. No structural result here constitutes physical validation.
+
+## Additional support challenge
+
+Before running a stronger support trial, freeze **B30** on the same scan, revision, assembly, three 3 mm ring locks, two full-bore traction cases, displacement ceiling, stress, equilibrium, refinement, solver agreement and manufacturing checks as B. Require **at least 30%** plate mass reduction and **at most 5%** displacement increase in each load case for both solvers. Compute both changes against the unmodified recovered plate. Preserve A and B as scored above, including the boom shortfall. No result from another fixture can turn A into a pass.
 
 ## Milestones
 
