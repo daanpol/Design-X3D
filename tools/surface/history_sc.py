@@ -6,7 +6,7 @@ import subprocess as sp
 import sys
 import shutil
 import numpy as np
-from history_model import order,extent,edge_points
+from history_model import order,extent,edge_points,saddle_point
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'pipeline'))
 from solidcraft_export import executable
@@ -19,7 +19,13 @@ def script(plan):
     for k,f in plan['fields'].items():
         add('parameters.add',name=k,expression='%.9f mm'%f['value'])
     axes = np.array(plan['axes'])
-    angle = plan['features'][0].get('angle',0)
+    if plan['kind']=='joint':
+        add('solid.cylinder',name='Barrel',diameter='BarrelDiameter',height='BarrelLength',
+            base=['-BossOffset',0,0],axis=[1,0,0],operation='new',body_name='Scan')
+        add('solid.cylinder',name='Upright boss',diameter='BossDiameter',height='BossHeight',
+            base=[0,0,0],operation='join')
+        add('solid.fillet',name='Saddle fillet',edges=[saddle_point(plan)],radius='StemRootRadius')
+    angle = plan['features'][0].get('angle',0) if plan['features'] else 0
     a = math.radians(angle)
     c,s = math.cos(a),math.sin(a)
     axes[:2] = np.array([[c,s],[-s,c]])@axes[:2]
@@ -58,7 +64,7 @@ def export(folder,plan,fc):
         cli = executable()
     except ValueError:
         return 'unavailable'
-    modes = ['parametric','imported'] if plan['kind']=='stack' else ['imported']
+    modes = ['parametric','imported'] if plan['kind'] in ('stack','joint') else ['imported']
     for mode in modes:
         dest = folder/mode
         dest.mkdir()

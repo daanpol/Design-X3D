@@ -6,7 +6,7 @@ import FreeCAD as App
 import Part
 import Sketcher
 import PartDesign
-from history_model import order,extent,edge_points
+from history_model import order,extent,edge_points,saddle_point
 
 V = App.Vector
 
@@ -59,7 +59,34 @@ def build(folder):
         g.Placement = placement(spec)
         return g
     tips = []
-    if spec['kind']=='references':
+    if spec['kind']=='joint':
+        group = add_group(spec,'02  |  Barrel and boss')
+        barrel = item('Part::Cylinder','Barrel')
+        barrel.Placement = App.Placement(V(),App.Rotation(V(0,1,0),90))
+        barrel.setExpression('Placement.Base.x','-'+ref('BossOffset'))
+        barrel.setExpression('Radius',ref('BarrelDiameter')+' / 2')
+        barrel.setExpression('Height',ref('BarrelLength'))
+        boss = item('Part::Cylinder','Upright boss')
+        boss.setExpression('Radius',ref('BossDiameter')+' / 2')
+        boss.setExpression('Height',ref('BossHeight'))
+        join = item('Part::Fuse','Intersecting cylinders')
+        join.Base,join.Tool = barrel,boss
+        join.Refine = True
+        body = item('PartDesign::Body','Saddle')
+        stock = body.newObject('PartDesign::FeatureBase','Stock')
+        stock.BaseFeature = join
+        doc.recompute()
+        p = Part.Vertex(V(*saddle_point(spec)))
+        dist,idx = min((e.distToShape(p)[0],i) for i,e in enumerate(stock.Shape.Edges,1))
+        if dist>.001:
+            raise ValueError('Could not locate the barrel intersection.')
+        blend = body.newObject('PartDesign::Fillet','SaddleFillet')
+        blend.Base = (stock,['Edge%d'%idx])
+        blend.setExpression('Radius',ref('StemRootRadius'))
+        stock.Visibility = False
+        blend.Visibility = True
+        tips.append((group,body))
+    elif spec['kind']=='references':
         for f in spec['features']:
             group = add_group(f,f['title'])
             edge = item('Part::Circle','Measured arc')

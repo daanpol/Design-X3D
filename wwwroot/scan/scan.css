@@ -38,6 +38,8 @@ aside{background:var(--panel);border-left:1px solid var(--line);min-height:0;dis
 #drop{display:flex;align-items:center;flex-direction:column;width:100%;padding:28px 8px 24px;margin:21px 0 12px;border:1px dashed #56748b;background:#152332;border-radius:12px}
 #drop svg,#drop b{color:var(--accent)}#drop strong{font-size:16px;margin:13px 0 5px;color:var(--ink)}
 #drop span{font-size:12px;font-weight:400;color:var(--dim)}#drop b{margin-top:16px}
+#saddle{width:100%;margin-bottom:12px;padding:10px;color:#67ebd4;border-color:#33776f}
+#saddle[aria-pressed=true]{background:#183d3b}
 #example{width:100%;padding:12px}
 #reuse{display:flex;align-items:center;gap:6px;margin:15px 0;color:var(--dim);font-size:13px}
 input{accent-color:var(--accent)}

@@ -48,3 +48,14 @@ for x in (-37,37):
         s=s.cut(Part.makeCylinder(4.5,18,V(x,y,-1)))
 s=s.makeChamfer(1,[e for e in s.Edges if e.BoundBox.ZMin>15.999 and abs(e.Length-9*math.pi)<.001])
 MeshPart.meshFromShape(Shape=s,LinearDeflection=.01,AngularDeflection=.09,Relative=False).write(str(root/'mount.stl'))
+
+# Rotated, off-centre perpendicular joint and a sharp negative control.
+for i,r in enumerate([2.7,1.4,0]):
+    a=Part.makeCylinder(20,82,V(-34,0,0),V(1,0,0))
+    a.rotate(V(),V(1,0,0),180)
+    s=a.fuse(Part.makeCylinder(11,37))
+    if r:
+        e=next(e for e in s.Edges if 'BSpline' in e.Curve.TypeId)
+        s=s.makeFillet(r,[e])
+    assert s.isValid()
+    write('joint'+str(i),s)

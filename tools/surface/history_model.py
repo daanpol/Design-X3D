@@ -13,6 +13,17 @@ def parameters(plan):
         groups[-1]['keys'].append(key)
         return key
 
+    if plan['kind']=='joint':
+        group('Barrel')
+        add('BarrelDiameter','Diameter',plan['barrel'])
+        add('BarrelLength','Length',plan['length'])
+        group('Upright boss')
+        add('BossDiameter','Diameter',plan['stem'])
+        add('BossOffset','Offset along barrel',plan['offset'])
+        add('BossHeight','Height from axis',plan['height'])
+        group('Fillet · Cylinder saddle')
+        groups[-1]['finish'] = 'fillet'
+        add('StemRootRadius','Radius',plan['radius'])
     if plan['heights']:
         group('Section spacing')
     plan['layers'] = [add('Rise%d'%(i+1),'Height %02d'%(i+1),h)
@@ -66,6 +77,18 @@ def revise(plan,values):
         if type(v) not in (int,float) or not low<=v<=high or not math.isfinite(v):
             raise ValueError('Invalid dimension.')
         field.update(value=v,edited=True)
+    if plan['kind']=='joint':
+        r,b,l,h,d,s = (plan['fields'][k]['value'] for k in (
+            'StemRootRadius','BarrelDiameter','BarrelLength','BossHeight','BossOffset','BossDiameter'))
+        if s>=b or min(d,l-d)<=s/2+r or h<=b/2+r:
+            raise ValueError('The saddle must fit between the end caps and below the boss top.')
+
+
+def saddle_point(spec):
+    """One seed on the true intersection, away from both cylinder seams."""
+    stem = spec['fields']['BossDiameter']['value']/2
+    barrel = spec['fields']['BarrelDiameter']['value']/2
+    return [.6*stem,.8*stem,math.sqrt(barrel**2-(.8*stem)**2)]
 
 
 def order(plan):

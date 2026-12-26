@@ -9,6 +9,7 @@ from scipy.spatial import QhullError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'pipeline'))
 from recognise import plane_axes, basis, section, area2d, rectangle, circle, canonical
+from saddle import infer_joint
 from edge_finish import corner_profile, rim_features
 
 
@@ -221,6 +222,9 @@ def infer(v,f,span):
     tol = float(np.clip(span*.0012,.015,.35))
     origin = (v.max(0)+v.min(0))/2
     axes = plane_axes(tri)
+    joint = infer_joint(v,f,axes,tol)
+    if joint:
+        return joint
     for fit in (stack,loft):
         for axis in axes:
             frame = basis(axis)

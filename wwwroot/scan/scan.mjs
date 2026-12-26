@@ -16,19 +16,23 @@ function render(next = mode) {
   mode = next;
   if (!model) return;
   if (model.id) history.replaceState({}, '', '?case=' + model.id + '&view=' + mode);
-  const delta = mode === 'delta';
+  const delta = mode === 'delta', saddle = mode === 'saddle';
+  const treatments = saddle
+    ? [{ finish: 'fillet', ranges: model.meta.audit.saddles.map(p => [p.start,p.end]) }]
+    : mode === 'edges' ? model.meta.audit.surfaceHints || model.meta.history.groups.filter(g => g.ranges) : [];
   const max = model.meta.audit?.forward.p95 * 1.2 || .001;
   viewer.show({
     state: { mesh: model.cleaned || model.mesh }, stud: model, showLocks: false,
-    mode: ['compare','edges'].includes(mode) ? 'step' : mode, scanOverlay: mode === 'compare',
-    treatments: mode === 'edges' ? (model.meta.audit.surfaceHints || model.meta.history.groups.filter(g => g.ranges)) : [],
-    low: 0, high: max, wire,
+    mode: ['compare','edges','saddle'].includes(mode) ? 'step' : mode, scanOverlay: mode === 'compare',
+    treatments, low: 0, high: max, wire,
   });
   for (const b of views) b.setAttribute('aria-pressed', b.dataset.view === mode);
   $('legend').hidden = !delta;
-  $('edgeKey').hidden = mode !== 'edges';
+  $('saddle').setAttribute('aria-pressed', saddle);
+  $('edgeKey').hidden = !saddle && mode !== 'edges';
+  $('edgeKey').lastElementChild.hidden = saddle;
   const hints = model.meta.audit?.surfaceHints;
-  $('edgeKey').firstElementChild.textContent = hints ? '● Round candidate' : '● Fillet';
+  $('edgeKey').firstElementChild.textContent = saddle ? '● Saddle blend' : hints ? '● Round candidate' : '● Fillet';
   $('edgeKey').lastElementChild.textContent = hints ? '● Bevel candidate' : '● Chamfer';
   $('max').textContent = fmt(max) + ' mm +';
   $('wire').setAttribute('aria-pressed', wire);
@@ -138,6 +142,7 @@ async function openRevision(id, signal, bytes, keepCamera = false) {
     : meta.history.groups.some(g => g.ranges?.length) ? 'edges' : 'step';
   render(views.some(b => !b.hidden && b.dataset.view === desired) ? desired : fallback);
   if (!keepCamera) viewer.fit();
+  if (desired === 'saddle' && !$('saddle').hidden) focusSaddle();
 }
 
 function report() {
@@ -145,6 +150,11 @@ function report() {
   $('intro').hidden = true;
   $('result').hidden = $('modes').hidden = false;
   $('details').scrollTop = 0;
+  $('saddle').hidden = !a?.saddles?.length;
+  if (a?.saddles?.length) {
+    const radii = new Set(a.saddles.map(s => fmt(s.radius)));
+    $('saddle').textContent = radii.size === 1 ? 'Inspect saddle  ·  R' + [...radii][0] + ' mm' : 'Inspect saddle blends';
+  }
   const hasEdges = a?.surfaceHints?.length || h?.groups.some(g => g.ranges?.length);
   views.forEach(b => b.hidden = b.dataset.view === 'edges' ? !hasEdges : !h && !['source','cleaned'].includes(b.dataset.view));
   const names = { review: 'Review fit', partial: 'Partial recovery', solid: 'Solid checked', library: 'Exact scan match', edited: 'Edited revision', cleaned: 'Mesh only' };
@@ -274,7 +284,26 @@ $('file').onchange = e => {
 $('example').onclick = () => start();
 $('fresh').onclick = () => task('Fitting scan', signal => convert(model.bytes, signal, 'fresh'));
 $('cancel').onclick = () => running?.abort();
-$('fit').onclick = () => viewer.fit();
+function focusSaddle() {
+  render('saddle');
+  const { indices, positions } = model.cad;
+  const patches = model.meta.audit.saddles;
+  const points = new Float32Array(patches.reduce((n, p) => n + 9 * (p.end - p.start), 0));
+  let offset = 0;
+  for (const { start, end } of patches) {
+    for (let i = 3 * start; i < 3 * end; ++i) {
+      const j = 3 * indices[i];
+      for (let k = 0; k < 3; k++) points[offset++] = positions[j+k];
+    }
+  }
+  const box = bounds(points);
+  viewer.focusBoundary({ center: box.center, span: box.span * .83 });
+}
+$('saddle').onclick = focusSaddle;
+$('fit').onclick = () => {
+  viewer.fit();
+  if (mode === 'saddle') render('edges');
+};
 $('wire').onclick = () => { wire = !wire; render(); };
 for (const b of views) b.onclick = () => render(b.dataset.view);
 window.ondragover = e => {
@@ -289,7 +318,10 @@ window.ondrop = e => {
   start(e.dataTransfer.files[0]);
 };
 
-window.addEventListener('resize', () => requestAnimationFrame(() => viewer.fit()));
+window.addEventListener('resize', () => requestAnimationFrame(() => {
+  viewer.fit();
+  if (mode === 'saddle') focusSaddle();
+}));
 await task('Opening scan', async signal => {
   ready = (await get('/surface-api/status',signal,true)).history;
   $('local').textContent = ready ? '●  Local processing  ·  Files stay on this PC' : 'FreeCAD and Python are required on the local server.';

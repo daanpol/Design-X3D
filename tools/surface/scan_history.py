@@ -35,7 +35,7 @@ def history(folder,src,mode):
         volume=None if bad else abs(signed_volume(v,f)),recognition={})
     if edits:
         plan = read(folder/'plan.json')
-        if plan['kind'] not in ('stack','loft','references'):
+        if plan['kind'] not in ('stack','loft','references','joint'):
             raise ValueError('This revision has no editable plan.')
         revise(plan,read(folder/'edits.json'))
     elif library:
@@ -88,11 +88,18 @@ def history(folder,src,mode):
             and not audit['badEdges'] and not bad and audit['solids']==1 and metadata['volume']
             and abs(audit['volume']/metadata['volume']-1)<.01):
             status = 'solid'
+    if plan['kind']=='joint' and audit.get('saddles'):
+        for group in plan['groups']:
+            if group.get('finish')=='fillet':
+                group['ranges'] = [[p['start'],p['end']] for p in audit['saddles']]
     if plan.get('finishes'):
         highlights(plan,surface(folder/'cad.stl',1500000))
     sc = export(folder,plan,FC)
     save(folder/'cage.json',[])
     report = {k:plan[k] for k in ('kind','title','fields','groups','note') if k in plan}
+    if plan['kind']=='joint':
+        # Show even an arbitrarily oriented scan side-on, with the boss upright.
+        report['frame'] = dict(rotation=np.asarray(plan['axes']).T.tolist(),translation=plan['origin'])
     if library and (root/'alignment.json').is_file():
         report['frame'] = read(root/'alignment.json')
     report['solidcraft'] = sc

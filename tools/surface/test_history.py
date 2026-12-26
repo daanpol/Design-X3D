@@ -27,6 +27,46 @@ class HistoryTests(unittest.TestCase):
         v,f,stats = clean(*surface(self.root/(name+'.stl')))
         return parameters(infer(v,f,stats['span']))
 
+    def test_intersecting_cylinders(self):
+        for i,r in enumerate([2.7,1.4,0]):
+            v,f = surface(self.root/('joint%d.stl'%i))
+            for noise in (0,.01,.02):
+                with self.subTest(radius=r,noise=noise):
+                    q,t,c = clean(v+np.random.default_rng(42).normal(0,noise,v.shape),f)
+                    plan = infer(q,t,c['span'])
+                    if not r:
+                        self.assertTrue(plan is None or plan['kind']!='joint')
+                        continue
+                    self.assertEqual(plan['kind'],'joint')
+                    self.assertAlmostEqual(plan['radius'],r,delta=.05)
+                    self.assertAlmostEqual(plan['stem'],22,delta=.1)
+                    self.assertAlmostEqual(plan['barrel'],40,delta=.1)
+                    with self.assertRaises(ValueError):
+                        revise(parameters(plan),{'StemRootRadius':20})
+
+    def test_saddle_rebuild(self):
+        source = self.root/'joint1.stl'
+        prior = self.root/'joint-base'
+        for job in (prior,self.root/'joint-edited'):
+            job.mkdir()
+            (job/'source.stl').write_bytes(source.read_bytes())
+            if job!=prior:
+                (job/'plan.json').write_bytes((prior/'plan.json').read_bytes())
+                (job/'edits.json').write_text('{"StemRootRadius":2.1}')
+                (job/'parent.txt').write_text('joint-base')
+            history(job,surface(source),'fresh')
+            report = read(job/'report.json')
+            self.assertEqual(report['status'],'solid' if job==prior else 'edited')
+            self.assertTrue(report['audit']['closed'])
+            self.assertEqual(report['audit']['solids'],1)
+            self.assertTrue(report['history']['groups'][-1]['ranges'])
+            frame = report['history']['frame']
+            np.testing.assert_allclose(frame['translation'],[63,-51,38],atol=.01)
+            self.assertAlmostEqual(np.linalg.det(frame['rotation']),1)
+            self.assertIn(report['history']['solidcraft'],('parametric','unavailable'))
+            for patch in report['audit']['saddles']:
+                self.assertAlmostEqual(patch['radius'],1.4 if job==prior else 2.1,delta=.01)
+
     def test_rounds_and_bevels(self):
         for name,expected in [('noisy',[6,1.5,1,1]),('washer',[2.5,1.2]),('bevel',[4]),
                               ('plate',[]),('spindle',[]),('mount',[9,1.6,2.5,1,1,1,1])]:
