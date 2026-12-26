@@ -63,7 +63,7 @@
         <label id="reuse"><input type="checkbox" id="library" checked> Reuse saved CAD for identical scans</label>
         <div class="rule"></div>
         <h3>What you can recover</h3>
-        <p>Plates, bores, bosses, hollow tees, saddle fillets, chamfers, stepped shafts and smooth lofts with end caps. Review planes, cylinders and saddle blends on more complex scans before building reference surfaces.</p>
+        <p>Plates, bores, bosses, hollow tees, saddle fillets, chamfers, stepped shafts and smooth lofts with end caps. Review planes, cylinders, reducing elbows and saddle blends on more complex scans before building reference surfaces.</p>
         <p>Check the fit before using a result. Missing interiors and assemblies need review.</p>
         <small id="local">Checking the local CAD tools…</small>
       </div>
@@ -73,9 +73,17 @@
           <h2 id="patchTitle">Recognised surfaces</h2>
           <small id="evidence"></small>
           <div id="grades"></div>
+          <div class="flex" id="elbowBar">
+            <strong id="elbowCount"></strong>
+            <button id="pairElbow" aria-pressed="false">Fit elbow</button>
+          </div>
+          <small id="pairHint" role="status" hidden></small>
           <div id="detail" hidden>
             <div class="flex"><strong id="chosen"></strong><button id="allPatches">Show all</button></div>
             <small id="fitText"></small>
+            <div class="flex" id="bendTools" hidden>
+              <span id="bendEvidence"></span><button id="bendBefore" aria-pressed="false">Show prior fits</button>
+            </div>
             <div id="fitInputs"></div>
             <div id="liveError"></div>
             <div class="flex" id="detailTools"><button id="zoomPatch">Focus</button><button id="isolate" aria-pressed="false">Isolate</button><button id="restoreFit">Reset fit</button></div>

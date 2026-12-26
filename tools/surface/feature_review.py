@@ -324,8 +324,11 @@ def review(v,f,span):
                  median=float(median),p95=float(p95),fill=float(fill),label=k)
     meta = dict(area=float(area.sum()),coverage=float(area[labels>0].sum()/area.sum()),
                 tolerance=tol,labels=base64.b64encode(labels.tobytes()).decode('ascii'),frame=frame)
-    return dict(kind='references',title='Feature review',features=[g for _,g in all_items],
+    from elbow import candidates
+    plan = dict(kind='references',title='Feature review',features=[g for _,g in all_items],
                 review=meta,heights=[])
+    candidates(plan,p,n,area)
+    return plan
 
 
 def selections(plan,payload):
@@ -341,6 +344,8 @@ def selections(plan,payload):
     for item in items:
         item['skip'] = item['label'] not in include
     for g in items:
-        if g['form']=='blend' and not g['skip']:
+        if g['form'] in ('blend','elbow') and not g['skip']:
             if any(items[g[k]]['skip'] for k in ('run','branch')):
-                raise ValueError('The saddle needs both supporting cylinders.')
+                raise ValueError('The transition needs both supporting cylinders.')
+            if any(label in include for label in g.get('replaces',[])):
+                raise ValueError('Choose the elbow or its competing cylinders.')

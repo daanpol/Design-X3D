@@ -40,6 +40,7 @@ def history(folder,src,mode):
         span=np.ptp(v,axis=0).tolist(),cleanup=cleanup,mode='history',requestedMode=mode,
         requestedQuads=1200,badEdges=bad,quads=0,components=0,creaseCount=0,
         volume=None if bad else abs(signed_volume(v,f)),recognition={})
+    request = None
     if edits:
         plan = read(folder/'plan.json')
         if plan['kind'] not in ('stack','loft','references','joint'):
@@ -48,7 +49,16 @@ def history(folder,src,mode):
         if plan.get('review'):
             from feature_review import selections
             selections(plan,payload)
+            request = payload.pop('fitElbow',None)
         revise(plan,payload)
+        if request is not None:
+            from elbow import guided
+            target = guided(plan,q,t,request)
+            if not target:
+                save(folder/'report.json',dict(mode='history',status='unmatched',
+                    reason='No supported bend between these ends. Pick adjacent cylinders with a visible curved transition.'))
+                return
+            revise(plan,{})
     elif library:
         plan = read(root/'entry.json')
         for file in ('model.FCStd','model.step'):
@@ -65,9 +75,11 @@ def history(folder,src,mode):
             return
         parameters(plan)
     save(folder/'plan.json',plan)
-    if plan.get('review') and not edits:
+    if plan.get('review') and (not edits or request is not None):
         # Store independent evidence before producing any reference CAD.
         metadata.update(status='reviewing',history=describe(plan))
+        if edits:
+            metadata['history'].update(parent=(folder/'parent.txt').read_text().strip(),focus=target)
         save(folder/'report.json',metadata)
         return
     try:

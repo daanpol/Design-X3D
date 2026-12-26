@@ -60,6 +60,34 @@ def build(folder):
         g.Label = name
         g.Placement = placement(spec)
         return g
+    def elbow(f):
+        from math import pi,cos,sin
+        # The arc endpoints are measurements of the outside skin. Leave the
+        # inside open. Every section references the common support diameters.
+        r,s = ['('+ref(spec['features'][f[k]]['d'])+' / 2)' for k in ('run','branch')]
+        bend,middle = ref(f['r']),ref(f['bias'])
+        sections = []
+        for i in range(9):
+            u = i/8
+            theta = u*pi/2
+            x,y = -sin(theta),-cos(theta)
+            h = u*u*(3-2*u)
+            radius = '(%s * %.10f + %s * %.10f + %s * %.10f)'%(r,1-h,s,h,middle,16*(u*(1-u))**2)
+            arc = item('Part::Circle','Elbow section %02d'%(i+1))
+            # Part::Circle clamps negative start angles to zero. Rotate the
+            # local arc frame so both sides of the measured strip survive.
+            arc.Angle1,arc.Angle2 = 0,2*f['half']
+            frame = App.Rotation(V(x,y,0),V(0,0,1),V(),'XYZ')
+            arc.Placement = App.Placement(V(),frame.multiply(App.Rotation(V(0,0,1),-f['half'])))
+            arc.setExpression('Radius',radius)
+            for axis,leg,d in [('x',s,x),('y',r,y)]:
+                expr = '%s - %s - (%s - %s) * %.12f'%(bend,leg,bend,radius,-d)
+                arc.setExpression('Placement.Base.'+axis,expr)
+            sections.append(arc)
+        skin = item('Part::Loft','Elbow · outer surface')
+        skin.Sections = sections
+        skin.Solid = skin.Ruled = skin.Closed = False
+        return skin
     def saddle(f):
         run,branch = [ref(spec['features'][f[k]]['d']) for k in ('run','branch')]
         main = item('Part::Cylinder','Barrel support')
@@ -153,6 +181,9 @@ def build(folder):
                 tip.setExpression('Width',ref(f['h']))
                 tip.setExpression('Placement.Base.z',ref(f['offset']))
                 tips.append((group,tip))
+                continue
+            if f['form']=='elbow':
+                tips.append((group,elbow(f)))
                 continue
             if f['form']=='blend':
                 tips.append((group,saddle(f)))
@@ -270,6 +301,19 @@ def build(folder):
             shapes.append(s)
         return Part.makeCompound(shapes) if len(shapes)>1 else shapes[0]
     shape = validate()
+    if surfaces:
+        # A partial circle with a clamped angle can still form a valid loft.
+        # Check each end of every bend after reopening the native document.
+        from math import radians
+        for f,(_,name) in zip((g for g in spec['features'] if not g.get('skip')),names):
+            if f['form']!='elbow':
+                continue
+            sections = doc.getObject(name).Sections
+            for arc,key in zip((sections[0],sections[-1]),('run','branch')):
+                leg = spec['features'][f[key]]
+                expected = spec['fields'][leg['d']]['value']*radians(f['half'])
+                if abs(arc.Shape.Length-expected)>.0001:
+                    raise ValueError('The elbow profile failed its arc length check.')
     if not surfaces:
         for obj in doc.Objects:
             if obj.TypeId=='Part::Cut' and obj.Shape.Volume>=obj.Base.Shape.Volume-1e-8:

@@ -137,6 +137,77 @@ class HistoryTests(unittest.TestCase):
         self.assertIsNone(infer(q,t,20))
         self.assertIsNone(references(q,t,20))
 
+    def test_quarter_elbows(self):
+        from copy import deepcopy
+        from quarter_fixture import quarter_scan
+        from elbow import guided
+        from feature_review import selections
+        from scan_history import save
+        import base64
+
+        # A rotated reducer, a larger uniform bend and a gap between two straight legs.
+        for curved,reduced,scale in [(True,True,1),(True,False,1.7),(False,True,.85)]:
+            v,f,c = clean(*quarter_scan(curved,reduced,scale))
+            plan = parameters(references(v,f,c['span']))
+            bends = [g for g in plan['features'] if g['form']=='elbow']
+            self.assertEqual(len(bends),int(curved))
+            if not curved:
+                self.assertIsNone(guided(plan,v,f,[1,2]))
+                continue
+            g = bends[0]
+            self.assertAlmostEqual(g['radius'],28*scale,delta=.06)
+            ids = np.frombuffer(base64.b64decode(g['faces']),'<u4')
+            self.assertEqual(g['samples'],len(np.unique(ids)))
+            self.assertLess(ids.max(),len(f))
+            self.assertLess(g['median'],.025*scale)
+            self.assertAlmostEqual(g['angle'],90,delta=.1)
+            for pair in ([1,1],[1,0],[1,g['label']],[1,False]):
+                with self.assertRaises(ValueError):
+                    guided(deepcopy(plan),v,f,pair)
+            for include in ([g['run']+1,g['label']],[g['branch']+1,g['label']]):
+                with self.assertRaises(ValueError):
+                    selections(deepcopy(plan),dict(include=include))
+            for edit in ({g['r']:5},{g['bias']:20}):
+                with self.assertRaises(ValueError):
+                    revise(deepcopy(plan),edit)
+
+        # Start from an earlier interpretation, select the two legs and keep a manual edit.
+        prior = self.root/'elbow-source'
+        prior.mkdir()
+        source = prior/'source.stl'
+        write_mesh(source,*quarter_scan())
+        v,f,c = clean(*surface(source))
+        plan = references(v,f,c['span'])
+        g = plan['features'].pop()
+        self.assertEqual(g['form'],'elbow')
+        parameters(plan)
+        saved = self.root/'guided-bend'
+        saved.mkdir()
+        (saved/'source.stl').write_bytes(source.read_bytes())
+        (saved/'parent.txt').write_text('elbow-source')
+        save(saved/'plan.json',plan)
+        save(saved/'edits.json',dict(include=[1,2],fitElbow=[2,1],Cylinder1Diameter=22))
+        history(saved,surface(source),'history')
+        draft = read(saved/'report.json')
+        self.assertEqual(draft['status'],'reviewing')
+        self.assertEqual(draft['history']['focus'],g['label'])
+        self.assertFalse((saved/'model.step').exists())
+        self.assertTrue(draft['history']['fields']['Cylinder1Diameter']['edited'])
+        built = self.root/'built-elbow'
+        built.mkdir()
+        for filename in ['source.stl','plan.json']:
+            (built/filename).write_bytes((saved/filename).read_bytes())
+        (built/'parent.txt').write_text('guided-bend')
+        save(built/'edits.json',dict(include=[1,2,g['label']],Elbow1Radius=29))
+        history(built,surface(source),'history')
+        result = read(built/'report.json')
+        self.assertEqual(result['status'],'partial')
+        self.assertTrue(result['audit']['valid'])
+        self.assertEqual(result['audit']['faces'],3)
+        self.assertEqual(result['audit']['solids'],0)
+        self.assertEqual(result['history']['fields']['Cylinder1Diameter']['value'],22)
+        self.assertEqual(result['history']['fields']['Elbow1Radius']['value'],29)
+
     def test_feature_review(self):
         import base64
         from copy import deepcopy

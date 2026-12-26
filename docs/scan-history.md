@@ -1,4 +1,4 @@
-# Scan to CAD · v0.51
+# Scan to CAD · v0.52
 
 [Open Scan to CAD](http://127.0.0.1:5230/scan/) · [Surface Lab](http://127.0.0.1:5230/surface/)
 
@@ -17,7 +17,21 @@ Disable **Reuse saved CAD for identical scans** for a fresh recognition pass. Wh
 
 Coverage counts the area of all labelled triangles, including unchecked patches, once each. Slate grey marks unassigned scan area. Teal **High**, amber **Check** and red **Weak** indicate geometric support based on distance, coverage of the proposed surface and angular extent. These are heuristics. A good fit on a small patch cannot determine a part's purpose or the designer's nominal dimensions. Weak candidates start unchecked. A saddle always requires review.
 
-The search reports up to 14 cylindrical patches, 10 planes and four saddle blends per scan. A saddle needs two near-perpendicular, intersecting cylinder axes and evidence of a constant-radius transition. It uses a locally orthogonal frame and an observed angular sector. Gaps within that sector, fitted cylinders and planar rectangles can span unobserved areas. Compare the preview against the scan. Use Surface Lab for manual region selection if a patch is missing or has the wrong shape.
+The search reports up to 14 cylindrical patches, 10 planes, four saddle blends and six elbow surfaces per scan. A saddle needs two near-perpendicular, intersecting cylinder axes and evidence of a constant-radius transition. It uses a locally orthogonal frame and an observed angular sector. Gaps within that sector, fitted cylinders and planar rectangles can span unobserved areas. Compare the preview against the scan. Use Surface Lab for manual region selection if a patch is missing or has the wrong shape.
+
+## Recognise and correct an elbow
+
+For complex scans, **Features** looks for a continuous rounded outside surface between two straight cylinder ends. A reducing elbow can have different diameters at its two ends.
+
+1. Click **Elbow 01** to focus the camera. The two linked cylinders turn cyan. The gold triangles carry the measured evidence. The wire guide shows the fitted curve and its cross sections.
+2. Use **Show prior fits** and **Show bend** to compare the interpretations from the same camera. The comparison only changes the display. Untick the elbow to make its competing cylinder fits available again. Removing a support also excludes its bend.
+3. Edit **Outside R** to change the radius along the outermost curve in the plane of the bend. **Mid offset** changes the middle cross-section radius relative to the smooth taper between the two ends. An offset of zero preserves the basic taper. The other two inputs change the diameters of the linked cylinder references. The median gap updates against the same sample of scanned triangle centres. Each original fit is reported separately.
+4. **Reset fit** on an elbow restores its outside radius and offset. Diameter corrections belong to the cylinders. To revert one of them, select that cylinder and reset it. Orange text marks edited dimensions. Choose **Build references** or **Build new revision** to save. FreeCAD uses nine dimension-driven arc sections per elbow. STEP holds the reopened surface geometry.
+5. For a missed or excluded bend, choose **Fit elbow** and pick the straight cylinders at either end on the scan or from their rows. If a cylinder is already selected, it counts as the first pick. Cyan highlights a likely mate when available. Choose **Try Cylinder …** or click a different leg. The local URL can reopen this selection. Selecting a known pair brings its existing elbow back, keeping manual dimensions. A new pair runs the fit on the cleaned scan and opens a review revision on success. Use **Parent** to return. A pair without supporting evidence leaves the draft unchanged.
+
+The angular test accepts axes within 5° of perpendicular. The viewer reports the measured angle and the 90° used for modelling. The solver checks axis separation, diameter ratio, nearby ends, local surface normals, distance residuals and coverage across the bend. It can recognise up to six elbows automatically. Selecting a pair manually allows weaker cylinder hypotheses to be tested. The geometry checks still apply.
+
+The fitted model covers a 136° strip across the convex side of the bend. It leaves the inside turn, wall thickness and internal passage unresolved. Straight and curved surfaces are independent references and can overlap near their ends. This mode does not produce a sealed flow domain. Coverage counts the union of the original labels and bend evidence once, regardless of the current selection.
 
 ## Inspect a hollow tee
 
@@ -67,7 +81,7 @@ node tools/test_sections.cjs 5230
 node tools/test_review.cjs 5230
 ```
 
-Run the suites in sequence because the local server accepts one conversion at a time. The Python suite generates independent rotated and noisy test meshes with FreeCAD. The section tests exercise all three axes, the scan trace, mobile layout, resizing the bores and reopening the original revision. The browser tests require Playwright and Chrome. The feature review test creates a rotated open scan with a known radius and checks selection, editing, export, reload and reset. The mount test drops a synthetic scan, checks edge groups and downloaded hashes, changes two dimensions, reloads and returns to the parent.
+Run the suites in sequence because the local server accepts one conversion at a time. The Python suite generates independent rotated and noisy test meshes with FreeCAD. The section tests exercise all three axes, the scan trace, mobile layout, resizing the bores and reopening the original revision. The browser tests require Playwright and Chrome. The feature review test creates a rotated open scan and a reducing elbow. It checks pairing, editing, export, reload and reset. The Python suite also checks a constant-diameter bend and two cylinders separated by an empty gap. The mount test drops a synthetic scan, checks edge groups and downloaded hashes, changes two dimensions, reloads and returns to the parent.
 
 ## Optional local library
 

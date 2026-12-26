@@ -75,7 +75,8 @@ function render(next = mode) {
   if (!model) return;
   const features = mode==='features';
   const active = features && model.review?.active();
-  if (model.id) history.replaceState({}, '', '?case=' + model.id + '&view=' + mode + (active?'&patch='+active:''));
+  const key = features && model.review?.pairing() ? 'pair' : 'patch';
+  if (model.id) history.replaceState({}, '', '?case=' + model.id + '&view=' + mode + (active?'&'+key+'='+active:''));
   $('featureKey').hidden = !features;
   const delta = mode === 'delta', saddle = mode === 'saddle';
   const treatments = saddle
@@ -171,13 +172,15 @@ async function convert(bytes, signal, method = 'history', edits = null) {
   const { id } = await response.json();
   const active = edits && model.review?.active();
   await openRevision(id, signal, bytes, !!edits);
-  if (active && mode==='features') model.review?.pick(active);
+  if (edits?.fitElbow) model.review?.pick(model.meta.history.focus,true);
+  else if (active && mode==='features') model.review?.pick(active);
 }
 
 async function openRevision(id, signal, bytes, keepCamera = false) {
   if (!validId(id)) throw Error('Unknown local revision.');
   const url = job(id);
   const meta = await get(url + 'report.json', signal, true);
+  if (meta.status==='unmatched') throw Error(meta.reason);
   if (meta.mode !== 'history') throw Error('This revision belongs in Surface Lab.');
   const [original, cleaned, cad, distance] = await Promise.all([
     bytes || get(url + 'source.stl', signal), get(url + 'cleaned.stl', signal),
@@ -219,6 +222,8 @@ async function openRevision(id, signal, bytes, keepCamera = false) {
   if (!keepCamera) viewer.fit();
   if (model.review && requested.get('case')===id && desired==='features' && requested.has('patch'))
     model.review.pick(Number(requested.get('patch')),requested.has('focus'));
+  if (model.review && requested.get('case')===id && desired==='features' && requested.has('pair'))
+    model.review.pair(Number(requested.get('pair')));
   if (desired === 'saddle' && !$('saddle').hidden) focusSaddle();
 }
 
@@ -227,7 +232,8 @@ function report() {
   $('patchPanel').hidden = !h?.review;
   $('details').hidden = !!h?.review;
   if (h?.review) model.review = reviewPanel(model,viewer,render,edits=>
-    task('Building checked references',signal=>convert(model.bytes,signal,'history',edits)));
+    task(edits.fitElbow ? 'Fitting the bend to scan triangles' : 'Building checked references',
+      signal=>convert(model.bytes,signal,'history',edits)));
   $('intro').hidden = true;
   $('result').hidden = $('modes').hidden = false;
   $('details').scrollTop = 0;

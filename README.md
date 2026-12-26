@@ -1,6 +1,8 @@
-# Design X3D · v0.51
+# Design X3D · v0.52
 
 [Drop a scan](http://127.0.0.1:5230/scan/) · [Recovery methods and checks](docs/scan-history.md)
+
+[Recognise a pipe elbow](docs/scan-history.md#recognise-and-correct-an-elbow) from two cylinder ends. Compare the earlier fits with the proposed bend, adjust both diameters and the outside radius, then save an editable FreeCAD loft.
 
 [Review recognised features](docs/scan-history.md#review-a-partial-scan) on a complex scan. Pick a cylinder, plane or saddle fillet in the viewer, adjust its dimensions and compare the fit before building editable FreeCAD references.
 

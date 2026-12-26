@@ -43,7 +43,7 @@ def parameters(plan):
         else:
             label = 'Profile' if plan['kind']=='loft' else 'Cylinder'
         if plan.get('review'):
-            label = dict(surface='Cylinder',plane='Plane',blend='Saddle')[f['form']]
+            label = dict(surface='Cylinder',plane='Plane',blend='Saddle',elbow='Elbow')[f['form']]
             counts[label] = counts.get(label,0)+1
             i = counts[label]
         prefix = label+str(i)
@@ -53,6 +53,10 @@ def parameters(plan):
             f['w'] = add(prefix+'Width','Width',f['width'])
             f['h'] = add(prefix+'Height','Height',f['height'])
             f['offset'] = add(prefix+'Offset','Normal offset',0,True)
+            continue
+        if f['form']=='elbow':
+            f['r'] = add(prefix+'Radius','Outside R',f['radius'])
+            f['bias'] = add(prefix+'Offset','Mid offset',f['offset'],True)
             continue
         if f['form']=='blend':
             f['r'] = add(prefix+'Radius','Blend radius',f['radius'])
@@ -101,6 +105,12 @@ def revise(plan,values):
         field.update(value=v,edited=True)
     if plan.get('review'):
         for g in plan['features']:
+            if g['form']=='elbow' and not g['skip']:
+                r,s = [plan['fields'][plan['features'][g[key]]['d']]['value']/2 for key in ('run','branch')]
+                bend,offset = [plan['fields'][g[key]]['value'] for key in ('r','bias')]
+                if (bend<=max(r,s) or bend>10*min(r,s) or abs(offset)>.25*min(r,s)
+                        or max(r,s)>2*min(r,s)):
+                    raise ValueError('Check the elbow radius, support diameters and mid offset.')
             if g['form']=='blend' and not g['skip']:
                 run,branch = [plan['fields'][plan['features'][g[key]]['d']]['value'] for key in ('run','branch')]
                 if branch>=run or plan['fields'][g['r']]['value']>=branch/2:

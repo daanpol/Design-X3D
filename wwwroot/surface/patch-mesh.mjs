@@ -18,14 +18,15 @@ export function patchMesh(group, geometry, review, wire) {
   const neutral = new T.Color('#516175');
   const tones = {high:'#20c3b0',check:'#f6ac42',weak:'#ed6472'};
   let mapped = null, last = '';
-  function update(active, isolated, guide, omitted, filter) {
-    const key = [active,isolated,omitted.join(','),filter].join('/');
+  function update(active, isolated, guide, omitted, filter, links=[], prior=false) {
+    const key = [active,isolated,omitted.join(','),filter,links.join(','),prior].join('/');
     if (key !== last) {
       last = key;
       const palette = [neutral.clone().multiplyScalar(active ? .43 : 1)];
       for (const p of patches) {
         const c = new T.Color(tones[p.grade]);
         if (p.label === active) c.set('#ffe08a');
+        else if (links.includes(p.label)) c.set('#55c9c4');
         else if (active || (filter && filter !== p.grade)) c.lerp(neutral,.84).multiplyScalar(.65);
         else if (omitted.includes(p.label)) c.multiplyScalar(.72);
         palette.push(c);

@@ -1,3 +1,4 @@
+import { elbowPreview, elbowView, supportError, partner } from './elbow.mjs';
 import { bounds, dot, plus } from '../surface/geometry.mjs';
 
 const $ = id => document.getElementById(id);
@@ -23,7 +24,11 @@ function preview(patch, fields, patches, samples) {
   const val = k => fields[patch[k]];
   const fromLocal = ([x,y,z]) => plus(plus(plus(origin,axes[0],x),axes[1],y),axes[2],z);
   let at, error;
-  if (form === 'plane') {
+  if (form === 'elbow') {
+    const geometry = elbowPreview(patch,fields,patches);
+    if (!geometry) return null;
+    ({at,error}=geometry);
+  } else if (form === 'plane') {
     at = (u,v) => [u*val('w'),v*val('h'),val('offset')];
     error = ([x,y,z]) => Math.hypot(Math.max(0,-x,x-val('w')),Math.max(0,-y,y-val('h')),z-val('offset'));
   } else if (form === 'surface') {
@@ -65,8 +70,8 @@ function preview(patch, fields, patches, samples) {
     }
   }
   for (let j=0;j<=4;j++) curve(u=>at(u,j/4),form==='plane'?1:80);
-  const count = form==='plane'?4:12;
-  for (let i=0;i<=count;i++) curve(v=>at(i/count,v),form==='blend'?12:1);
+  const count = form==='plane'?4:form==='elbow'?8:12;
+  for (let i=0;i<=count;i++) curve(v=>at(i/count,v),form==='elbow'?34:form==='blend'?12:1);
   const distances = samples.map(p=>Math.abs(error(p))).sort((a,b)=>a-b);
   return {lines,median:distances[Math.floor(distances.length/2)]};
 }
@@ -77,16 +82,35 @@ export function reviewPanel(model, viewer, render, build) {
   const {positions:p, indices:idx} = model.cleaned;
   const patches = h.patches.map(g=>displayPose(g,h.frame));
   if (labels.length*3 !== idx.length || labels.some(i=>i>patches.length)) throw Error('Feature map does not match the cleaned scan.');
+  const base = labels.slice();
+  const bends = patches.filter(g=>g.form==='elbow');
+  for (const g of bends) {
+    g.ids = new Uint32Array(Uint8Array.from(atob(g.faces),c=>c.charCodeAt(0)).buffer);
+    if (g.ids.length!==g.samples || g.ids.some(i=>i>=labels.length)) throw Error('Invalid elbow mapping.');
+  }
+  let pairing = false, first = null, suggestion, prior = false;
+  const built = !!model.meta.audit;
   const fields = Object.fromEntries(Object.entries(h.fields).map(([k,f])=>[k,f.value]));
   const enabled = new Set(patches.filter(g=>!g.skip).map(g=>g.label));
   let active=0, isolated=false, filter='', samples=[], box;
   const rows = new Map(), checks = new Map();
   const choice = () => patches[active-1];
   const keys = g => h.groups[g.label-1].keys;
-  const available = g => g.form!=='blend' || (enabled.has(g.run+1) && enabled.has(g.branch+1));
+  const joint = g => g.form==='elbow' || g.form==='blend';
+  const superseded = g => bends.find(b=>enabled.has(b.label) && b.replaces.includes(g.label));
+  const available = g => !superseded(g) && (!joint(g) || (enabled.has(g.run+1) && enabled.has(g.branch+1)));
+  function labelMap() {
+    labels.set(base);
+    for (const g of bends) if ((enabled.has(g.label) || active===g.label) && !(prior && active===g.label))
+      for (const i of g.ids) labels[i]=g.label;
+  }
+  function include(g) {
+    enabled.add(g.label);
+    if (g.form==='elbow') for (const id of g.replaces) enabled.delete(id);
+  }
   function dimensions(g) {
     if (g.form==='plane') return fmt(fields[g.w])+' × '+fmt(fields[g.h]);
-    return (g.form==='blend'?'R'+fmt(fields[g.r]):'Ø'+fmt(fields[g.d]))+' mm';
+    return (joint(g)?'R'+fmt(fields[g.r]):'Ø'+fmt(fields[g.d]))+' mm';
   }
   function payload() {
     const result = {include:[...enabled]};
@@ -94,57 +118,93 @@ export function reviewPanel(model, viewer, render, build) {
     return result;
   }
   function refresh() {
-    let valid = true;
+    labelMap();
+    let issue = '';
     const omitted = [];
     for (const g of patches) {
       const row = rows.get(g.label);
       const kept = enabled.has(g.label);
       const check = checks.get(g.label);
       check.checked = kept;
-      check.disabled = !available(g);
+      check.disabled = pairing || !available(g);
       if (!kept) omitted.push(g.label);
-      row.hidden = !!filter && g.grade!==filter && active!==g.label;
+      row.hidden = pairing ? g.form!=='surface' : !!filter && g.grade!==filter && active!==g.label;
       row.classList.toggle('selected',g.label===active);
       row.classList.toggle('changed',keys(g).some(k=>fields[k]!==h.fields[k].detected));
-      row.querySelector('span').textContent = dimensions(g);
-      if (kept && g.form==='blend' && !preview(g,fields,patches,[])) valid=false;
+      const alternative = superseded(g);
+      row.classList.toggle('superseded',!!alternative);
+      row.querySelector('span').textContent = alternative ? 'Replaced by '+alternative.title : dimensions(g);
+      if (kept && joint(g) && !preview(g,fields,patches,[])) issue=g.title;
+    }
+    for (const input of $('fitInputs').querySelectorAll('input')) {
+      input.classList.toggle('edited',fields[input.name]!==h.fields[input.name].detected);
     }
     const selected = choice();
     const fit = selected ? preview(selected,fields,patches,samples) : null;
     if (selected) {
-      $('liveError').textContent = fit ? 'Median gap  '+fmt(selected.median)+' → '+fmt(fit.median)+' mm' : 'Check cylinder and blend radii';
+      $('liveError').textContent = fit ? 'Median gap  '+fmt(selected.median)+' → '+fmt(fit.median)+' mm' : 'Check the linked dimensions';
+      if (selected.form==='elbow') {
+        $('bendBefore').textContent = prior ? 'Show bend' : 'Show prior fits';
+        $('bendBefore').setAttribute('aria-pressed',prior);
+      }
     }
     $('included').textContent = enabled.size+' / '+patches.length+' selected';
-    const dirty = patches.some(p=>enabled.has(p.label)===p.skip) ||
+    const dirty = patches.some(p=>enabled.has(p.label)!==(!p.skip)) ||
       Object.keys(fields).some(k=>fields[k]!==h.fields[k].value);
     const invalid = !!$('fitInputs').querySelector('input:invalid');
     $('patchNote').textContent = invalid ? 'Enter a dimension within the allowed range.' :
-      !valid ? 'Check the support diameters and saddle radius.' :
+      issue ? 'Check the support diameters and dimensions for '+issue+'.' :
       !enabled.size ? 'Choose at least one patch to build.' :
-      selected && !available(selected) ? 'Include both cylinders to enable this saddle.' :
+      selected && superseded(selected) ? 'Untick '+superseded(selected).title+' to restore this alternative.' :
+      selected && !available(selected) ? 'Include both supporting cylinders first.' :
       selected && !enabled.has(active) ? selected.title+' is excluded. Tick its box to include it.' :
-      h.parent && dirty ? 'Changes pending. Exports still use the last build.' :
-      h.parent ? 'Open surfaces built. Select CAD or Overlay to inspect.' :
+      built && dirty ? 'Changes pending. Exports still use the last build.' :
+      built ? 'Open surfaces built. Select CAD or Overlay to inspect.' :
       'Open surfaces only. Unmeasured regions stay open.';
-    $('buildRefs').textContent = h.parent ? 'Build new revision' : 'Build references';
-    $('buildRefs').disabled = !valid || !enabled.size || invalid || (!!h.parent && !dirty);
-    $('featureKey').querySelector('.pick').hidden = !active;
+    $('buildRefs').textContent = built ? 'Build new revision' : 'Build references';
+    $('buildRefs').disabled = pairing || !!issue || !enabled.size || invalid || (built && !dirty);
+    $('featureKey').querySelector('.pick').hidden = !active || prior;
     $('isolate').setAttribute('aria-pressed',isolated);
-    viewer.updateFeatures(active,isolated,fit?.lines || [],omitted,filter);
+    $('isolate').disabled = prior;
+    $('elbowBar').hidden = patches.filter(p=>p.form==='surface').length<2;
+    $('pairElbow').disabled = !pairing && (invalid || !!issue);
+    $('pairElbow').textContent = pairing ? 'Cancel' : 'Fit elbow';
+    $('pairElbow').setAttribute('aria-pressed',pairing);
+    $('pairHint').hidden = !pairing;
+    $('elbowCount').textContent = pairing ? 'Pick two straight legs' :
+      bends.length ? bends.length+' elbow'+(bends.length===1?'':'s')+' recognised' : 'Connect two cylinders';
+    $('grades').hidden = pairing;
+    const show = !prior && !pairing;
+    const links = pairing && suggestion ? [suggestion.label] :
+      selected?.form==='elbow' && show ? [selected.run+1,selected.branch+1] : [];
+    viewer.updateFeatures(prior ? 0 : active,show && isolated,show && fit ? fit.lines : [],omitted,filter,links,prior);
   }
 
   function detail() {
     const g = choice();
-    $('detail').hidden = !g;
+    $('detail').hidden = !g || pairing;
     $('fitInputs').replaceChildren();
-    if (!g) return;
+    if (!g || pairing) return;
+    const bend = g.form==='elbow';
+    $('fitInputs').classList.toggle('bend',bend);
+    $('restoreFit').title = bend ? 'Reset the outside radius and mid offset. Use each cylinder row to reset its diameter.' : 'Restore this fit';
+    $('bendTools').hidden = !bend;
+    if (bend) {
+      $('bendEvidence').textContent = g.replaces.length ?
+        'Replaces '+g.replaces.map(i=>'C'+String(i).padStart(2,'0')).join(' + ') : 'Outer surface';
+    }
     $('chosen').textContent = g.title+' · '+g.grade;
-    const source = g.form==='blend'
+    const source = bend ? patches[g.run].title+' + '+patches[g.branch].title+' · '+g.angle.toFixed(2)+'° → 90°\n' : g.form==='blend'
       ? patches[g.run].title+' + '+patches[g.branch].title+' · '+Math.round(g.arc)+'° span\n' : '';
     $('fitText').textContent = source+g.samples.toLocaleString('en-US')+' triangles · Original P95 '+fmt(g.p95)+' mm';
     $('fitText').title = '95% of the matched triangle centres are within this distance of the original fitted surface.';
-    for (const key of keys(g)) {
-      const f = h.fields[key], label = element('label',f.label+' '+(f.unit==='deg'?'°':'mm'));
+    const legs = bend ? [patches[g.run],patches[g.branch]] : [];
+    for (const key of [...keys(g),...legs.map(p=>p.d)]) {
+      const leg = legs.find(p=>p.d===key);
+      const f = h.fields[key], label = element('label',(leg ? leg.title+' Ø' : f.label)+' '+(f.unit==='deg'?'°':'mm'));
+      if (leg) label.title = 'Changing this diameter also changes '+leg.title;
+      if (key===g.bias) label.title = 'Radial correction at the middle section. Zero gives a smooth taper between the legs.';
+      if (bend && key===g.r) label.title = 'Radius of the outside curve in the plane of the bend.';
       const input = document.createElement('input');
       input.name = key; input.type = 'number'; input.step = 'any'; input.required = true;
       input.min = f.signed ? -100000 : .001;
@@ -152,7 +212,10 @@ export function reviewPanel(model, viewer, render, build) {
       input.value = +fields[key].toFixed(4);
       input.oninput = () => {
         if (input.validity.valid) fields[key] = input.valueAsNumber;
-        refresh();
+        if (prior || $('featureKey').hidden) {
+          prior=false;
+          render('features');
+        } else refresh();
       };
       label.append(input);
       $('fitInputs').append(label);
@@ -160,10 +223,56 @@ export function reviewPanel(model, viewer, render, build) {
   }
   function focus() {
     if (!choice()) return;
-    viewer.focusBoundary({center:box.center,span:box.span*.88});
+    const bend = choice().form==='elbow';
+    viewer.focusBoundary({center:box.center,span:box.span*(bend ? (isolated ? .83 : 1.13) : .88),
+      normal:bend ? elbowView(choice()) : null});
+  }
+  function pairHint(text) {
+    $('pairHint').textContent = text;
+    if (suggestion) {
+      const match = element('button','Try '+suggestion.title+' →');
+      match.onclick = () => pick(suggestion.label);
+      $('pairHint').append(match);
+    }
   }
   function pick(id, zoom=false) {
     if (!Number.isInteger(id) || id<0 || id>patches.length) return;
+    if (pairing) {
+      const other = patches[id-1];
+      if (other?.form!=='surface') {
+        pairHint('Pick a cylindrical patch on a straight leg, or use the list.');
+        return;
+      }
+      if (!first) {
+        first = other;
+        suggestion = partner(first,patches,bends,h.review.tolerance);
+        pairHint(first.title+' selected. Pick the other leg.'+(suggestion ? ' Cyan marks a likely match.' : ''));
+      } else {
+        const problem = supportError(first,other);
+        if (problem) {
+          pairHint(problem+' Choose another leg for '+first.title+'.');
+          return;
+        }
+        const ids = [first.label,id];
+        const match = bends.find(b=>ids.includes(b.run+1) && ids.includes(b.branch+1));
+        first = null;
+        pairing = false;
+        if (match) {
+          for (const leg of ids) enabled.add(leg);
+          include(match);
+          pick(match.label,true);
+        } else {
+          // Keep the draft intact if a pair fails the scan evidence check.
+          const edits = payload();
+          const include = new Set([...edits.include,...ids]);
+          for (const b of bends) if (b.replaces.some(k=>ids.includes(k))) include.delete(b.label);
+          pick(0);
+          build({...edits,include:[...include],fitElbow:ids});
+        }
+        return;
+      }
+    }
+    prior=false;
     if (!id) isolated=false;
     const refocus = isolated && id!==active;
     active = id;
@@ -171,12 +280,14 @@ export function reviewPanel(model, viewer, render, build) {
     samples = [];
     if (g) {
       const xyz = [];
-      for (let i=0;i<labels.length;i++) if (labels[i]===id) {
+      const collect = i => {
         const a = 3*idx[3*i], b = 3*idx[3*i+1], c = 3*idx[3*i+2];
         const point = [0,1,2].map(j=>(p[a+j]+p[b+j]+p[c+j])/3);
         xyz.push(...point);
         samples.push(g.axes.map(n=>dot(plus(point,g.origin,-1),n)));
-      }
+      };
+      if (g.ids) g.ids.forEach(collect);
+      else for (let i=0;i<base.length;i++) if (base[i]===id) collect(i);
       box=bounds(xyz);
     }
     detail();
@@ -195,6 +306,24 @@ export function reviewPanel(model, viewer, render, build) {
     for (const child of $('grades').children) child.setAttribute('aria-pressed',child.dataset.grade===filter);
     pick(0);
   }
+  function pair(start) {
+    const cancel = pairing;
+    suggestion = null;
+    pairing = false;
+    first = null;
+    setFilter('');
+    if (cancel) return;
+    pairing = true;
+    $('pairHint').textContent = 'Pick the first straight cylinder on the scan or in the list.';
+    if (patches[start-1]?.form==='surface') pick(start);
+    else refresh();
+  }
+  $('pairElbow').onclick = () => pair(active);
+  $('bendBefore').onclick = () => {
+    prior = !prior;
+    isolated = false;
+    render('features');
+  };
   $('allPatches').onclick = () => setFilter('');
   $('zoomPatch').onclick = () => { render('features'); focus(); };
   $('isolate').onclick = () => {
@@ -203,12 +332,13 @@ export function reviewPanel(model, viewer, render, build) {
     if (isolated) focus();
   };
   $('restoreFit').onclick = () => {
+    prior=false;
     for (const k of keys(choice())) fields[k] = h.fields[k].detected;
     detail();
     refresh();
   };
   $('buildRefs').onclick = () => build(payload());
-  $('phase').textContent = h.parent ? '02  /  REFERENCE CAD' : '01  /  AUTOMATIC FIT';
+  $('phase').textContent = built ? '02  /  REFERENCE CAD' : h.parent ? '01  /  GUIDED FIT' : '01  /  AUTOMATIC FIT';
   $('patchTitle').textContent = patches.length+' surface candidates';
   $('evidence').textContent = (100*h.review.coverage).toFixed(1)+'% of cleaned area matched. Click a coloured patch or a row to inspect its fit.';
   $('proposal').hidden = !h.parent;
@@ -225,14 +355,15 @@ export function reviewPanel(model, viewer, render, build) {
     b.onclick = () => setFilter(filter===grade?'':grade);
     $('grades').append(b);
   }
-  for (const g of [...patches].sort((a,b)=>Number(b.form==='blend')-Number(a.form==='blend'))) {
+  const rank = g => g.form==='elbow' ? 2 : g.form==='blend' ? 1 : 0;
+  for (const g of [...patches].sort((a,b)=>rank(b)-rank(a))) {
     const row = element('div','','patchRow');
     row.dataset.grade = g.grade;
     const check = document.createElement('input');
     check.type='checkbox';
     check.setAttribute('aria-label','Include '+g.title);
     check.onchange = () => {
-      if (check.checked) enabled.add(g.label);
+      if (check.checked) include(g);
       else enabled.delete(g.label);
       for (const item of patches) if (!available(item)) enabled.delete(item.label);
       refresh();
@@ -242,12 +373,12 @@ export function reviewPanel(model, viewer, render, build) {
     b.prepend(element('i',''));
     b.append(element('span',''));
     b.title = g.grade+' · '+g.samples+' triangles · P95 '+fmt(g.p95)+' mm';
-    b.onclick = () => pick(active===g.label ? 0 : g.label);
+    b.onclick = () => pick(!pairing && active===g.label ? 0 : g.label, !pairing && g.form==='elbow');
     row.append(check,b);
     rows.set(g.label,row);
     checks.set(g.label,check);
     $('patchList').append(row);
   }
   detail();
-  return {labels,patches,pick,refresh,active:()=>active};
+  return {labels,patches,pick,pair,refresh,active:()=>active,pairing:()=>pairing};
 }

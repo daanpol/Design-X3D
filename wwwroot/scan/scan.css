@@ -105,7 +105,37 @@ input.changed{outline:1px solid var(--accent)}#controls{position:sticky;bottom:-
 #featureKey i{margin-right:4px}
 #featureKey .faint{--tone:#65788e}
 #featureKey .pick{--tone:#ffe08a}
-@media(min-width:851px) and (max-height:850px){#patchPanel{flex:none;padding-top:12px}#patchList{height:max(140px,calc(100dvh - 525px));flex:none}#patchPanel:has(#detail:not([hidden])) #patchList{height:max(124px,calc(100dvh - 710px))}#patchPanel:has(#detail:not([hidden])) #evidence{display:none}#grades{margin:5px 0 9px}#detail{margin-bottom:6px}#result:has(#patchPanel:not([hidden])){overflow:auto}#patchPanel h2{font-size:19px}}
+#elbowBar{margin:0 0 12px;padding:8px 10px 8px 12px;border:1px solid #335360;background:#102732;border-radius:8px}
+#elbowCount{font-size:13px;font-weight:600;color:#89e1dc}
+#pairElbow{font-size:12px;padding:6px 12px;border-color:#427077}
+#pairHint{margin:8px 0 12px;color:#fed480;line-height:1.55}
+#pairHint button{display:block;width:100%;margin-top:8px;background:#13383a;border-color:#337676;color:#91eee4}
+#patchPanel:has(#pairHint:not([hidden])) #evidence{display:none}
+#bendTools{gap:4px;padding-bottom:9px}
+#bendEvidence{font-size:12px;color:#9be0dd}
+#bendBefore{flex-shrink:0}
+#fitInputs.bend{grid-template-columns:repeat(2,minmax(0,1fr))}
+#fitInputs input.edited{border-color:var(--accent);color:#ffc49c}
+#fitInputs input:invalid{border-color:#ed6472}
+#fitInputs input:focus{outline:2px solid #5ec9bf}
+.patchRow.superseded .patchName span{color:#93adb6;font-size:11px}
+#patchPanel:has(#detail:not([hidden])) #elbowBar{background:none;border:none;padding:0;margin:0 0 9px}
+#patchPanel:has(#detail:not([hidden])) #evidence{display:none}
+@media(min-width:851px){
+ #result:has(#patchPanel:not([hidden])){overflow:auto}
+ #patchPanel{flex:1 0 auto}
+ #patchList{flex:1 0 120px;height:120px}
+ #patchPanel:has(#detail:not([hidden])) #grades{margin:6px 0 9px}
+}
+@media(min-width:851px) and (max-height:900px){
+ #patchPanel{padding-top:12px}
+ #patchPanel h2{font-size:19px}
+ #grades{margin:5px 0 9px}
+ #detail{margin-bottom:6px}
+ #patchPanel:has(#detail:not([hidden])) #phase,#patchPanel:has(#detail:not([hidden])) #patchTitle{display:none}
+ #patchPanel:has(#detail:not([hidden])) #grades{display:none}
+ #patchPanel:has(#detail:not([hidden])) #elbowBar{margin:0 0 6px}
+}
 @media(max-width:850px){#patchList{min-height:200px;max-height:320px}#featureKey{bottom:83px;gap:8px;font-size:11px;padding:7px 10px}}
 #tee{width:100%;margin-top:8px;padding:12px;border-color:#446361;color:var(--aqua)}
 #section{position:absolute;bottom:110px;left:50%;transform:translateX(-50%);width:min(434px,94%);padding:10px 15px 8px;background:#0b1520f5;border:1px solid #38526a;border-radius:11px}
