@@ -27,6 +27,17 @@ def describe(plan):
     return result
 
 
+def save_components(folder,metadata,audit,extras):
+    sc = export(folder,dict(kind='components'),FC)
+    report = dict(kind='components',parent=(folder/'parent.txt').read_text().strip(),
+                  fields={},groups=[],solidcraft=sc,nativeHash=digest(folder/'model.FCStd'),**extras)
+    if sc=='imported':
+        report['scHash'] = digest(folder/'model.sc')
+    save(folder/'cage.json',[])
+    metadata.update(status='components',audit=audit,history=report)
+    save(folder/'report.json',metadata)
+
+
 def history(folder,src,mode):
     v,f = src
     q,t,cleanup = clean(v,f)
@@ -43,10 +54,20 @@ def history(folder,src,mode):
     request = None
     assemble = False
     if edits:
+        payload = read(folder/'edits.json')
+        if isinstance(payload,dict) and set(payload)=={'componentEdit'}:
+            from component_edit import apply,Unsupported
+            try:
+                audit,extra = apply(folder,src,(q,t),metadata,payload['componentEdit'])
+            except Unsupported as exc:
+                save(folder/'report.json',dict(mode='history',status='unmatched',reason=str(exc)))
+                return
+            save(folder/'plan.json',dict(kind='components'))
+            save_components(folder,metadata,audit,extra)
+            return
         plan = read(folder/'plan.json')
         if plan['kind'] not in ('stack','loft','references','joint'):
             raise ValueError('This revision has no editable plan.')
-        payload = read(folder/'edits.json')
         if plan.get('review'):
             from feature_review import selections
             selections(plan,payload)
@@ -86,15 +107,7 @@ def history(folder,src,mode):
         except Unsupported as exc:
             save(folder/'report.json',dict(mode='history',status='unmatched',reason=str(exc)))
             return
-        sc = export(folder,dict(kind='components'),FC)
-        report = dict(kind='components',title='Valve assembly',frame=plan['review']['frame'],
-                      parent=(folder/'parent.txt').read_text().strip(),fields={},groups=[],
-                      solidcraft=sc,nativeHash=digest(folder/'model.FCStd'))
-        if sc=='imported':
-            report['scHash'] = digest(folder/'model.sc')
-        save(folder/'cage.json',[])
-        metadata.update(status='components',audit=audit,history=report)
-        save(folder/'report.json',metadata)
+        save_components(folder,metadata,audit,dict(title='Valve assembly',frame=plan['review']['frame']))
         return
     if plan.get('review') and (not edits or request is not None):
         # Store independent evidence before producing any reference CAD.

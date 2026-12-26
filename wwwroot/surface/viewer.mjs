@@ -466,6 +466,7 @@ export function createViewer(canvas, action, { sections = false } = {}) {
     }
     ray.params.Line.threshold = (camera.position.distanceTo(orbit.target) * 3) / rect.height;
     const surface = ray.intersectObjects(regionPick.parts.filter(o=>o.visible), false)[0];
+    if (regionPick.editHit && regionPick.editHit(surface,camera.getWorldDirection(new T.Vector3()))) return;
     const join = ray.intersectObjects(regionPick.paths, false)[0];
     if (join && (!surface || join.distance <= surface.distance + ray.params.Line.threshold * 2))
       regionPick.pick(-1, join.object.userData.seam);

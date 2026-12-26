@@ -1,6 +1,8 @@
-# Design X3D · v0.53
+# Design X3D · v0.54
 
 [Drop a scan](http://127.0.0.1:5230/scan/) · [Recovery methods and checks](docs/scan-history.md)
+
+[Edit individual solids](docs/scan-history.md#edit-individual-solids). Split a reconstructed body with a plane, join adjoining parts or cut a straight bore. Preview the change, rebuild the CAD, inspect the checks and open any earlier revision. Try splitting and rejoining the supplied mount through its centre hole.
 
 [Separate a scanned lever valve into solids](docs/scan-history.md#separate-a-lever-valve-into-solids). Replay the split from coloured scan patches to individual watertight solids, inspect inferred faces and download the checked STEP and STL parts together. This experimental route fits the exterior of twin-elbow valves. The internal passages are filled.
 

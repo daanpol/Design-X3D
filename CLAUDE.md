@@ -1,6 +1,6 @@
 # Design X3D | Operating guide for Claude and other coding agents
 
-**Design X3D v0.53** is a local engineering workbench for going from design intent or a scan to editable geometry, candidate designs and checked exports. It contains several distinct workflows. Start with the one that matches the input and the question. [README](README.md) is the gallery and [docs](docs/) contains the methods and recorded experiments.
+**Design X3D v0.54** is a local engineering workbench for going from design intent or a scan to editable geometry, candidate designs and checked exports. It contains several distinct workflows. Start with the one that matches the input and the question. [README](README.md) is the gallery and [docs](docs/) contains the methods and recorded experiments.
 
 [Start](#start-here-on-windows-x64) · [Setup](#tool-setup) · [Workflow map](#choose-a-workflow) · [Scan to CAD](#scan-to-cad-end-to-end) · [CAD and voxels](#cad-surfaces-voxels-and-blender) · [FEA](#generative-design-and-engineering-checks) · [CFD](#cfd-and-shape-optimisation) · [Tests](#verify-before-handing-back)
 
@@ -104,6 +104,8 @@ All routes below are relative to `$base`. Use the same port for the app and its 
 6. **Show the difference.** **Play steps** colours and separates cleaned scan patches, then shows the closed reconstructions. The algorithm fits solids first and assigns scan triangles by proximity afterwards. The animation explains the result. It does not establish true joint boundaries. Click a component, isolate it and switch among **Segments**, **Solids** and **Support**. Grey is unassigned scan area and disappears when exploded. Orange in Support can mean a closure, missing data or a poor fit. Use **Overlay**, **Deviation** and the section trace to investigate.
 7. **Export the right representation.** FreeCAD `model.FCStd` keeps native features. STEP carries geometry. SolidCraft `model.sc` can be `parametric` or `imported`. Check `history.solidcraft`. Valve assemblies import as solids. **Parts ZIP** holds each STEP/STL pair plus `components.json`. **Part STL** saves the selected body in scanner coordinates. Explode offsets, display rotations and zoom must never change exported vertices. Assembly passages are filled, hidden joints and clearances are estimated and threads are unresolved. Do not run internal-flow analysis on the filled assembly.
 
+8. **Correct solid boundaries.** In **Solids**, choose a part and **Edit solids**. A checked single `solid` or `edited` body can enter via **Open in component workshop**. This starts a child with the reopened STEP as its base. Its original dimensions remain editable in the parent. Existing assemblies keep their native trees. **Split** uses a plane in the fitted frame. **Join** bridges the shared planar interface across a small modelling clearance. **Bore** cuts a straight passage in just one body. **Two picks** defines the split line in one view or the bore axis between opposite sides. Bore dimensions are design inputs. Check the orange preview, then **Build and verify**. Open **Edit history** to inspect parameters or branch from a prior revision. Keep both versions when the interpretation is uncertain.
+
 ### Reproduce a scan without the UI
 
 Use the running server and `$base` from setup. This example only sends the bundled synthetic mount to loopback.
@@ -134,12 +136,31 @@ if ($result.status -ne 'components') { throw $result.reason }
 
 Use one-based patch labels from the report. Field corrections are top-level numeric keys alongside `include`. For manual pairing send `fitElbow` with two cylinder labels in a separate request. Follow `wwwroot/scan/review.mjs` for dependencies. After a successful split, set `$assemblyId = $next.id` for the browser test. The parent job supplies the source and plan. Never send paths, CAD code or a client-authored plan. A rejected request leaves the parent intact.
 
+To edit a checked solid using the mount from above, keep its original `$id`. From a completed assembly use its ID directly and skip `start`. The two requests below create separate revisions.
+
+```powershell
+function New-ComponentRevision($parentId, $command) {
+    $payload = @{ componentEdit=$command } | ConvertTo-Json -Depth 6 -Compress
+    $uri = "$base/surface-api/convert?mode=history&quads=1200&parent=$parentId"
+    $child = Invoke-RestMethod -Method Post -Uri $uri -Headers $headers -ContentType 'application/json' -Body $payload -TimeoutSec 390
+    $check = Invoke-RestMethod "$base/surface-api/$($child.id)/report.json"
+    if ($check.status -ne 'components') { throw $check.reason }
+    return $child.id
+}
+$single = New-ComponentRevision $id @{ kind='start' }
+$halves = New-ComponentRevision $single @{ kind='split'; part=1; normal=@(1,0,0); offset=0 }
+"$base/scan/?case=$halves&view=parts&spread=100"
+```
+
+Component numbers are one-based in the immediate parent's `audit.parts`. Refresh IDs after every operation. Use `{ "kind":"merge", "part":1, "other":2 }` to rejoin the mount. A bore takes `kind`, `part`, `through` (two distinct XYZ points in the fitted frame) and `diameter` in mm. It extends through the entire component. See `history.operations` for the commands, parent IDs and volume changes in mm³. Limit each branch to 32 operations and 32 bodies. A rejected operation can produce `unmatched`. Read the reason and keep the last checked parent.
+
 ### Trace a failed scan or an implausible fit
 
 - Start at `wwwroot/scan/scan.mjs` → `SurfaceApi.cs` → `tools/surface/worker.py` → `scan_history.py`. Inspect `.work/surface/<id>/` for `worker.log`, `fit.log`, `freecad.log`, `components.log`, `plan.json`, `edits.json`, `assembly.json` and `report.json` as applicable. A failed request may leave only logs. Exact-match entries live under `.work/scan-library/`. The `scan_history.py` command-line entry point **registers** verified CAD. Use the HTTP conversion above for recognition.
-- Detection lives in `scan_fit.py`, `feature_review.py`, `elbow.py` and `saddle.py`. Follow `history_model.py` for edits, `history_cad.py` for native geometry, `readback.py` and `passage_check.py` for verification and `history_sc.py` for SolidCraft. `component_model.py` fits and audits assemblies. `component_cad.py` builds their native features and reopens STEP. `wwwroot/scan/components.mjs` displays the split.
+- Detection lives in `scan_fit.py`, `feature_review.py`, `elbow.py` and `saddle.py`. Follow `history_model.py` for edits, `history_cad.py` for native geometry, `readback.py` and `passage_check.py` for verification and `history_sc.py` for SolidCraft. `component_model.py` fits and audits assemblies. `component_cad.py` builds their native features and reopens STEP. `wwwroot/scan/components.mjs` displays the split. For manual edits follow `wwwroot/scan/component-tools.mjs` → `tools/surface/component_edit.py` (parent hashes and validation) → `tools/surface/edit_cad.py` (native operations and bore probe) → the shared publish and audit steps.
+- Leave refinement disabled for these booleans. Refining a split across a saddle produced a shape that passed the CAD validity check with a badly wrong volume. Keep volume checks and reopen STEP. A split across a hole can leave several disconnected contact patches. Join all coplanar overlaps on the selected interface. For exact restoration, use the parent. See [edit checks](docs/scan-history.md#edit-individual-solids) for thresholds and limitations.
 - A `reviewing` result is a draft. `partial` references can be open. `review` needs inspection. `edited` can intentionally depart from the scan. `cleaned` carries no verified CAD. `unmatched` supplies a reason. `library` means explicit reuse. The `solid` gate and the `components` gate test different things. See the [thresholds and examples](docs/scan-history.md).
-- Read median, P95 and maximum distances **in both directions**. A small scan-to-CAD error can coexist with large unsupported CAD caps. Feature coverage and component assignment have different definitions. Component assignment uses the nearest face at each cleaned triangle centre within 8.5% of barrel radius clamped to 0.15–3 mm. At least 80% of area and 12 samples per component are required. Proximity does not prove ownership.
+- Read median, P95 and maximum distances **in both directions**. A small scan-to-CAD error can coexist with large unsupported CAD caps. Feature coverage and component assignment have different definitions. Component assignment uses the nearest face at each cleaned triangle centre within 8.5% of the reference radius clamped to 0.15–3 mm. Use the barrel radius for the valve or one eighth of the largest source scan span for a single body. At least 80% of area and 12 samples per component are required. Proximity does not prove ownership.
 - Preserve triangle order in the combined CAD STL. `assignment` indexes cleaned triangles, `nearby` indexes CAD triangles, and part `start/count` ranges index CAD triangles. Recheck hashes before associating fields or colouring a new mesh. A STEP reader can return a container or reorder bodies. Check the actual solids, centroids, volumes and detached faces.
 - Require each assembly part to reopen as one valid, closed solid. Check pairs for interference, each STL for one connected shell, consistently paired edges, no degenerate triangles and signed volume within 0.5% of STEP. Watertightness alone says nothing about internal passages, tolerances or suitability for printing.
 
@@ -201,12 +222,14 @@ node --test tools/test_segment_geometry.mjs
 # Synthetic FreeCAD and scan tests
 & $py tools/surface/test_history.py -v
 & $py tools/surface/test_components.py -v
+& $py tools/surface/test_component_edit.py -v
 
 # Live host and Chrome
 node tools/test_scan.cjs $port
+node tools/test_component_edit.cjs $port
 node tools/test_sections.cjs $port
 node tools/test_review.cjs $port
-# Requires the UUID of an existing completed component case, not the sample mount
+# Use an original completed lever-valve case with an elbow and a feature review parent
 node tools/test_components.cjs $port $assemblyId
 ```
 
@@ -225,7 +248,8 @@ Before committing, update this guide, check `git diff --check` and inspect `git 
 
 Keep this short. Fold lessons into the relevant section above. Record the actual changes, checks and remaining limits for the next agent. Keep private case data out of this log.
 
+- **v0.54** added split, join, straight bore, two-point previews and navigable component history. Verified the synthetic scan history, assembly and edit suites, the Chrome scan and assembly tests, and a mount split and rejoin across two separate patches. Locally checked three independent branches of a private assembly and a rejoin of its split housing. STEP and STL checks passed and SolidCraft imported the solids. Hidden passages and manufacturing clearances remain unverified. Automatic separation still targets twin-elbow lever valves.
 - **Guide introduced on v0.53.** Checked the isolated Release build, synthetic mount API and browser flow, flange inspect → edit → field → SolidCraft round trip, mesh checks, pipeline and component suites, and offline topology, cage and segmentation checks. The full FEA, CFD and thermal studies were not rerun for this documentation change.
-- **v0.53** added a lever-valve exterior assembly, independent STEP/STL checks, exploded replay, support map and parts ZIP. The initial workflow was checked on a private scan and synthetic fixtures. A deliberately broken mesh was rejected. Arbitrary component splitting, merging and reconstruction of unseen flow paths remain future work.
+- **v0.53** added a lever-valve exterior assembly, independent STEP/STL checks, exploded replay, support map and parts ZIP. The initial workflow was checked on a private scan and synthetic fixtures. A deliberately broken mesh was rejected.
 - **v0.51–0.52** added interactive feature corrections, linked cylinder-to-elbow fits and editable reference lofts. Preserve these review paths for scans that cannot become solids.
 - **v0.50** added hollow tee reconstruction and section overlays. Recheck the passage geometry when changing fittings, fillets or section code.

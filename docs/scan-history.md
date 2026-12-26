@@ -1,4 +1,4 @@
-# Scan to CAD · v0.53
+# Scan to CAD · v0.54
 
 [Open Scan to CAD](http://127.0.0.1:5230/scan/) · [Surface Lab](http://127.0.0.1:5230/surface/)
 
@@ -53,6 +53,24 @@ The part layout is a hypothesis. The nominal interfaces have small modelling gap
 - **FreeCAD** retains grouped construction features, **STEP** contains the assembly, and **SolidCraft**, when available, imports the solids. **Parts ZIP** contains one STEP and one STL per component and a JSON manifest with checksums and fit statistics. **Part STL** downloads just the selected solid. All exports stay in the original scanner coordinates. The local revision directory also contains `parts/`, `parts.zip` and the fitted `assembly.json` profile.
 - Use `view=segments`, `view=parts` or `view=support` with the case URL. The viewer remembers `spread` (0–100), `part` (one-based) and `solo=1`. Append `&play=1` to replay the split on opening.
 
+## Edit individual solids
+
+Try it on the **Reconstruct sample mount** example. Choose **Open in component workshop**, then **Edit solids**. For an existing assembly open **Solids** and select a component first. The workshop accepts checked single bodies and reconstructed assemblies. Open references and raw triangle patches still need a solid reconstruction.
+
+| Tool | What to do | What the build checks |
+| --- | --- | --- |
+| Split | Choose X, Y or Z and slide the plane, or enter its offset in mm. **Two picks** defines a line across the part in the current view. The plane extends along the view direction. | Each side must remain a single closed solid larger than 0.5% of the original. The gap must remove less than 2% of its volume. |
+| Join | Choose the second component by clicking the model or using **Join with**. | The closest opposed flat faces must overlap. The bridge fills the shared area on one plane, including disconnected patches around holes. The added volume must match area × gap. |
+| Bore | Choose an axis, both centre coordinates and a diameter in mm. Or choose **Two picks**, click the entry, orbit and click the exit. | A single interval of material along the axis, sampled supporting rings, a cylindrical wall and an unobstructed probe through the reopened part STEP. |
+
+The shaded preview marks the proposed edit. **Build and verify** creates a child revision, reopens the CAD and repeats the part, interference and scan coverage checks. Compare the parent and result using **Edit history**, **Section** and **Support**. The first workshop revision of a single part uses an imported STEP base. Follow **Parent revision** back to change its original parametric features. Assembly edits preserve the existing FreeCAD construction. SolidCraft receives the edited geometry as imported solids.
+
+The sample mount has a central hole. Split along X at 0 mm, then join the halves. This tests that both sides of the hole reconnect. The split uses a small modelling clearance of 0.0016 × the reference radius. The reference is the barrel radius for the fitted valve or one eighth of the largest original scan span for a single body. The joining distance is capped at 1.05 times that clearance or 0.25 mm, whichever is smaller. A join can change the profile inside this gap. Return to the parent for the exact prior geometry.
+
+Use `&view=parts&part=1&edit=split` on a component case URL to open the editor directly. Other values are `merge` and `bore`. Coordinates use the fitted frame and exports stay in scanner coordinates. Each branch allows up to 32 operations and 32 parts. The fit report records the commands, parent revisions and volume changes under `history.operations`.
+
+A bore only modifies the selected part. The wall check samples nine rings at 24 points each. A small side opening between samples can be missed. The tool cannot infer unseen flow paths, guarantee wall thickness or establish a connected passage through the whole assembly.
+
 ## Inspect a hollow tee
 
 [Open the synthetic tee](http://127.0.0.1:5230/scan/?sample=tee) and choose **Reconstruct hollow tee**. The input is a rotated STL with a 52 mm barrel, 31 mm branch and R3.6 saddle. The app reads the same STL as a dropped file. Its dimensions come from the triangles.
@@ -97,6 +115,8 @@ Use the [local setup](surface.md#optional-local-conversion-on-windows-x64) for t
 ```powershell
 .work/fea/Scripts/python.exe tools/surface/test_history.py -v
 .work/fea/Scripts/python.exe tools/surface/test_components.py -v
+.work/fea/Scripts/python.exe tools/surface/test_component_edit.py -v
+node tools/test_component_edit.cjs 5230
 node tools/test_scan.cjs 5230
 node tools/test_sections.cjs 5230
 node tools/test_review.cjs 5230
@@ -104,7 +124,7 @@ node tools/test_review.cjs 5230
 
 Run the suites in sequence because the local server accepts one conversion at a time. The Python suite generates independent rotated and noisy test meshes with FreeCAD. The section tests exercise all three axes, the scan trace, mobile layout, resizing the bores and reopening the original revision. The browser tests require Playwright and Chrome. The feature review test creates a rotated open scan and a reducing elbow. It checks pairing, editing, export, reload and reset. The Python suite also checks a constant-diameter bend and two cylinders separated by an empty gap. The mount test drops a synthetic scan, checks edge groups and downloaded hashes, changes two dimensions, reloads and returns to the parent.
 
-The component suite builds a rotated synthetic assembly, checks the archive and rejects a deliberately opened mesh. To check a completed local assembly in Chrome, run `node tools/test_components.cjs 5230 REVISION` with the case ID from its URL. The test checks replay, isolation, reload, downloads, section and return to the parent.
+The component editing suites test split, join and bore on rotated CAD, rejected edits, multiple contact patches and navigating the history in Chrome. The component suite builds a rotated synthetic assembly, checks the archive and rejects a deliberately opened mesh. To check a completed local assembly in Chrome, run `node tools/test_components.cjs 5230 REVISION` with the case ID from its URL. The test checks replay, isolation, reload, downloads, section and return to the parent.
 
 ## Optional local library
 

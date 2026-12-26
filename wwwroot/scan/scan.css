@@ -177,6 +177,41 @@ input.changed{outline:1px solid var(--accent)}#controls{position:sticky;bottom:-
  #distanceKey{bottom:83px;font-size:11px;gap:9px}
 }
 @media(max-width:1150px){#modes{max-width:98%;overflow:auto}#modes button{font-size:11px;padding:8px 6px}}
+#editBodies,#openWorkshop{width:100%;margin:12px 0 0;background:#133332;border-color:#427874;color:#93efe1}
+#assemblyPanel #editBodies{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:650;padding:9px 12px}
+#editBodies span{font-size:11px;color:#a6c8cc;font-weight:400}
+#changeSummary{margin-top:11px;background:#1a2e3e;border-left:3px solid #58cdbb;border-radius:4px;padding:8px 11px;font-size:13px}
+#lastOperation{max-width:79%;overflow-wrap:anywhere}
+#opDelta{color:#b4d7e4;margin-top:3px}
+#editHistory{margin-top:7px}
+#editHistory summary{font-size:12px;padding:7px 0 2px;color:var(--aqua)}
+#revisionList{max-height:204px;overflow:auto;scrollbar-width:thin}
+#revisionList a,#revisionList strong{display:block;color:#a6e2d9;font-size:12px;overflow-wrap:anywhere;padding:7px 0 4px}
+#revisionList strong{color:var(--white,#edf7fa)}
+#revisionList a:hover{text-decoration:underline}
+#revisionList small{font-weight:400;font-size:11px;color:#b8cbd6}
+#assemblyPanel.editing{padding-bottom:18px}
+#assemblyPanel.editing>:not(#workshop),.editingMode #exports,.editingMode #modes{display:none!important}
+#workshop{display:flex;flex-direction:column;gap:15px}
+#workshop label{font-size:13px;color:#c5d6e5;display:block}
+#workshop label.flex{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#workshop input[type=number],#workshop select{font:13px Consolas,monospace;color:#e3f6fe;background:#0e1925;border:1px solid #3c5269;border-radius:6px;padding:9px}
+#workshop input[type=number]{width:105px}
+#workshop input[type=number]:invalid{border-color:#f58d6f}
+#workshop select{width:100%;margin-top:6px}
+#workshop #editKinds button,#axisButtons button{flex:1;padding:9px 4px;font-size:13px}
+#axisButtons button:last-child{flex:2}
+#editPlane,#editPair,#splitSettings,#boreSettings,#offsets{display:flex;flex-direction:column;gap:12px}
+#editPlane,#editPair{padding:14px 12px;border:1px solid #304658;background:#152536;border-radius:10px}
+#planeSlider{width:100%;margin:0;cursor:ew-resize}
+#editMetrics,#pickState{font:12px/1.6 Consolas,monospace;white-space:pre-line;color:#93e5df}
+#workshop #applyEdit{padding:12px;font-size:13px}
+#editWarning{line-height:1.55}
+#editLegend{position:absolute;bottom:42px;left:50%;transform:translateX(-50%);white-space:pre-line;background:#0b1520f5;padding:11px 17px;border-radius:9px;border:1px solid #435367;font-size:12px;width:max-content;max-width:94%;text-align:center;pointer-events:none}
+#editLegend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+#editLegend span+span{margin-left:18px}
+@media(max-height:820px){#workshop{gap:10px}#workshop label{font-size:12px}#editPlane{padding:9px 12px}}
+@media(max-width:850px){.editingMode #hint{display:none}#editLegend{bottom:15px}#assemblyPanel.editing{padding-top:12px}}
 #tee{width:100%;margin-top:8px;padding:12px;border-color:#446361;color:var(--aqua)}
 #section{position:absolute;bottom:110px;left:50%;transform:translateX(-50%);width:min(434px,94%);padding:10px 15px 8px;background:#0b1520f5;border:1px solid #38526a;border-radius:11px}
 .sliceBar,.axes{display:flex;align-items:center;gap:4px}

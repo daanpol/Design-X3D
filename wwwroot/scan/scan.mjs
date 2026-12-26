@@ -145,7 +145,8 @@ async function task(label, fn) {
     message(e.name === 'AbortError' ? 'Cancelled. Your previous result is unchanged.' : e.message);
     if (model) {
       render();
-      viewer.fit();
+      if (model.assembly) model.assembly.focus();
+      else viewer.fit();
     }
   } finally {
     clearInterval(clock);
@@ -194,7 +195,7 @@ async function openRevision(id, signal, bytes, keepCamera = false) {
     throw Error('Revision hashes or sample count disagree. Drop the scan again.');
   signal.throwIfAborted();
   const current = preview(original);
-  model?.assembly?.stop();
+  model?.assembly?.dispose();
   model = { ...current, id, meta, cadBytes:meta.audit?.parts ? cad : null, cleaned: readStl(cleaned), cad: cad && readStl(cad), distance: new Float32Array(distance) };
   const frame = meta.history?.frame;
   if (frame) {
@@ -225,7 +226,11 @@ async function openRevision(id, signal, bytes, keepCamera = false) {
   render(views.some(b => !b.hidden && b.dataset.view === desired) ? desired : fallback);
   if (model.assembly) {
     model.assembly.focus();
-    if (requested.get('case')===id && partView(mode) && requested.get('play')==='1') model.assembly.replay();
+    if (requested.get('case')===id && partView(mode)) {
+      if (['split','merge','bore'].includes(requested.get('edit')))
+        model.assembly.editor.open(Number(requested.get('part'))>0 && meta.audit.parts[Number(requested.get('part'))-1] ? Number(requested.get('part')) : 1,requested.get('edit'));
+      else if (requested.get('play')==='1') model.assembly.replay();
+    }
   }
   else if (!keepCamera) viewer.fit();
   if (model.review && requested.get('case')===id && desired==='features' && requested.has('patch'))
@@ -239,7 +244,11 @@ function report(requested) {
   const { id, meta: m } = model, h = m.history, a = m.audit, c = m.cleanup;
   $('patchPanel').hidden = !h?.review;
   $('assemblyPanel').hidden = !a?.parts;
-  if (a?.parts) model.assembly = assemblyPanel(model,viewer,render,requested);
+  const editComponent = command=>task('Rebuilding solids and checking every part',
+    signal=>convert(model.bytes,signal,'history',{componentEdit:command}));
+  if (a?.parts) model.assembly = assemblyPanel(model,viewer,render,requested,editComponent);
+  $('openWorkshop').hidden=!(a?.valid && a.closed && a.solids===1 && !a.badEdges && ['solid','edited'].includes(m.status));
+  $('openWorkshop').onclick=()=>editComponent({kind:'start'});
   $('details').hidden = !!h?.review || !!a?.parts;
   if (h?.review) model.review = reviewPanel(model,viewer,render,edits=>
     task(edits.assemble ? 'Separating components and checking closed solids' : edits.fitElbow ? 'Fitting the bend to scan triangles' : 'Building checked references',
@@ -359,6 +368,7 @@ function changed() {
     input.classList.toggle('changed', diff);
     if (diff) edits[input.name] = input.valueAsNumber;
   }
+  $('openWorkshop').disabled=!!running || !ready || !!Object.keys(edits).length;
   $('revise').disabled = !!running || !ready || !Object.keys(edits).length || !$('edit').checkValidity();
   return edits;
 }

@@ -42,6 +42,12 @@ def outside_sections(leg):
         yield cx-(ridge-radius)*si,cy-(ridge-radius)*co,si,co,radius
 
 
+def validate(s,label):
+    if (s.isNull() or not s.isValid() or len(s.Solids)!=1 or not s.Solids[0].isClosed()
+            or s.Volume<=0 or len(s.Solids[0].Faces)!=len(s.Faces)):
+        raise ValueError('Expected one valid closed solid for '+label)
+
+
 def build(root):
     data = json.loads((root/'assembly.json').read_text())
     spec,frame = data['profile'],data['frame']
@@ -112,10 +118,6 @@ def build(root):
         obj.LengthFwd = length
         obj.Solid = True
         return obj
-    def validate(s,label):
-        if (s.isNull() or not s.isValid() or len(s.Solids)!=1 or not s.Solids[0].isClosed()
-                or s.Volume<=0 or len(s.Solids[0].Faces)!=len(s.Faces)):
-            raise ValueError('Expected one valid closed solid for '+label)
     group = None
     left,right = spec['legs']
     begin('Valve housing',V(),'Barrel, shoulder and saddle measured. Stops and mounting flats approximated. Split faces and filled core inferred.')
@@ -263,6 +265,11 @@ def build(root):
     begin('Retaining head',Z*(3.52*R),'Hex envelope inferred from the top band. Threads and internal socket omitted.')
     head = hexagon('Top flats',Z*(split+gap),Z,X,Y,H['phase'],H['head'],H['crown']-split-gap)
     finish(head)
+    publish(root,doc,parts,scan,R)
+
+
+def publish(root,doc,parts,scan,R,verify=None):
+    """Check all bodies after native and exchange round trips, including unedited ones."""
     doc.recompute()
     doc.saveAs(str(root/'model.FCStd'))
     App.closeDocument(doc.Name)
@@ -272,7 +279,9 @@ def build(root):
         raise ValueError('Native history failed to recompute.')
     solids = []
     for info in parts:
-        s = doc.getObject(info['tip']).Shape.Solids[0].copy()
+        shape = doc.getObject(info['tip']).Shape
+        validate(shape,info['name'])
+        s = shape.Solids[0].copy()
         s.Placement = doc.getObject(info['group']).Placement.multiply(s.Placement)
         validate(s,info['name'])
         solids.append(s)
@@ -300,6 +309,8 @@ def build(root):
         piece = piece.Solids[0]
         if ((s.CenterOfMass-piece.CenterOfMass).Length>.002 or abs(s.Volume/piece.Volume-1)>.0001):
             raise ValueError('Individual STEP round trip mismatch for '+name)
+        if verify:
+            verify(info,piece)
         mesh = MeshPart.meshFromShape(Shape=piece,LinearDeflection=.00048*R,
                                      AngularDeflection=.125,Relative=False)
         mesh.write(str(folder/(name+'.stl')))

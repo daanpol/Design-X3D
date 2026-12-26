@@ -1,8 +1,9 @@
 import * as T from '../vendor/three/three.module.min.js';
+import { createWorkshop, operationHistory } from './component-tools.mjs';
 import { bounds } from '../surface/geometry.mjs';
 
 const $ = id=>document.getElementById(id);
-const colors = ['#39bdad','#f1b458','#62a8ed','#ab96ed','#e59c55','#5a9ee4','#bbc7dc','#fa8454','#d2a3ed','#ffcc62'];
+const colors = ['#39bdad','#f1b458','#62a8ed','#ab96ed','#e59c55','#5a9ee4','#bbc7dc','#fa8454','#d2a3ed','#ffcc62','#ff9550','#59d9dd','#e690b7','#b2d878'];
 const nearColor = '#49cbb9', farColor = '#ff874b';
 const decode = s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
 const steps = ['segments','parts','support'];
@@ -43,7 +44,7 @@ function faceted(mesh, indices, supported, offset) {
   return geo;
 }
 
-export function assemblyPanel(model,viewer,render,params) {
+export function assemblyPanel(model,viewer,render,params,build) {
   const a=model.meta.audit, parts=a.parts;
   const assignment=decode(a.assignment), nearby=decode(a.nearby);
   if (assignment.length*3!==model.cleaned.indices.length || nearby.length*3!==model.cad.indices.length ||
@@ -56,10 +57,17 @@ export function assemblyPanel(model,viewer,render,params) {
   const canvas=$('canvas');
   const span=model.mesh.box.span;
   const threshold=+a.limit.toFixed(2);
-  const title=i=>parts[i-1].name;
-  const palette=i=>i ? colors[(i-1)%colors.length] : '#677484';
+  // Keep the colours of untouched parts stable as positional IDs shift.
+  const ops=model.meta.history.operations||[];
+  let next=parts.length+ops.reduce((n,{command:c})=>n+(c.kind==='merge'?1:c.kind==='split'?-1:0),0);
+  const swatches=Array.from({length:next},(_,i)=>i);
+  for (const {command:c} of ops) {
+    if (c.kind==='split') swatches.splice(c.part,0,next++);
+    if (c.kind==='merge') swatches.splice(c.other-1,1);
+  }
+  const palette=i=>i ? colors[swatches[i-1]%colors.length] : '#677484';
   const spread=$('spread');
-  spread.value=params.get('spread')??65;
+  spread.value=parts.length===1 ? 0 : (params.get('spread')??65);
   const groups = Array.from({length:parts.length+1},()=>[]);
   for (let i=0;i<assignment.length;i++) {
     const j=i*3, t=model.cleaned.indices;
@@ -67,7 +75,23 @@ export function assemblyPanel(model,viewer,render,params) {
   }
   $('edgeStatus').textContent=a.badEdges+' bad edges';
   $('collisionStatus').textContent=a.pairs+' pairs checked';
-  $('assemblyParent').href='?case='+model.meta.history.parent+'&view=features';
+  operationHistory(model.meta.history);
+  let snapshot, loading=false;
+  const editor=createWorkshop(model,viewer,()=>({items,parent}),()=>{
+    stop();
+    snapshot={current,solo,spread:spread.value};
+    loading=true;
+    solo=false;
+    spread.value=0;
+    render('parts');
+    loading=false;
+  },()=>{
+    solo=snapshot.solo;
+    spread.value=snapshot.spread;
+    render(snapshot.current);
+    focus();
+  },build);
+  $('editBodies').onclick=()=>editor.open(selected||1);
   $('partList').replaceChildren();
   parts.forEach((part,i)=>{
     const row=document.createElement('button');
@@ -117,10 +141,9 @@ export function assemblyPanel(model,viewer,render,params) {
   function refresh() {
     const split=partView(current);
     const part=parts[selected-1];
-    $('bodyCount').textContent=parts.length+(current==='segments' ? ' scan regions' : ' watertight solids');
+    $('bodyCount').textContent=parts.length+(current==='segments' ? ' scan region' : ' watertight solid')+(parts.length===1?'':'s');
     $('checks').hidden=current==='segments';
     $('partHeading').lastElementChild.textContent=current==='segments' ? 'Scan triangles' : 'STEP + STL';
-    $('spreadControl').hidden=!split;
     $('distanceKey').hidden=current!=='support';
     $('partInfo').hidden=!part;
     $('interpretation').textContent = ({
@@ -130,6 +153,9 @@ export function assemblyPanel(model,viewer,render,params) {
       section:'Cut through the assembled solids. Scan trace shows what was observed. Filled interiors are assumptions.',
       delta:'Original scan to fitted CAD. P95 '+a.forward.p95.toFixed(2)+' mm across the full model.',
     })[current] || 'Select a component to return to its closed geometry.';
+    $('animateParts').disabled=$('apart').disabled=spread.disabled=parts.length===1;
+    $('spreadControl').hidden=!split || parts.length===1;
+    $('editBodies').hidden=!split;
     if (part) {
       $('partInfo').style.setProperty('--swatch',palette(selected));
       $('partTitle').textContent=part.name;
@@ -155,8 +181,10 @@ export function assemblyPanel(model,viewer,render,params) {
     }
     layout();
     remember();
+    if (editor.active() && !loading) editor.preview();
   }
   function focus() {
+    if (editor.active()) return editor.focus();
     layout();
     const mesh=items.find(m=>m.userData.face===selected);
     if (solo && mesh) {
@@ -213,7 +241,11 @@ export function assemblyPanel(model,viewer,render,params) {
       items.push(mesh);
       group.add(mesh);
     }
-    return {parts:items,paths:[],pick:select};
+    return {parts:items,paths:[],pick:select,editHit(hit,direction){
+      if (!editor.active()) return false;
+      editor.hit(hit,direction);
+      return true;
+    }};
   }
   function modeChanged(mode) {
     current=mode;
@@ -281,5 +313,7 @@ export function assemblyPanel(model,viewer,render,params) {
   };
   $('distanceKey').innerHTML='<span><i style="--swatch:'+nearColor+'"></i>Within '+threshold+' mm</span>'+
     '<span><i style="--swatch:'+farColor+'"></i>Farther from scan</span>';
-  return {draw,modeChanged,focus,stop,replay:()=>$('animateParts').click()};
+  return {draw,modeChanged,focus,stop,editor,
+    dispose(){ stop(); editor.close(false); },
+    replay:()=>$('animateParts').click()};
 }

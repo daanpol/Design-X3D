@@ -34,6 +34,7 @@
         </div>
         <input id="slice" type="range" min="0" max="1000" step="1" value="500" aria-label="Section position">
       </div>
+      <div id="editLegend" hidden></div>
       <div id="distanceKey" hidden></div>
       <div id="featureKey" hidden>
         <span data-grade="high"><i></i>High</span><span data-grade="check"><i></i>Check</span>
@@ -74,6 +75,45 @@
           <div class="flex"><span class="eyebrow">ASSEMBLY REVIEW</span><a id="assemblyParent">← Edit fits</a></div>
           <h2 id="bodyCount"></h2>
           <div class="flex" id="checks"><span id="edgeStatus"></span><span id="collisionStatus"></span></div>
+          <div id="changeSummary" hidden>
+            <div class="flex"><strong id="lastOperation"></strong><small id="opIndex"></small></div>
+            <small id="opDelta"></small>
+            <details id="editHistory"><summary>Edit history</summary><div id="revisionList"></div></details>
+          </div>
+          <button id="editBodies">Edit solids <span>Split · Join · Bore</span></button>
+          <div id="workshop" hidden>
+            <div class="flex"><span class="eyebrow">EDIT SOLIDS</span><button id="exitEdit">Cancel</button></div>
+            <label>Component<select id="editSource"></select></label>
+            <div id="editKinds" class="flex">
+              <button data-operation="split">Split</button><button data-operation="merge">Join</button><button data-operation="bore">Bore</button>
+            </div>
+            <div id="editPair" hidden>
+              <label>Join with<select id="mate"></select></label>
+              <small>Pick another part on the model or in the list. Only adjacent, opposing flat faces can be joined.</small>
+            </div>
+            <div id="editPlane">
+              <div class="flex" id="axisButtons">
+                <button data-cut-axis="0">X</button><button data-cut-axis="1">Y</button>
+                <button data-cut-axis="2">Z</button><button data-cut-axis="3">Two picks</button>
+              </div>
+              <div id="splitSettings">
+                <label class="flex">Plane offset · mm<input type="number" step="any" id="offset"></label>
+                <input type="range" min="0" max="1000" id="planeSlider" aria-label="Move split plane">
+              </div>
+              <div id="boreSettings" hidden>
+                <label class="flex">Diameter · mm<input type="number" step="any" min="0.1" id="diameter"></label>
+                <div id="offsets">
+                  <label class="flex"><span id="uLabel"></span><input type="number" step="any" id="boreU"></label>
+                  <label class="flex"><span id="vLabel"></span><input type="number" step="any" id="boreV"></label>
+                </div>
+              </div>
+              <div class="flex" id="pickRow" hidden><span id="pickState"></span><button id="clearPicks">Clear points</button></div>
+              <small id="editHint"></small>
+            </div>
+            <div id="editMetrics"></div>
+            <button id="applyEdit" class="hot">Build and verify</button>
+            <small id="editWarning">This is a preview. The current revision stays unchanged.</small>
+          </div>
           <div id="spreadControl">
             <div class="flex"><strong>Exploded view</strong><output for="spread" id="amount"></output></div>
             <input id="spread" aria-label="Explode components" type="range" min="0" max="100" step="1" value="65">
@@ -123,6 +163,7 @@
           <h2 id="title"></h2>
           <p id="note"></p>
           <div id="passages" hidden></div>
+          <button id="openWorkshop" hidden>Open in component workshop</button>
           <button id="saddle" hidden>Inspect saddle</button>
           <div class="stats" id="stats"></div>
           <div id="actions"><a id="inspect">Surface Lab ↗</a><button id="fresh" hidden>Recognise from scan</button></div>
