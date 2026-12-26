@@ -46,8 +46,10 @@ internal static class SurfaceApi
             if (req.Headers.TryGetValue("X-Design-Pins", out var count) &&
                 (!int.TryParse(count, out pinCount) || pinCount is < 3 or > 1500000))
                 return Results.BadRequest("Invalid protected vertex count.");
+            if (mode == "guided" && pinCount == 0)
+                return Results.BadRequest("Guided fitting requires a protection mask.");
             if ((req.ContentLength - pinCount) is not (>=134 and <=25000084) ||
-                mode is not ("freeform" or "auto" or "prismatic" or "faceted" or "trimmed" or "multi") || quads is <128 or >6000)
+                mode is not ("freeform" or "auto" or "prismatic" or "faceted" or "trimmed" or "multi" or "guided") || quads is <128 or >6000)
                 return Results.BadRequest("Check the conversion mode, cage count and binary STL size.");
             if (!await gate.WaitAsync(0)) return Results.Conflict("One converter is already running.");
             var id = Guid.NewGuid().ToString();
@@ -88,6 +90,7 @@ internal static class SurfaceApi
                 if (process.ExitCode!=0 || !File.Exists(Path.Combine(dir,"report.json")))
                     return Results.BadRequest(mode switch
                     {
+                        "guided" => "Select one continuous, unfolded patch with simple boundaries and at most 40,000 protected points.",
                         "trimmed" => "Panel fit needs a continuous open sheet without folds and with simple rims. Try Freeform or inspect the input.",
                         "multi" => $"Could not sew and verify a single mixed shell. Check the regions and connections in .work/surface/{id}/worker.log.",
                         _ => $"Conversion or STEP inspection failed. See .work/surface/{id}/worker.log."

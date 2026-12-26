@@ -1,4 +1,6 @@
-# Surface Lab · Design X3D v0.47
+# Surface Lab · Design X3D v0.48
+
+[Paint regions and fit individual sheets](segmentation.md) · [Try the vented bonnet](http://127.0.0.1:5230/surface/?case=hood)
 
 [Recover joined CAD faces and inspect seams](multi-surface.md) · [Try the bridge cover](http://127.0.0.1:5230/surface/?case=cover)
 

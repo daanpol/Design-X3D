@@ -1,5 +1,6 @@
 """Fit one smooth tensor-product height field and retain its measured trims."""
 import json
+
 import numpy as np
 
 
@@ -48,7 +49,21 @@ def rims(faces, uv):
     return [loop for _, loop in sorted(result, reverse=True)]
 
 
-def prepare(source, folder):
+def fit_guided(design, z, w, greville):
+    # A rotated, curved outline or a vent may leave some basis functions
+    # completely unobserved. Extend smoothly into those masked areas by
+    # penalising changes of slope. Affine planes have zero penalty.
+    n = len(greville)
+    gradient = np.diff(np.eye(n), axis=0) / np.diff(greville)[:, None] / (n - 3)
+    bend = np.diff(gradient, axis=0)
+    penalty = np.vstack([np.kron(np.eye(n), bend), np.kron(bend, np.eye(n)),
+                         np.kron(gradient, gradient)])
+    m = np.vstack([design * w[:, None], 0.035 * penalty])
+    rhs = np.r_[z*w, np.zeros(len(penalty))]
+    return np.linalg.lstsq(m, rhs, rcond=1e-10)
+
+
+def prepare(source, folder, guided=False):
     points, faces = source
     a, b, c = points[faces].transpose(1, 0, 2)
     normals = np.cross(b-a, c-a)
@@ -75,15 +90,29 @@ def prepare(source, folder):
     # Include every trim vertex even for large inputs. Emphasise the measured
     # boundaries but let independent STEP readback decide whether they survived.
     ids = np.unique(np.r_[edges, np.linspace(0, len(p)-1, min(len(p), 20000), dtype=int)])
-    w = np.where(np.isin(ids, edges), 5., 1.)
+    if guided:
+        pins = np.fromfile(folder/'pins.bin', dtype=np.uint8)
+        if len(pins) != len(points) or not np.all(pins[edges] == 1):
+            raise ValueError('Guided fit needs a pin on every trim point.')
+        fixed = np.flatnonzero(pins)
+        if len(fixed) > 40000:
+            raise ValueError('Too many protected points for one patch.')
+        regular = np.linspace(0, len(p)-1, min(len(p), 20000, 40000-len(fixed)), dtype=int)
+        ids = np.union1d(regular, fixed)
+        w = np.where(pins[ids], 5., 1.)
+    else:
+        w = np.where(np.isin(ids, edges), 5., 1.)
     knots = np.linspace(0, 1, 11).tolist()
     bu, g = spline_basis(uv[ids, 0], knots)
     bv, _ = spline_basis(uv[ids, 1], knots)
     m = (bu[:, :, None] * bv[:, None, :]).reshape(len(ids), -1)
-    coefs, _, rank, _ = np.linalg.lstsq(m*w[:,None], local[ids, 2]*w, rcond=1e-9)
+    if guided:
+        coefs, _, rank, _ = fit_guided(m, local[ids, 2], w, g)
+    else:
+        coefs, _, rank, _ = np.linalg.lstsq(m*w[:,None], local[ids, 2]*w, rcond=1e-9)
     if rank != m.shape[1] or np.max(np.abs(coefs)) > 2 * np.max(width):
         raise ValueError('Insufficient coverage for a stable panel fit.')
     grid = np.stack(np.meshgrid(g, g, indexing='ij'), axis=-1) * extent + origin
     poles = np.dstack((grid, coefs.reshape(len(g), len(g)))) @ frame + center
-    data = dict(knots=knots, poles=poles.tolist(), loops=[uv[loop].tolist() for loop in loops])
+    data = {'knots': knots, 'poles': poles.tolist(), 'loops': [uv[loop].tolist() for loop in loops]}
     (folder/'panel.json').write_text(json.dumps(data, allow_nan=False))

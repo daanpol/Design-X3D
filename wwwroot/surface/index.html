@@ -19,6 +19,7 @@
     <main>
       <section id="stage">
         <canvas id="view" aria-label="Interactive geometry" tabindex="0"></canvas>
+        <div id="brushRing" hidden></div>
         <div id="hud">
           <small><i></i><span id="status">Reading geometry</span></small>
           <div id="metrics"></div>
@@ -52,6 +53,12 @@
               ><button data-lens="approved">Approved</button>
             </div>
           </div>
+          <div id="segmentBar" hidden>
+            <button data-pen="orbit" data-icon="orbit">Orbit</button>
+            <button data-pen="paint" data-icon="brush">Paint</button>
+            <button data-pen="cut" data-icon="slice">Cut</button>
+            <button data-pen="erase" data-icon="erase">Erase</button>
+          </div>
           <div id="kindKey" hidden></div>
           <div id="modes">
             <button data-view="source" data-icon="box">Source</button>
@@ -68,13 +75,14 @@
       </section>
       <aside>
         <div class="row">
-          <small>Surface lab &nbsp;/&nbsp; 0.47</small><span class="tag" id="badge">LOADING</span>
+          <small>Surface lab &nbsp;/&nbsp; 0.48</small><span class="tag" id="badge">LOADING</span>
         </div>
         <select id="sample" aria-label="Select study">
           <option value="pod">Survey pod</option>
           <option value="bearing">Bearing housing</option>
           <option value="skin">Curved skin</option>
           <option value="panel">Panel repair</option>
+          <option value="hood">Vented bonnet</option>
           <option value="cover">Bridge cover</option>
           <option value="blend">Curvature blend</option>
           <option value="machined">Housing · seams</option>
@@ -82,8 +90,60 @@
         <div class="caption" id="subheading"></div>
         <div class="tabs">
           <button data-tab="inspect">Inspect</button><button data-tab="repair" hidden>Repair</button
-          ><button data-tab="edit">Edit cage</button><button data-tab="solve">Optimise</button>
+          ><button data-tab="segment">Segment</button><button data-tab="edit">Edit cage</button
+          ><button data-tab="solve">Optimise</button>
         </div>
+        <section id="segment" hidden>
+          <div class="row">
+            <h2>Surface regions</h2>
+            <button class="link" id="segExample">Example marks ↺</button>
+          </div>
+          <div id="swatches"></div>
+          <p id="segmentHint"></p>
+          <div class="row"><label for="segRadius">Brush radius</label><output id="segSize"></output></div>
+          <input id="segRadius" type="range" min="0" max="120" value="28" aria-label="Brush radius" />
+          <div class="row">
+            <label for="segAngle">Stop at bends over</label><output id="segDegrees"></output>
+          </div>
+          <input id="segAngle" type="range" min="1" max="90" value="22" aria-label="Maximum bend angle" />
+          <div class="row" id="segActions">
+            <button id="segGrow">Grow regions</button><button id="segIsolate">Isolate</button>
+          </div>
+          <div class="row segMinor">
+            <button id="segUndo">Undo</button><button id="segRedo">Redo</button
+            ><button id="segClear">Clear all</button>
+          </div>
+          <div class="block" id="segCheck">
+            <div class="row">
+              <h2 id="segTitle">Fit region</h2>
+              <small id="segState"></small>
+            </div>
+            <div id="segStats"></div>
+            <div class="row">
+              <label for="segLimit">Tolerance · mm</label
+              ><input id="segLimit" type="number" min="0" max="10" step=".01" value=".1" />
+            </div>
+            <p id="segGuide"></p>
+            <button class="wide primary" id="segFit">Fit and verify STEP</button>
+            <div id="segResult" hidden>
+              <div id="segAudit"></div>
+              <div class="row">
+                <button id="segCompare">Show input</button><button id="segError">Deviation</button
+                ><button id="segOpen">Inspect ↗</button>
+              </div>
+              <button id="segStep" class="wide primary">Download STEP</button>
+            </div>
+          </div>
+          <div class="row segMinor">
+            <button id="segExtract">Region STL</button><button id="segSave">Save plan</button
+            ><button id="segLoad">Load plan</button>
+          </div>
+          <input id="segFile" hidden type="file" accept=".json" />
+          <p>
+            Plans store marks for this exact mesh. Save before closing the tab. Each fit creates a separate
+            sheet.
+          </p>
+        </section>
         <section id="repair" hidden>
           <div class="row">
             <h2>Boundary review</h2>
@@ -343,6 +403,13 @@
         Click a coloured edge or choose a group. Preview the selected patch, approve it or keep the boundary
         open. Changes remain in this tab. The STL export includes approved patches only. Reconstruct and check
         creates a new local revision.
+      </p>
+      <h2>Segment</h2>
+      <p>
+        Choose a colour, paint a few marks on a surface and grow the regions. Mark two vertices with Cut to
+        trace a barrier along mesh edges. Existing openings and sharp creases also stop growth. Use Escape to
+        orbit. Choose Fit and verify STEP for one open region at a time. Save a plan to reload your work on
+        the same input.
       </p>
       <h2>Multi-surface</h2>
       <p>

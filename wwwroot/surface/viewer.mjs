@@ -75,6 +75,7 @@ export function createViewer(canvas, action) {
   });
   let reviewPoints;
   function clear() {
+    segmentView = null;
     regionPick = null;
     reviewItems = null;
     reviewPoints = null;
@@ -421,6 +422,141 @@ export function createViewer(canvas, action) {
     else regionPick.pick(surface?.object.userData.face ?? -1);
   });
 
+  // Geometry is built once per view or isolation change. During painting we
+  // only update the non-indexed colour buffer so adjacent faces stay distinct.
+  let segmentView;
+  function showSegments({
+    mesh,
+    labels,
+    seeds,
+    palette,
+    active,
+    rim,
+    cutEdges,
+    anchor,
+    isolated,
+    cad,
+    wire,
+    deviation,
+    limit,
+  }) {
+    clear();
+    box = mesh.box;
+    group.scale.setScalar(1 / box.span);
+    group.position.copy(v(times(box.center, -1 / box.span)));
+    floor.position.z = (-0.5 * box.size[2]) / box.span - 0.035;
+    const base = geom(mesh);
+    const geo = base.toNonIndexed();
+    const ink = new T.BufferAttribute(new Float32Array(geo.attributes.position.count * 3), 3);
+    geo.setAttribute('color', ink);
+    const paintColors = palette.map((c) => new T.Color(c)),
+      marks = paintColors.map((c) => c.clone().lerp(new T.Color('#ffffff'), 0.48));
+    const neutral = new T.Color('#516477');
+    const shade = (owners, strokes) => {
+      const table = paintColors.map((c, i) =>
+        i === active ? c : c.clone().lerp(neutral, cad ? 0.78 : 0.22),
+      );
+      for (let i = 0; i < owners.length; i++) {
+        const color = strokes[i] && !cad && !deviation ? marks[strokes[i]] : table[owners[i]];
+        for (let k = 0; k < 3; k++) {
+          const fill =
+            deviation && owners[i] === active ? ramp(deviation[mesh.indices[3 * i + k]] / limit) : color;
+          fill.toArray(ink.array, i * 9 + 3 * k);
+        }
+      }
+      ink.needsUpdate = true;
+      dirty = true;
+    };
+    segmentView = { shade };
+    shade(labels, seeds);
+    if (isolated || cad) {
+      const ids = [];
+      for (let i = 0; i < labels.length; i++) {
+        if ((!isolated || labels[i] === active) && !cad?.has(labels[i]))
+          ids.push(i * 3, i * 3 + 1, i * 3 + 2);
+      }
+      geo.setIndex(ids);
+      if (!ids.length) geo.setDrawRange(0, 0);
+    }
+    const mat = (color) =>
+      new T.MeshStandardMaterial({
+        side: T.DoubleSide,
+        roughness: 0.48,
+        metalness: 0.18,
+        ...(color ? { color } : { vertexColors: true }),
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1,
+      });
+    body = new T.Mesh(
+      geo,
+      deviation
+        ? new T.MeshBasicMaterial({
+            side: T.DoubleSide,
+            vertexColors: true,
+            polygonOffset: true,
+            polygonOffsetFactor: 1,
+            polygonOffsetUnits: 1,
+          })
+        : mat(),
+    );
+    group.add(body);
+    const frame = (g) =>
+      group.add(
+        new T.LineSegments(
+          new T.WireframeGeometry(g),
+          new T.LineBasicMaterial({ color: 0x06121b, transparent: true, opacity: 0.27, depthWrite: false }),
+        ),
+      );
+    if (wire) frame(geo);
+    for (const [id, part] of cad || []) {
+      if (isolated && id !== active) continue;
+      const patch = geom(part);
+      group.add(new T.Mesh(patch, mat(id === active ? '#48e5c7' : palette[id])));
+      if (wire) frame(patch);
+    }
+    const overlay = (indices, color, dots) => {
+      if (!indices.length) return;
+      const path = new T.BufferGeometry();
+      path.setAttribute('position', base.attributes.position);
+      path.setIndex(indices);
+      const outline = new T.LineSegments(
+        path,
+        new T.LineBasicMaterial({ color, transparent: true, depthWrite: false }),
+      );
+      outline.renderOrder = 2;
+      group.add(outline);
+      if (dots) {
+        const marker = new T.Points(
+          path,
+          new T.PointsMaterial({
+            color,
+            size: dots,
+            sizeAttenuation: false,
+            transparent: true,
+            depthWrite: false,
+          }),
+        );
+        marker.renderOrder = 3;
+        group.add(marker);
+      }
+    };
+    overlay(rim, 0xceffff, 2);
+    overlay(cutEdges, 0xff8840, 4);
+    if (anchor !== null) overlay([anchor, anchor], 0xffffff, 11);
+    base.dispose();
+    group.updateMatrixWorld(true);
+    dirty = true;
+  }
+  function shadeSegments(labels, seeds) {
+    segmentView?.shade(labels, seeds);
+  }
+  function brushPixels(radius) {
+    return (
+      (radius * canvas.clientHeight) /
+      (box.span * camera.position.distanceTo(orbit.target) * Math.tan((camera.fov * Math.PI) / 360))
+    );
+  }
   function pick(e) {
     const b = canvas.getBoundingClientRect();
     ray.setFromCamera(
@@ -444,7 +580,7 @@ export function createViewer(canvas, action) {
     true,
   );
   canvas.addEventListener('pointermove', (e) => {
-    if (painting && activeTool !== 'patch') pick(e);
+    if (painting && !['patch', 'cut'].includes(activeTool)) pick(e);
   });
   for (const t of ['pointerup', 'lostpointercapture', 'pointercancel'])
     canvas.addEventListener(t, () => (painting = false));
@@ -558,6 +694,9 @@ export function createViewer(canvas, action) {
     dirty = true;
   }
   return {
+    showSegments,
+    shadeSegments,
+    brushPixels,
     plotReview,
     focusBoundary,
     fit,
@@ -565,6 +704,7 @@ export function createViewer(canvas, action) {
     clear,
     spin: () => (orbit.autoRotate = !orbit.autoRotate),
     tool(t) {
+      if (t !== activeTool) painting = false;
       activeTool = t;
       orbit.enabled = t === 'orbit';
       canvas.style.cursor = orbit.enabled ? 'grab' : 'crosshair';

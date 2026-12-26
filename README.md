@@ -1,10 +1,18 @@
-# Design X3D · v0.47
+# Design X3D · v0.48
+
+[Open the vented bonnet](http://127.0.0.1:5230/surface/?case=hood) · [Paint a region and fit a CAD sheet](docs/segmentation.md) · [Local setup](docs/surface.md#optional-local-conversion-on-windows-x64)
+
+![Two grown body panel regions and a centre cut](docs/surface/paint-regions.png)
+
+Paint a few triangles on a scan, mark a cut and grow the colours around creases and openings. Fit one region at a time, check the reopened STEP against the selected mesh and compare adjacent rims. The synthetic bonnet example preserves both vent openings. The two independent sheets passed a 0.1 mm sampled fit tolerance.
+
+## Automatic multi-surface reconstruction
 
 [Inspect a bent cover](http://127.0.0.1:5230/surface/?case=cover) · [Check curvature at the shoulders](http://127.0.0.1:5230/surface/?case=blend) · [Inspect a solid housing](http://127.0.0.1:5230/surface/?case=machined) · [How reconstruction works](docs/multi-surface.md)
 
 ![Separating the nine recovered faces of a bridge cover](docs/surface/exploded.png)
 
-Surface Lab can now reconstruct several joined CAD surfaces from an unlabelled STL. Switch between the input triangles and the reopened STEP, isolate a face, or select a seam to check where the two sides meet. The cover recovers four planes, four circular bends and one curved roof. All eight seams pass the sampled tangency check. The flanges retain all four openings.
+Surface Lab can reconstruct several joined CAD surfaces from an unlabelled STL. Switch between the input triangles and the reopened STEP, isolate a face, or select a seam to check where the two sides meet. The cover recovers four planes, four circular bends and one curved roof. All eight seams pass the sampled tangency check. The flanges retain all four openings.
 
 ## Scan repair
 

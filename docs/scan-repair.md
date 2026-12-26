@@ -24,6 +24,8 @@ A proposed patch follows the opposite winding of the existing boundary. The algo
 
 ### Reconstruction methods
 
+To extract only part of a scan, open [Segment](segmentation.md). Open the checked repair first if you want to include approved patches.
+
 | Method | Intended use | Limits |
 | --- | --- | --- |
 | Trimmed panel | Single curved sheet with one perimeter and simple openings | Needs a single height field without folds. At most 4,096 total rim edges. Returns a trimmed CAD surface without a separate editable quad cage. |

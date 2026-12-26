@@ -19,6 +19,7 @@ import {
 import { search, verify, conditions, lockEnds, objective, verdict } from './solve.mjs';
 import { rawStudy } from './repair.mjs';
 import { repairPanel } from './repair-panel.mjs';
+import { segmentPanel } from './segment-panel.mjs';
 import { surfaceInspector } from './surfaces.mjs';
 import { createViewer } from './viewer.mjs';
 
@@ -82,6 +83,20 @@ const review = repairPanel({
     localOption(id, 'Checked repair');
     reset(model, pins);
     status('Reopened STEP. Interface and rim pins are saved with this local revision.');
+  },
+});
+const segments = segmentPanel({
+  viewer,
+  download,
+  execute,
+  convert,
+  status: (...args) => status(...args),
+  loadResult: (id, signal) => loadStudy(jobPath(id), signal),
+  promote: (model, pins, id) => {
+    const job = model.url.split('/').pop();
+    localOption(job, 'Region ' + id + ' · checked');
+    reset(model, pins);
+    status('Showing the fitted patch. Choose the parent study to return to your marks.');
   },
 });
 function remember() {
@@ -367,14 +382,17 @@ function refresh(redraw = true) {
   if (!has) return;
   const cage = study.cage.quads.length > 0;
   const rawMode = study.meta.mode === 'raw',
-    repairing = tab === 'repair';
+    repairing = tab === 'repair',
+    segmenting = tab === 'segment';
+  if (!segmenting) segments.leave();
+  $('segment').hidden = $('segmentBar').hidden = !segmenting;
   document.querySelector('[data-tab=repair]').hidden = !study.mesh.faults;
   for (const name of ['inspect', 'edit', 'solve'])
     document.querySelector('[data-tab=' + name + ']').hidden = rawMode;
   $('repair').hidden = $('repairBar').hidden = !repairing;
-  $('kindKey').hidden = $('seamPanel').hidden = mode !== 'regions' || repairing;
+  $('kindKey').hidden = $('seamPanel').hidden = mode !== 'regions' || repairing || segmenting;
   $('detail').disabled = blocked || $('mode').value === 'multi';
-  $('modes').hidden = document.querySelector('footer').hidden = repairing;
+  $('modes').hidden = document.querySelector('footer').hidden = repairing || segmenting;
   $('offset').disabled = blocked || selected === null;
   $('run').disabled = blocked ? busy.kind !== 'run' : !!study.meta.badEdges || !cage;
   $('run').innerHTML =
@@ -395,7 +413,7 @@ function refresh(redraw = true) {
   $('aero').hidden = physics !== 'flow';
   $('mech').hidden = physics !== 'fea';
   $('brushes').hidden = tab !== 'edit' || blocked;
-  $('timeline').hidden = !result || tab === 'edit' || blocked;
+  $('timeline').hidden = !result || tab === 'edit' || segmenting || repairing || blocked;
   $('timeline').replaceChildren();
   if (result) {
     const play = document.createElement('button');
@@ -436,7 +454,9 @@ function refresh(redraw = true) {
     blocked ||
     !!history.length ||
     !!brush.some((v, i) => v !== +(Math.abs(study.mesh.positions[3 * i] - 825) < 69));
-  if (repairing) {
+  if (segmenting) {
+    segments.mount(study, draft, locks, busy, ready, redraw, wire);
+  } else if (repairing) {
     $('badge').textContent = study.meta.badEdges ? 'EDGE REVIEW' : 'STL CHECK';
     $('badge').classList.toggle('good', !study.meta.badEdges);
     $('subheading').textContent =
@@ -479,7 +499,7 @@ function setTool(t) {
   select('tool', t);
 }
 function setMode(m) {
-  if (!study || busy || tab === 'repair') return;
+  if (!study || busy || tab === 'repair' || tab === 'segment') return;
   if (m === 'field' && !result) return;
   if (m === 'regions') {
     if (!study.meta.audit?.regions) return;
@@ -573,11 +593,11 @@ function reset(s, inherited) {
   makeFeatures();
   resetResults();
   clearPreview();
-  tab = s.meta.mode === 'raw' ? 'repair' : 'inspect';
+  tab = s.url === 'raw/hood' ? 'segment' : s.meta.mode === 'raw' ? 'repair' : 'inspect';
   surfaces.reset(s);
   mode = s.meta.audit?.regions ? 'regions' : s.meta.quads ? 'cage' : 'step';
   physics = ['arm', 'bearing', 'machined'].includes(key()) ? 'fea' : 'flow';
-  $('mode').value = ['trimmed', 'faceted', 'raw'].includes(s.meta.mode) ? 'auto' : s.meta.mode;
+  $('mode').value = ['trimmed', 'faceted', 'raw', 'guided'].includes(s.meta.mode) ? 'auto' : s.meta.mode;
   const count = s.meta.requestedQuads;
   if (![...$('detail').options].some((o) => +o.value === count))
     $('detail').add(new Option(num(count) + ' quads', count));
@@ -645,10 +665,10 @@ async function openStudy(id, signal, name) {
   status('Reading the surface and its fitted cage…');
   let s;
   try {
-    if (id === 'panel' && !raw.has(id)) {
-      const r = await fetch('examples/panel.stl', { signal });
+    if (['panel', 'hood'].includes(id) && !raw.has(id)) {
+      const r = await fetch('examples/' + id + '.stl', { signal });
       if (!r.ok) throw Error('Missing repair sample.');
-      raw.set(id, await rawStudy(await r.arrayBuffer(), 'raw/panel'));
+      raw.set(id, await rawStudy(await r.arrayBuffer(), 'raw/' + id));
     }
     s = raw.get(id) || (await loadStudy(locator(id), signal));
   } catch (e) {
@@ -663,6 +683,7 @@ function snapshot() {
   if (undo.length > 10) undo.shift();
 }
 function pick(t, index, p) {
+  if (tab === 'segment') return segments.pick(t, index, p);
   if (!study || busy || tab !== 'edit') return;
   if (t === 'patch') {
     selected = Math.floor(index / 2);
@@ -912,7 +933,8 @@ $('spin').onclick = () => flag($('spin'), viewer.spin());
 $('wire').onclick = () => {
   wire = !wire;
   flag($('wire'), wire);
-  draw();
+  if (['segment', 'repair'].includes(tab)) refresh();
+  else draw();
 };
 $('photo').onclick = () => $('view').toBlob((b) => saveBlob(b, 'surface-lab.png'));
 $('help').onclick = () => $('guide').showModal();
@@ -983,8 +1005,12 @@ document.addEventListener('keydown', (e) => {
     e.metaKey
   )
     return;
-  if (e.key === 'Escape') setTool('orbit');
   if (e.key.toLowerCase() === 'f') viewer.fit();
+  if (tab === 'segment') {
+    if (e.key === 'Escape') segments.escape();
+    return;
+  }
+  if (e.key === 'Escape') setTool('orbit');
   if (mode === 'regions' && tab === 'inspect' && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
     e.preventDefault();
     surfaces.cycle(e.key === 'ArrowRight' ? 1 : -1);
@@ -1015,6 +1041,7 @@ async function boot() {
     if (study.meta.audit?.regions && ['step', 'delta'].includes(params.get('view')))
       mode = params.get('view');
     if (params.get('view') === 'repair' && study.mesh.faults) tab = 'repair';
+    if (params.get('view') === 'segment') tab = 'segment';
     if (id === 'pod' && ['flow', 'fea'].includes(params.get('run'))) {
       physics = params.get('run');
       await replay(signal);

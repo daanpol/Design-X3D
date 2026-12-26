@@ -85,13 +85,13 @@ def convert(folder,mode,count):
         (folder/'faces.json').write_text(json.dumps(dict(kind='multi',
             summary=dict(regions=len(result['pieces']),joins=len(result['neighbors'])))))
         return
-    if mode == 'trimmed':
+    if mode in ('trimmed', 'guided'):
         from panel import prepare
-        prepare(surface(folder/'source.stl'), folder)
+        prepare(surface(folder/'source.stl'), folder, guided=mode == 'guided')
         with (folder/'log.txt').open('wb') as log:
             sp.run([FC, str(Path(__file__).with_name('trim.py')), str(folder.resolve())],
                    stdout=log, stderr=sp.STDOUT, check=True)
-        (folder/'faces.json').write_text('{"kind":"trimmed"}')
+        (folder/'faces.json').write_text(json.dumps(dict(kind=mode)))
         return
     if mode=='faceted':
         with (folder/'log.txt').open('wb') as log:
@@ -174,7 +174,7 @@ if __name__=='__main__':
     folder=Path(sys.argv[1]).resolve()
     mode=sys.argv[2]
     count=int(sys.argv[3])
-    if not (128<=count<=6000 and mode in ['freeform','prismatic','auto','faceted','trimmed','multi']):
+    if not (128<=count<=6000 and mode in ['freeform','prismatic','auto','faceted','trimmed','multi','guided']):
         raise ValueError('Invalid mode or resolution.')
     src=surface(folder/'source.stl')
     if sys.argv[4:]!=['--existing']:
