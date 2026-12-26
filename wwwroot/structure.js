@@ -5,6 +5,7 @@ import {finishBody} from "./structure-finish.mjs";
 import {readStl} from "./mesh.js";
 import {create} from "./projects.mjs";
 import {structuralSource,reviewedFeatures} from "./scan/structural-source.mjs";
+import {endLocks} from "./scan/end-locks.mjs";
 import {materials} from "./studio.mjs";
 const $=id=>document.getElementById(id);
 const put=(id,t)=>$(id).textContent=t;
@@ -25,7 +26,10 @@ function showScan(next){
   $("scanSource").hidden=$("reviewScan").hidden=!scan;
   $("scanConfirmed").checked=false;
   contactsReady=false;
+  $("padDepth").value=0;
+  $("endPads").hidden=$("padDepth").disabled=!scan?.stock || scan.stock.holes.length>0;
   if(!scan)return;
+  if(!$("endPads").hidden)$("padDepth").max=Math.max(...scan.stock.size)/2;
   $("scanReturn").href=scan.url;
   put("scanReturn","← Scan to CAD · "+scan.revision.slice(0,8));
   put("scanPart",scan.name);
@@ -72,6 +76,18 @@ function caseChange(){
   $("addCase").disabled=$("cases").children.length>=3;
   clear();info();redraw();
 }
+function syncPads(){
+  features=features.filter(f=>!f.padDepth);
+  if(scan && !$("endPads").hidden){
+    const d=$("padDepth").valueAsNumber;
+    if($("padDepth").checkValidity() && d>0){
+      const pads=endLocks(scan.stock,d);
+      features.push(...pads);
+      put("padInfo","Both full pads require "+(100*pads[0].pairFraction).toFixed(2)+"% of the original CAD volume.");
+    }else put("padInfo","Enter the full pad depth along the longest fitted edge. Zero leaves the ends unchanged.");
+  }
+  showFeatures();
+}
 function showFeatures(){
   $("featureList").replaceChildren();
   for(const f of features){
@@ -88,6 +104,8 @@ function settings(){
   const pre=$("precondition").value;
   const s={marks,material:$("material").value,engine:$("engine").value,extra:extraCases(),protected:lockedCells,
     multigrid:pre==="auto"?undefined:pre==="mg"};
+  const pad=features.find(f=>f.padDepth);
+  if(pad)s.endPads={depth:pad.padDepth,fraction:pad.pairFraction};
   for(const key of ["fixed","loaded","direction","force","steps","res"])s[key]=+$(key).value;
   return {...s,...materials[s.material],fraction:+$("fraction").value/100};
 }
@@ -292,7 +310,7 @@ function accept(grid,bytes,label,detected=[]){
     if(same)features.forEach((f,i)=>f.on=previous[i]?.on??f.on);
   }
   $("scanConfirmed").checked=false;
-  showFeatures();
+  syncPads();
   $("pitch").value=Math.floor(100*Math.min(g.h/2,.36))/100;
   clear();finish();info();redraw();view.reset();
   $("radius").value=+fmt(g.h*3,3);
@@ -445,6 +463,7 @@ async function start(){
   };
   $("inputs").oninput=e=>{
     if(e.target.id==="scanConfirmed"){info();buttons();return;}
+    if(e.target.id==="padDepth" && g)syncPads();
     $("scanConfirmed").checked=false;
     if(e.target.id==="res")return;
     clear();info();redraw();tell("Inputs changed. Generate to recalculate.");

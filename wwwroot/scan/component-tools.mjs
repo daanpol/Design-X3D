@@ -9,11 +9,14 @@ const primary='#36c8b3', secondary='#ff9550';
 export function operationHistory(history) {
   const ops=history.operations||[], last=ops.at(-1);
   $('changeSummary').hidden=!last;
+  $('assemblyParent').hidden=!history.parent;
   $('assemblyParent').textContent=last?'← Parent revision':'← Edit fits';
   $('assemblyParent').href='?case='+history.parent+(last?(last.command.kind==='start'?'':'&view=parts'):'&view=features');
   $('assemblyNote').textContent=history.baseKind && history.baseKind!=='valve'
     ? 'Manual reconstruction. Check inferred faces against the scan before using the result.'
     : 'Exterior reconstruction. Hidden joints are estimates. Check passages in Section.';
+  if (history.baseKind==='shells')
+    $('assemblyNote').textContent='Closed scan shells fitted independently. Coaxial matches suggest possible mates. Verify contact and clearance.';
   if (!last) return;
   $('editHistory').open=false;
   const list=$('revisionList');

@@ -29,7 +29,7 @@ def describe(plan):
 
 def save_components(folder,metadata,audit,extras):
     sc = export(folder,dict(kind='components'),FC)
-    report = dict(kind='components',parent=(folder/'parent.txt').read_text().strip(),
+    report = dict(kind='components',parent=(folder/'parent.txt').read_text().strip() if (folder/'parent.txt').exists() else None,
                   fields={},groups=[],solidcraft=sc,nativeHash=digest(folder/'model.FCStd'),**extras)
     if sc=='imported':
         report['scHash'] = digest(folder/'model.sc')
@@ -91,6 +91,14 @@ def history(folder,src,mode):
                 raise ValueError('Reference checksum mismatch.')
             shutil.copyfile(root/file,folder/file)
     else:
+        if 2<=cleanup['components']<=32 and not bad:
+            from shell_fit import fit_assembly
+            result = fit_assembly(folder,src,(q,t),cleanup['span'])
+            if result:
+                audit,extra = result
+                save(folder/'plan.json',dict(kind='components'))
+                save_components(folder,metadata,audit,extra)
+                return
         plan = infer(q,t,cleanup['span']) if cleanup['components']==1 else None
         if plan is None:
             plan = references(q,t,cleanup['span'])
@@ -159,6 +167,9 @@ def history(folder,src,mode):
     sc = export(folder,plan,FC)
     save(folder/'cage.json',[])
     report = describe(plan)
+    if plan['kind']=='stack':
+        from shell_fit import stock
+        report['stock'] = stock(plan)
     if plan['kind']=='joint':
         # Show even an arbitrarily oriented scan side-on, with the boss upright.
         report['frame'] = dict(rotation=np.asarray(plan['axes']).T.tolist(),translation=plan['origin'])

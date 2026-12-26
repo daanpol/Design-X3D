@@ -164,7 +164,10 @@ export function protection(g,items){
       const p=g.xyz[i],x=base[0]+(p[0]+.5)*h,y=base[1]+(p[1]+.5)*h,z=base[2]+(p[2]+.5)*h;
       const along=x*a+y*b+z*c;
       if(f.type==="plane"){
-        if(Math.abs(along)<=1.05*h)mask[i]=1;
+        // For a dimensioned pad, include cells intersecting its inner boundary.
+        // Unlike a one-layer contact, its physical depth survives grid changes.
+        if(f.padDepth ? along>=-h && along<f.padDepth+.5*h*(Math.abs(a)+Math.abs(b)+Math.abs(c))-1e-8 :
+           Math.abs(along)<=1.05*h)mask[i]=1;
       }else if(along>=f.low-h&&along<=f.high+h&&x*x+y*y+z*z-along*along<=(f.radius+Math.max(1.15*h,.30*f.radius))**2)mask[i]=1;
     }
   }

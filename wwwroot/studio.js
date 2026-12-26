@@ -168,6 +168,8 @@ function describe(){
     b.goal==="surface"?"Compare the base solid with three blend radii. Recheck each surface and rank by normal turning.":"Compare three solid designs. Refine near the movement limit with up to two extra trials."][v]);
   put("machineNote",b.machine==="mill"?"One +Z setup · 20 mm reach. Screens column gaps only.":"Fully dense members. Example travel limits. Check supports and feature sizes separately.");
   put("locks",num(m.locks)+" locked cells · "+fmt(100*m.locks/m.g.xyz.length)+"% of source. Locked at every autonomy level.");
+  if(m.s.endPads)put("locks",$("locks").textContent+" Both "+m.s.endPads.depth+" mm end pads require "+
+    fmt(m.s.endPads.fraction*100,2)+"% of CAD volume.");
   if(b.goal==="gallery")put("policy",v===2?"Explore 20 layouts or develop four variations. Each distinct solid gets a fresh FEA. Allow about 1 GB of local storage for a full study. Stop to pause.":"Solve one layout per step. Choose a solid to verify or continue through the remaining designs.");
   if(b.goal==="frontier")put("policy",v===2?"Search five families, fit and adjust a cage, then check the recommended STL with NGSolve. Stop to pause.":"Advance one topology or finish at a time. Review the frontier and request the independent check on your selection.");
   if(b.goal==="frontier"&&b.organic&&v===2)put("policy","Evolve the starting cage for up to six trials. Check the first and last wraps with NGSolve. Stop to pause.");
@@ -902,7 +904,7 @@ async function start(){
   $("report").onclick=guard(()=>{
     const {g,s,features}=seed;
     const source={name:seed.sourceName,url:seed.sourceUrl,scan:seed.scan,dims:g.dims,origin:g.origin,pitch:g.h,features,s};
-    download("design-review.json",JSON.stringify({version:"0.36",source,project:p},(k,v)=>k==="preview"||k==="flags"?undefined:v,2),"application/json");
+    download("design-review.json",JSON.stringify({version:"0.56",source,project:p},(k,v)=>k==="preview"||k==="flags"?undefined:v,2),"application/json");
   });
   $("send").onclick=()=>task(handoff);
   await select(p.selected?.id,p.selected?.itemId,false,!!(demo==="gallery"||p.selected?.browse));

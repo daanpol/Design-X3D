@@ -2,7 +2,7 @@
 
 **Drop in a scan. Select a part. Give the workbench a design brief. Inspect a lighter replacement in place, trace every change and test the predictions on a bench.**
 
-v0.55 connects a reconstructed body to the structural workspace. All numerical targets below are prospective. The project still needs the two independent fixtures, complete end-to-end trials, final verification and bench protocol.
+v0.56 reconstructs two new synthetic scans and rejects the impossible brief. Family search on these fixtures, final mechanical verification, reassembly and bench testing remain ahead.
 
 ## What counts as a successful demonstration
 
@@ -26,6 +26,44 @@ Fixture A is a synthetic instrument boom. Use a solid 160 × 40 × 32 mm rectang
 - The infeasible variant demands 95% mass reduction while retaining both full pads. The two pads alone occupy 7.5% of the blank. Reject that brief before simulation and report the bound.
 
 Fixture B exercises a different mechanical family, a bolted support in a multi-part assembly with a removable part and protected bore interfaces. Freeze its measured geometry, mating conditions, process, loads and numerical criteria separately before searching. Demonstrate the same workflow without fixture-specific UI code. The paused vehicle study and private scans are excluded from both benchmarks.
+
+## Frozen tests and current evidence
+
+Fixture A is the boom above. Its scan has 12,800 triangles, Gaussian coordinate noise with σ = 0.014 mm, seed 54673 and translation (17.25, −8.5, 31.125) mm. Fixture B is a bolted support with 26,496 triangles, σ = 0.006 mm, seed 41921, extrinsic XYZ rotation (13, −27, 34) degrees and translation (−52, 29, 44) mm. Noise is applied once per shared vertex and triangle order is shuffled. Both are complete, synthetic surfaces. They do not model occlusion, missing edges or systematic scanner bias.
+
+![Recovered support and both fasteners, exploded along their measured axes](scan-assembly.png)
+
+**Fixture B brief, fixed before search.** The 108 × 46 × 14 mm support has two Ø10.5 mm mounting holes and one central Ø14 mm sleeve bore. Two Ø10 mm shanks with Ø16 mm heads are separate neighbours. Preserve full-depth annular interfaces with a minimum 3 mm radial band at all bores. Keep the original poses, plate envelope, bore and pad surfaces to 0.10 mm and no interference. Check that the radial gap at each mouth stays within 0.10 mm of 0.25 mm. Keep the original 0.30 mm head clearance within 0.10 mm. Do not model preload or threaded contact. This is a geometric assembly and an idealised structural fixture.
+
+Clamp the two outer cylindrical bore walls. Use uniform traction on the centre sleeve wall with separate resultants of 250 N along scanner −Z and 150 N along scanner +Y. Use the same linear material, manufacturing and solver quality requirements as A. Target at least 15% lower plate mass, at most 15% increased displacement versus each solver's baseline in each case, an absolute maximum of 0.15 mm and the same 50 MPa percentile ceiling. Count the removable plate only. Keep the neighbouring parts unchanged.
+
+### Reproduce the reconstruction
+
+Use the [local tool setup](../CLAUDE.md#tool-setup). From the repository root with the host running, point the generator at a new directory. It will refuse to overwrite a previous test.
+
+```powershell
+$py = (Resolve-Path .work/fea/Scripts/python.exe).Path
+$port = 5230
+$caseRoot = ".work/challenge-$(Get-Date -Format yyyyMMddHHmmss)"
+& $py tools/scan_challenge.py $caseRoot
+node tools/test_scan_challenge.cjs $port "$caseRoot/inputs"
+# Use the two local revision IDs printed by the browser test.
+& $py tools/score_scan_challenge.py "$caseRoot/held-out/boom.json" ".work/surface/$boomId"
+& $py tools/score_scan_challenge.py "$caseRoot/held-out/bolted.json" ".work/surface/$assemblyId"
+```
+
+The independent generator uses explicit surface grids and circular profiles. Only the noisy binary STL crosses the API. The reference meshes, poses and labels stay outside the job. The scorer checks source and export hashes, assigns reference bodies by minimum total centre distance and samples point-to-triangle distance in both directions in the original scanner coordinates. It does not adjust registration. This is a sampled surface check, not a continuous error bound. Reference cylinders are tessellated. The separate bore check uses analytic nominal positions and radii at both ends.
+
+| Recovered part | Larger of the two sampled maxima | Absolute volume error vs reference mesh |
+| --- | ---: | ---: |
+| Boom | 0.0299 mm | 0.122% |
+| Support | 0.0143 mm | 0.051% |
+| Fastener at local −X | 0.0318 mm | 0.036% |
+| Fastener at local +X | 0.0157 mm | 0.010% |
+
+Values are rounded up. The recovered boom is 553.634 g at the specified density versus 552.960 g nominal. The largest sum of bore-end centre error and radius error is 0.0025 mm. Both matched radial gaps display as 0.251 mm. All three assembly pairs passed interference checks. SolidCraft rebuilt the single boom parametrically and imported the assembly. The editable assembly history is in FreeCAD.
+
+The initial assembly run returned reference surfaces only. Fitting each closed shell independently recovered all three. At 6 mm per end the boom pads require 7.50% of the reconstructed CAD volume. Both Manual and Auto rejected 95% saving before any solver worker started. No performance number for a replacement is implied by these checks.
 
 ## Milestones
 

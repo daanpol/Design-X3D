@@ -1,4 +1,4 @@
-# Scan to CAD · v0.55
+# Scan to CAD · v0.56
 
 [Open Scan to CAD](http://127.0.0.1:5230/scan/) · [Surface Lab](http://127.0.0.1:5230/surface/)
 
@@ -53,6 +53,12 @@ The part layout is a hypothesis. The nominal interfaces have small modelling gap
 - **FreeCAD** retains grouped construction features, **STEP** contains the assembly, and **SolidCraft**, when available, imports the solids. **Parts ZIP** contains one STEP and one STL per component and a JSON manifest with checksums and fit statistics. **Part STL** downloads just the selected solid. All exports stay in the original scanner coordinates. The local revision directory also contains `parts/`, `parts.zip` and the fitted `assembly.json` profile.
 - Use `view=segments`, `view=parts` or `view=support` with the case URL. The viewer remembers `spread` (0–100), `part` (one-based) and `solo=1`. Append `&play=1` to replay the split on opening.
 
+## Fit separate closed shells
+
+A scan containing 2–32 separate closed shells can enter **Solids** directly. Each must support an independent section fit. This path handles prismatic parts, stepped round bodies and holes. The worker sorts by descending measured volume, fits each shell in scanner coordinates, builds one FreeCAD tree with a dimension sheet per component and verifies the native, STEP and mesh outputs. It checks distances in both directions separately for every shell and requires agreement in volume within 1%. A failed shell returns the scan to the existing reference or cleanup workflow. This method cannot separate touching, fused or partly missing shells by itself.
+
+Pick a component. The review describes possible shaft and bore pairs using the fitted diameters, overlap and apparent radial clearance. These are geometric suggestions. The exploded view withdraws matched stepped bodies toward their shoulders. Verify the true interfaces before assigning loads. See [the two noisy examples](scan-redesign.md#frozen-tests-and-current-evidence).
+
 ## Edit individual solids
 
 Try it on the **Reconstruct sample mount** example. Choose **Open in component workshop**, then **Edit solids**. For an existing assembly open **Solids** and select a component first. The workshop accepts checked single bodies and reconstructed assemblies. Open references and raw triangle patches still need a solid reconstruction.
@@ -78,6 +84,8 @@ A bore only modifies the selected part. The wall check samples nine rings at 24 
 3. Review the interface list. A manual bore protects a cylindrical region. A split face protects its coplanar grid layer. Internal faces of rejoined halves are removed from the list. An inherited bore across a join cannot automatically cut through the newly joined body. Review the joined area manually. Inferred candidates can be toggled. Arbitrary CAD details such as an edited fillet do not yet map to exact structural locks.
 4. Fixed and loaded faces both start on **Brush only**. Paint patches with **Fix** and **Load**, or select appropriate end faces. Enter the actual material, direction and load. Confirm the settings. Missing or overlapping supports and loads disable generation and workspace transfer. A changed input requires a new review.
 5. **Open in workspace** saves the checked input, source metadata, marks and features to the local browser project. Choose **Open scan** to inspect the exact parent and **Input STL** to retrieve the geometry. The project report includes local identifiers and design data. Keep it private.
+
+For a plain rectangular solid use **Lock both ends** to reserve two full pads along its longest fitted axis. The depth is a user input. The grid conservatively protects intersecting cells. The workspace also checks the physical pad volume against the requested mass target before solving. For separate fitted shells, inspect the bore list and proposed mates. Actual contact, preload and load direction still need a design brief.
 
 The handoff keeps the original scanner coordinates. It does not certify the physical load case, interface accuracy after smoothing, or final assembly fit. See the [v0.60 goals](scan-redesign.md).
 

@@ -1,4 +1,6 @@
-# Design X3D · v0.55
+# Design X3D · v0.56
+
+[Recover a multi-part scan](docs/scan-history.md#fit-separate-closed-shells), check proposed mating bores and review a design brief before simulation. [Reproduce the two noisy scan benchmarks](docs/scan-redesign.md#frozen-tests-and-current-evidence).
 
 [From scan to structural design](docs/scan-history.md#redesign-a-reconstructed-part). Select one body in Scan to CAD, carry the checked geometry and revision into Topology, review interfaces and loads, then open a saved project. See the [v0.60 engineering challenge](docs/scan-redesign.md) for the next milestones and predeclared benchmark.
 

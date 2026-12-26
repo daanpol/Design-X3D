@@ -83,6 +83,10 @@
           <label class="line">Force (N)<span class="line"><input id="force" type="number" min=".01" max="1000000" step="any" value="500" required><select id="direction" aria-label="Force direction"></select></span></label>
           <div id="cases"></div>
           <button type="button" id="addCase">+ Add load case</button>
+          <div id="endPads" hidden>
+            <label class="line" for="padDepth">Lock both ends · mm<input id="padDepth" type="number" step="any" min="0" value="0" required></label>
+            <p id="padInfo"></p>
+          </div>
           <details id="interfaces">
             <summary id="featureCount">Interface protection</summary>
             <p>Inferred from geometry. Review each candidate before solving. Plane locks cover the full coplanar layer.</p>

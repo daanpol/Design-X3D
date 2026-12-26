@@ -81,6 +81,12 @@ export function edit({g,zones,s,features},i,face,radius,pad){
 
 export function preflight(m,b){
   if(!Number.isInteger(b.steps)||b.steps<1||b.steps>100)return "Choose a positive number of topology iterations, up to 100.";
+  if(m.s.endPads && b.save>100*(1-m.s.endPads.fraction)+1e-8){
+    const required=100*m.s.endPads.fraction;
+    return "Infeasible brief. The two "+m.s.endPads.depth+" mm pads require "+required.toFixed(2)+
+      "% of the original solid. This target leaves "+Number((100-b.save).toFixed(3))+
+      "%. Both pads stay locked. Reduce the saving target to leave room for the connecting structure.";
+  }
   if(m.s.voids&&Math.round(m.g.xyz.length*b.keep/100)>m.g.xyz.length-m.s.voids.reduce((a,x)=>a+x,0))
     return "Not enough space after cuts. Lower Initial keep or reduce the new stroke.";
   const preset=machines[b.machine];

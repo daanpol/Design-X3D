@@ -57,6 +57,17 @@ export function assemblyPanel(model,viewer,render,params,build) {
   const rows=[];
   const canvas=$('canvas');
   const span=model.mesh.box.span;
+  // A cylindrical body in a bore should withdraw towards its shoulder.
+  // Compute this visual offset separately from the original scanner mesh.
+  const travel=parts.map(part=>{
+    const shank=part.cylinders?.find(c=>c.mate && !c.cut);
+    const shoulder=shank && part.cylinders.find(c=>!c.cut && c.radius>shank.radius);
+    if(!shoulder) return part.direction;
+    const axis=new T.Vector3(...shank.axis);
+    const head=new T.Vector3(...shoulder.center).sub(new T.Vector3(...shank.center));
+    const side=Math.sign(axis.dot(head));
+    return side ? axis.multiplyScalar(side*Math.max(span*.38,2.1*shank.half)).toArray() : part.direction;
+  });
   const threshold=+a.limit.toFixed(2);
   // Keep the colours of untouched parts stable as positional IDs shift.
   const ops=model.meta.history.operations||[];
@@ -131,7 +142,7 @@ export function assemblyPanel(model,viewer,render,params,build) {
     for (const mesh of items) {
       const id=mesh.userData.face;
       mesh.visible=solo ? id===selected : !!id || !t;
-      if (id) mesh.position.set(...parts[id-1].direction).multiplyScalar(solo ? 0 : t);
+      if (id) mesh.position.set(...travel[id-1]).multiplyScalar(solo ? 0 : t);
     }
     parent.updateMatrixWorld(true);
     $('amount').textContent=solo ? 'Isolated' : spread.value+'%';
@@ -160,7 +171,10 @@ export function assemblyPanel(model,viewer,render,params,build) {
     if (part) {
       $('partInfo').style.setProperty('--swatch',palette(selected));
       $('partTitle').textContent=part.name;
-      $('partNote').textContent=part.note;
+      const mates=(part.cylinders||[]).filter(f=>f.mate);
+      $('partNote').textContent=mates.length ?
+        mates.map(f=>'Ø'+(f.radius*2).toFixed(2)+' mm '+(f.cut?'bore':'shaft')+' ↔ '+parts[f.mate-1].name+
+        ' · '+f.clearance.toFixed(3)+' mm radial gap').join(' / ') : part.note;
       $('partStats').textContent=part.count.toLocaleString('en-US')+' CAD triangles · '+part.badEdges+' bad edges\n'+
         part.samples.toLocaleString('en-US')+' scan matches · '+part.median.toFixed(2)+' mm median\n'+
         (part.near*100).toFixed(1)+'% of CAD area within '+threshold+' mm';

@@ -19,9 +19,7 @@ def placement(spec):
     return App.Placement(V(*spec['origin']),App.Rotation(m))
 
 
-def build(folder):
-    spec = json.loads((folder/'plan.json').read_text())
-    doc = App.newDocument('Reconstruction')
+def features(doc,spec):
     sheet = doc.addObject('Spreadsheet::Sheet','Dimensions')
     sheet.Label = '01  |  Dimensions'
     for i,text in enumerate(('Parameter','Value','Origin')):
@@ -41,7 +39,7 @@ def build(folder):
         sheet.set('C'+row,'Manual edit' if field.get('edited') else 'Fitted to scan')
     doc.recompute()
     def ref(name):
-        return 'Dimensions.'+name
+        return sheet.Name+'.'+name
     def total(keys):
         return ' + '.join(map(ref,keys)) or '0 mm'
     def item(kind,label):
@@ -281,6 +279,13 @@ def build(folder):
     for group,tip in tips:
         for obj in group.Group:
             obj.Visibility = obj==tip
+    return tips,sheet,visible
+
+
+def build(folder):
+    spec = json.loads((folder/'plan.json').read_text())
+    doc = App.newDocument('Reconstruction')
+    tips,_,visible = features(doc,spec)
     names = [(g.Name,o.Name) for g,o in tips]
     doc.saveAs(str(folder/'model.FCStd'))
     App.closeDocument(doc.Name)

@@ -77,6 +77,11 @@ export function manualLocks(scan) {
 
 export function reviewedFeatures(scan,detected) {
   const locks=manualLocks(scan);
+  for (const h of (scan.cylinders||[]).filter(f=>f.cut && f.through)) {
+    locks.push({type:'bore',axis:h.axis,center:h.center,radius:h.radius,low:-h.half,high:h.half,
+      through:true,on:true,mate:h.mate,clearance:h.clearance,
+      name:h.mate?'Bore ↔ part '+h.mate+' · '+h.clearance.toFixed(3)+' mm radial gap':'Fitted bore'});
+  }
   const rest=detected.filter(f=>!locks.some(l=>{
     if (l.type!==f.type || Math.abs(dot(l.axis,f.axis))<.99999) return false;
     const d=plus(l.center,f.center,-1), z=dot(d,l.axis);
@@ -126,6 +131,7 @@ export async function structuralSource(params) {
     coordinates:'scanner',sourceHash:report.sourceHash,assemblyHash:a.meshHash,
     stepHash:body?.stepHash||a.sha256,meshHash:body?await hash(bytes):a.meshHash,
     bounds:box,volume:body?.volume??a.volume,triangles:mesh.indices.length/3,operations,
+    stock:body?.stock??h.stock,cylinders:body?.cylinders,
     parent:h.parent,fields:h.fields,lineage:part?lineage(operations,a.solids,part):[]};
   check(scan.volume>0 && box.size.every(x=>x>0 && Number.isFinite(x)),'Invalid component dimensions.');
   return {bytes,scan};

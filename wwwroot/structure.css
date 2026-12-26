@@ -4,6 +4,9 @@
 #scanSource span,#scanSource a{color:var(--teal);font-size:13px;font-weight:600}
 #scanSource strong{margin:5px 0;font-size:16px}
 #scanSource small,#reviewScan p{font-size:12px;line-height:1.55}
+#endPads{border-top:1px solid #d6e0e0;margin-top:12px}
+#padDepth{width:85px}
+#padInfo{font-size:12px;margin:0 0 12px;color:#516766}
 #reviewScan{padding:10px 12px;border-radius:8px;background:#e6f5f2;margin:14px 0}
 #reviewScan p{margin:0 0 7px}
 #reviewScan input{width:auto;margin:0 5px 0 0}
