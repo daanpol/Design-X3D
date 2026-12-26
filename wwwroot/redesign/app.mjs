@@ -1,3 +1,4 @@
+import {details,loadCheck,verify} from './check.mjs';
 import {structuralSource} from '../scan/structural-source.mjs';
 import {read} from '../projects.mjs';
 import {materials,machines} from '../studio.mjs';
@@ -55,7 +56,7 @@ function controls(){
   $('add').disabled=b.loads.length>=4;
   $('familyLabel').hidden=b.autonomy!=='manual';
   $('genLabel').hidden=b.autonomy==='auto';
-  const n=stock.holes.length?4:3;
+  const n=stock.holes.length?6:3;
   const scope=b.autonomy==='manual'?'One selected family':b.autonomy==='guided'?n+' families in one generation':
     'Three generations × '+n+' families';
   put('scope',scope+'. Loads and limits are user inputs. The scan provides no operating loads.');
@@ -93,6 +94,12 @@ async function preview(i){
   const version=++token;
   selected=i;
   const r=rows[i];
+  $('verify').disabled=busy||!i||!r?.fea;
+  details($('check'),r?.comparison,spec);
+  if(!busy&&rows.length){
+    if(r?.comparison)summary(r);
+    else finish();
+  }
   links();
   put('title',names[r?.family||'base']);
   put('counter',i?'Generation 0'+(r.generation+1)+'   /   '+fmt(r.saving)+'% saved':'Source   /   Recovered CAD');
@@ -102,7 +109,7 @@ async function preview(i){
   if(r){
     const d=decision(r,rows[0],spec);
     el.append(tag('div',d.issues.join(' · ')||(r.fea?
-      (i?'Preliminary limits met. Two-solver verification pending.':'Reference for each load case.'):'Waiting for the WebGPU solve…'),d.issues.length?'warn':'good'));
+      (i?r.comparison?'See the independent structural check below.':'Preliminary limits met. Two-solver verification pending.':'Reference for each load case.'):'Waiting for the WebGPU solve…'),d.issues.length?'warn':'good'));
     if(r.fea){
       for(const [j,c] of r.fea.cases.entries()){
         const [n,a]=spec.loads[j];
@@ -137,13 +144,15 @@ function render(){
       r.fea?fmt(Math.max(...r.fea.cases.map(c=>c.maxMove)),6):'—',
       i&&d.rise?fmt(Math.max(...d.rise))+'%':'—',r.fea?fmt(Math.max(...r.fea.cases.map(c=>c.p99)),3):'—'])
       tr.append(tag('td',val));
-    tr.append(tag('td',d.status,d.issues.length?'warn':i&&r.fea?'good':''));
+    const failed=r.comparison&&!r.comparison.structural;
+    tr.append(tag('td',failed?'Rejected':r.comparison?.structural&&!d.issues.length?'FEA limits met':d.status,
+      failed||d.issues.length?'warn':i&&r.fea?'good':''));
     tr.onclick=()=>{stop();preview(i);};
     $('rows').append(tr);
   }
 }
 function report(){
-  return {version:'0.57',state:'Screening only',scan,stock,project:project&&{id:project.id,version:project.version},
+  return {version:'0.58',state:'Simulation only',scan,stock,project:project&&{id:project.id,version:project.version},
     studies,spec,material:materials[spec.material],machine:machines[spec.machine],selected,
     rows:rows.map(r=>({...r,...decision(r,rows[0],spec)}))};
 }
@@ -203,9 +212,46 @@ async function run(){
     const loc=new URL(location.href);
     if(!project&&studies.every(s=>s.replay))loc.searchParams.set('replay',studies.map(s=>s.replay).join(','));
     else loc.searchParams.delete('replay');
+    loc.searchParams.delete('checks');
     history.replaceState(null,'',loc);
-  }finally{busy=false;$('fields').disabled=false;render();}
+  }finally{busy=false;$('fields').disabled=false;render();$('verify').disabled=!selected||!rows[selected]?.fea;}
 }
+async function verifySelected(){
+  const index=selected,r=rows[index];
+  if(busy||!r?.fea||!index)return;
+  stop();
+  busy=true;
+  $('fields').disabled=$('verify').disabled=true;
+  render();
+  try{
+    await verify({scan,stock,rows,spec,studies,bytes,index,progress:info});
+  }catch(e){r.comparison={error:e.message};}
+  finally{
+    busy=false;
+    $('fields').disabled=false;
+    render();
+    await preview(index);
+    const loc=new URL(location.href);
+    if(loc.searchParams.has('replay')){
+      const ids=rows.filter(row=>row!==r&&row.comparison?.id).map(row=>row.comparison.id);
+      if(r.comparison?.id)ids.push(r.comparison.id);
+      if(ids.length)loc.searchParams.set('checks',ids.join(','));
+      else loc.searchParams.delete('checks');
+      history.replaceState(null,'',loc);
+    }
+    summary(r);
+    save();
+    $('check').scrollIntoView({block:'nearest'});
+  }
+}
+
+function summary(r){
+  const c=r.comparison;
+  if(c?.structural&&decision(r,rows[0],spec).issues.length)info('The refined analysis met its numerical limits. The earlier screen still has unresolved issues.',true);
+  else if(c?.structural)info('Both solvers met the numerical limits. Review assembly fit and process access before considering a build.');
+  else info('Independent check rejected. '+(c?.error||c?.issues?.join(' · ')||'Incomplete data.'),true);
+}
+
 async function start(){
   if(params.has('project')){
     $('back').href='../studio.html?project='+encodeURIComponent(params.get('project'));
@@ -237,7 +283,7 @@ async function start(){
     const k=a.indexOf(Math.max(...a))*2;
     for(const i of [k,k+1])$('role').add(new Option(axes[i],i));
   }
-  for(const name of plate?['rails','waist','channel','shoulders']:['spar','twin','flange'])
+  for(const name of plate?['rails','waist','channel','shoulders','steps','swept']:['spar','twin','flange'])
     $('family').add(new Option(names[name],name));
   const index=scan.cylinders?.findIndex(c=>c.cut&&!c.mate);
   const settings={role:plate?Math.max(index??0,0):+$('role').value,lock:plate?3:6,saving:plate?15:30,rise:plate?15:5,
@@ -250,7 +296,13 @@ async function start(){
   if(restore){
     ({rows,stock,studies,spec,selected}=saved);
     setup(spec);
+    if(params.has('checks')&&params.has('replay')&&!project){
+      const ids=params.get('checks').split(',');
+      if(ids.length>rows.length-1)throw Error('Too many comparison records.');
+      for(const id of ids)selected=await loadCheck(id,scan,rows,studies);
+    }
     render();finish();
+    if(rows[selected]?.comparison)summary(rows[selected]);
   }else{
     setup(settings);
     spec=getBrief();
@@ -262,6 +314,7 @@ async function start(){
   $('brief').onsubmit=e=>{e.preventDefault();run().catch(e=>info(e.message,true));};
   $('add').onclick=()=>{addCase();change();};
   $('fit').onclick=view.fit;
+  $('verify').onclick=verifySelected;
   for(const name of ['locks','cut'])$(name).onclick=()=>{
     const active=$(name).getAttribute('aria-pressed')!=='true';
     $(name).setAttribute('aria-pressed',active);

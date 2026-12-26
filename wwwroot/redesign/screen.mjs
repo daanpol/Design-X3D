@@ -1,5 +1,5 @@
 import {readStl} from '../mesh.js';
-import {voxelise,dirs,lookup} from '../volume.mjs';
+import {voxelise,dirs,lookup,grid,connected,neighbours} from '../volume.mjs';
 import {materials} from '../studio.mjs';
 import {problem} from '../elastic.mjs';
 import {gpuSolver} from '../elastic-gpu.mjs';
@@ -14,6 +14,34 @@ export function localMesh(bytes,{axes,center}){
     }
   }
   return mesh;
+}
+
+// Both STEP files contain exact cylinders. Independently tessellated copies
+// can straddle different voxel centres. Sample the shared analytic walls
+// inside the checked interface rings only, and bound every changed sample.
+export function registeredGrid(input,stock,brief){
+  if(!stock.holes.length)return {grid:input,corrected:0,depth:0};
+  const {origin,h,dims}=input;
+  let corrected=0,depth=0;
+  const result=grid(dims,origin,h,(x,y,z,k)=>{
+    const original=input.cells[k]>=0;
+    for(const hole of stock.holes){
+      const dx=origin[0]+(x+.5)*h-hole.xy[0];
+      const dy=origin[1]+(y+.5)*h-hole.xy[1];
+      const d=Math.hypot(dx,dy)-hole.radius;
+      if(d>brief.lock)continue;
+      if(original!==(d>=0)){
+        depth=Math.max(depth,Math.abs(d));
+        corrected++;
+        if(depth>.025)throw Error('CAD and sleeve grid disagree by more than 0.025 mm.');
+      }
+      return d>=0;
+    }
+    return original;
+  });
+  if(corrected&&connected(neighbours(result),new Uint8Array(result.xyz.length).fill(1)).includes(0))
+    throw Error('A sleeve disconnected after analytic sampling.');
+  return {grid:result,corrected,depth};
 }
 
 export function fixtures(g,{holes},spec){
@@ -52,7 +80,7 @@ export async function screen({bytes,stock,brief,res}){
   const mesh=localMesh(bytes,stock);
   const h=Math.max(...stock.size)/res;
   const frame={h,origin:stock.size.map(s=>-.5*h*Math.round(s/h))};
-  const g=voxelise(mesh,res,500000,false,frame);
+  const {grid:g,corrected,depth}=registeredGrid(voxelise(mesh,res,500000,false,frame),stock,brief);
   const patches=fixtures(g,stock,brief);
   const [force,direction]=brief.loads[0];
   const p=problem(g,{...materials[brief.material],force,direction,localAxes:stock.axes},patches);
@@ -78,7 +106,7 @@ export async function screen({bytes,stock,brief,res}){
         throw Error('Inconclusive WebGPU solution.');
       cases.push({maxMove,peak,p99,relative,imbalance,peakAt:scanner(at,stock.center),reaction:net});
     }
-    return {solver:gpu.label,res,h:g.h,cells:p.n,dims:g.dims,areas:patches.areas,
+    return {solver:gpu.label,res,corrected,depth,h:g.h,cells:p.n,dims:g.dims,areas:patches.areas,
       fixedFaces:patches.supports.length,loadFaces:patches.loads.length,cases};
   }finally{gpu.close();}
 }

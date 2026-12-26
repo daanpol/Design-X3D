@@ -41,7 +41,7 @@ const host='http://127.0.0.1:'+port;
       await p.click('#report');
       const report=JSON.parse(await fs.readFile(await (await saved).path(),'utf8'));
       assert.equal(report.scan.revision,id);
-      assert.equal(report.rows.length,assembly?5:4);
+      assert.equal(report.rows.length,assembly?7:4);
       const sols=report.rows.slice(1);
       assert.equal(new Set(sols.map(r=>r.stepHash)).size,sols.length);
       for(const row of sols){
@@ -51,7 +51,7 @@ const host='http://127.0.0.1:'+port;
         assert.ok(row.fea.cases.every(c=>c.imbalance<.01&&c.relative<=.001));
         assert.ok(['Rejected','Needs verification'].includes(row.status));
       }
-      assert.equal(sols.filter(r=>r.status==='Needs verification').length,assembly?1:0);
+      assert.equal(sols.filter(r=>r.status==='Needs verification').length,assembly?3:0);
       assert.ok(new URL(p.url()).searchParams.has('replay'));
       console.log(p.url());
       const another=await browser.newPage();

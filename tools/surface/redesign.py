@@ -11,7 +11,7 @@ from component_model import require,Unsupported
 MATERIALS={'al':2.7,'ti':4.43,'steel':7.85,'pla':1.24}
 MACHINES={'powder':('al ti steel',[250,250,300]),'h2d':('pla',[325,320,325]),
           'creatbot':('pla',[1000]*3),'mill':('al ti steel pla',[250,150,80])}
-FAMILIES={'beam':['spar','twin','flange'],'plate':['rails','waist','channel','shoulders']}
+FAMILIES={'beam':['spar','twin','flange'],'plate':['rails','waist','channel','shoulders','steps','swept']}
 
 
 def plan(source,brief,root):

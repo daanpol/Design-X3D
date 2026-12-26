@@ -100,6 +100,31 @@ class History:
         tool.Placement=App.Placement(V(*p),App.Rotation(Z,axis))
         self.cut(tool)
 
+    def tapered_corner(self,x,y,start,end,half,H):
+        # Intersection of a sloping cut and a flat land. The land keeps
+        # material right to the original end of the component.
+        sx=math.copysign(1,x)
+        sy=math.copysign(1,y)
+        d=abs(y)-half
+        diagonal=self.add('Box','Taper')
+        length=2*(abs(x)+abs(y))
+        diagonal.Length=diagonal.Width=2*length
+        diagonal.Height=H+2
+        n=V(sx*d,sy*(end-start),0)
+        n.normalize()
+        origin=V(sx*end,sy*half,-H/2-1)-V(-n.y,n.x,0)*length
+        diagonal.Placement=App.Placement(origin,App.Rotation(Z,math.degrees(math.atan2(n.y,n.x))))
+        land=self.add('Box','EndLand')
+        land.Length=2*abs(x)+4
+        land.Width=d+2
+        land.Height=H+4
+        land.Placement=App.Placement(V(-abs(x)-2,half if y>0 else y-2,-H/2-2),App.Rotation())
+        tool=self.add('Common','TaperLimit')
+        tool.Base=diagonal
+        tool.Tool=land
+        diagonal.Visibility=land.Visibility=False
+        self.cut(tool)
+
     def corner(self,x,y,d,H):
         side=math.copysign(1,x)
         top=math.copysign(1,y)
@@ -150,9 +175,72 @@ def beam(tree,stock,lock,wall,family,amount):
 def plate(tree,stock,lock,wall,family,amount):
     L,W,H=stock['size']
     holes=sorted(stock['holes'],key=lambda h:h['xy'][0])
+    if family=='swept':
+        # Start from a dimensionless side profile. Scale each inset from
+        # the end face by the same factor to keep the specified cut volume.
+        half=.56*wall
+        rows=[(.34*L/2,W/2),(.59*L/2,.78*W/2),(.80*L/2,.48*W/2),(.87*L/2,half)]
+        area=sum((L-x-u)*(y-v)/2 for (x,y),(u,v) in zip(rows,rows[1:]))
+        factor=amount/(4*H*area)
+        contour=[(L/2-factor*(L/2-x),y) for x,y in rows]
+        check(contour[0][0]>wall and L/2-contour[-1][0]>wall and rows[-2][1]>half+wall,
+              'Too little space to fit a swept shoulder and solid end land.')
+        for sign in (-1,1):
+            for top in (-1,1):
+                points=contour+[(L/2+1,half),(L/2+1,W/2+1),(contour[0][0]-1,W/2+1)]
+                profiles=[]
+                for z in (-H/2-1,H/2+1):
+                    pp=[V(sign*x,top*y,z) for x,y in points]
+                    profile=tree.add('Feature','ShoulderProfile')
+                    profile.Shape=Part.makePolygon(pp+pp[:1])
+                    profile.Visibility=False
+                    profiles.append(profile)
+                tool=tree.add('Loft','SweptShoulder')
+                tool.Sections=profiles
+                tool.Solid=tool.Ruled=True
+                tree.cut(tool)
+        return dict(contour=contour,land=2*half)
+    if family=='steps':
+        # Leave the web between supports intact as far as possible. Each
+        # outboard cut first stops outside the end sleeve, then steps over it.
+        half=wall*.55
+        lands=[]
+        for sign,hole in zip([-1,1],[holes[0],holes[-1]]):
+            r=hole['radius']+max(wall,lock)+.12
+            edge=sign*hole['xy'][0]+r
+            roof=abs(hole['xy'][1])+r
+            area=amount/(4*H)
+            check(W/2-roof>wall,'Insufficient room above the end sleeves.')
+            width=min(L/2-edge,.72*area/(W/2-half))
+            edge=L/2-width
+            start=edge-(area-width*(W/2-half))/(W/2-roof)
+            check(width>=wall and W/2-roof>wall and edge-start>wall and start>wall,
+                  'Insufficient space for stepped end lands.')
+            for y in [-1,1]:
+                tree.box('EndTrim',(edge if sign>0 else -L/2-1,half if y>0 else -W/2-1,-H/2-1),
+                         (width+1,W/2-half+1,H+2))
+                tree.box('Relief',(start if sign>0 else -L/2-1,roof if y>0 else -W/2-1,-H/2-1),
+                         (L/2-start+1,W/2-roof+1,H+2))
+            lands.append(dict(outer=edge,inner=start,roof=roof,width=2*half))
+        return dict(lands=lands)
     if family=='shoulders':
         d=math.sqrt(amount/(2*H))
-        check(min(L,W)-2*d>wall,'Corner cuts would meet at the edge.')
+        if min(L,W)-2*d<=wall:
+            half=.8*wall
+            span=W/2-half
+            area=amount/(4*H)
+            tail=.42*(L/2-max(abs(h['xy'][0]) for h in holes))
+            end=L/2-tail
+            start=end-2*(area/span-tail)
+            check(start>wall and end-start>wall and tail>wall,'Taper leaves inadequate material.')
+            for sign in (-1,1):
+                for top in (-1,1):
+                    for h in holes:
+                        x,y=h['xy']
+                        clearance=((end-sign*x)*span+(half-top*y)*(end-start))/math.hypot(span,end-start)
+                        check(clearance-h['radius']>=max(lock,wall),'Taper would enter a protected ring.')
+                    tree.tapered_corner(sign*L/2,top*W/2,start,end,half,H)
+            return dict(start=start,end=end,land=2*half)
         for x in (-L/2,L/2):
             for y in (-W/2,W/2):
                 check(all((abs(x-h['xy'][0])+abs(y-h['xy'][1])-d)/math.sqrt(2)-h['radius']>=max(wall,lock)

@@ -2,7 +2,7 @@
 
 **Drop in a scan. Select a part. Give the workbench a design brief. Inspect a lighter replacement in place, trace every change and test the predictions on a bench.**
 
-v0.57 generates solid alternatives for both synthetic scans, screens them on WebGPU and rejects the impossible brief. Independent mechanical verification, reassembly and bench testing remain ahead.
+v0.58 checks finished candidates on two grids in WebGPU and two curved meshes in NGSolve. The original boom missed its target. The supplemental B30 support met the numerical limits. Reassembly, process checks and physical validation remain open.
 
 ## What counts as a successful demonstration
 
@@ -73,7 +73,7 @@ Manual runs one family. Guided runs every family at one depth. Auto compares thr
 
 A Studio project with unmodified rectangular stock, opposite ends and one common load patch can also start a search. It carries the selected machine, material, saving, motion limit, loads and end-pad depth. Locked pads stay read-only. Incompatible edits, custom tool envelopes, brushes or unsupported fixtures stop the handoff. A new search never overwrites the Studio project.
 
-The loopback replay URL points to local browser-reported measurements and generated revisions. A JSON comparison, native FreeCAD history and individual STEP/STL files are available. The recovered STEP is the base of each history. Boxes, cylinders and loft operations remain editable. Loft section wires have editable placements and stored dimensions. Original scan fitting history stays on the source revision. Current wall checks use construction dimensions. Finite-element refinement, tool and support access, exact assembly verification and independent checks remain necessary.
+The loopback replay URL points to local browser-reported measurements and generated revisions. A JSON comparison, native FreeCAD history and individual STEP/STL files are available. The recovered STEP is the base of each history. Boxes, cylinders and loft operations remain editable. Loft section wires have editable placements and stored dimensions. Original scan fitting history stays on the source revision. Current wall checks use construction dimensions. Use the verification action below for refinement and independent FEA. Check tool and support access, fit and physical performance separately.
 
 To rerun the two browser studies with the synthetic revision IDs above and hardware WebGPU in Chrome, use the same local server and Playwright installation.
 
@@ -101,6 +101,34 @@ The boom used 80 cells along its length (2.0004 mm pitch). The support used 108 
 ## Additional support challenge
 
 Before running a stronger support trial, freeze **B30** on the same scan, revision, assembly, three 3 mm ring locks, two full-bore traction cases, displacement ceiling, stress, equilibrium, refinement, solver agreement and manufacturing checks as B. Require **at least 30%** plate mass reduction and **at most 5%** displacement increase in each load case for both solvers. Compute both changes against the unmodified recovered plate. Preserve A and B as scored above, including the boom shortfall. No result from another fixture can turn A into a pass.
+
+## Two-solver verification
+
+Choose a candidate and **Verify with both solvers**. The first table keeps the initial, inexpensive screen. The second reports the refined comparison. Expand the details for reactions, sample counts and peak stress locations. The download includes every case and both mesh levels. Reload the local URL with `replay` and `checks` to review the same evidence. Files must remain on the loopback host.
+
+- WebGPU solves the reopened STEP tessellations with trilinear H8 elements, centre stress and maximum nodal motion. Use 120 and 160 cells along the boom and 162 and 216 across the support. Exact cylinders from the registered bores replace STL sampling inside the protected rings. Count every correction and reject changes over 0.025 mm. The initial comparison caught differing staircases at a single support. At 216 cells the corrected baseline and design both had 4,536 fixed and 3,136 loaded faces. Correcting 84 and 56 boundary samples respectively moved the inclusion boundary by at most 0.00095 mm.
+- NGSolve 6.2.2608 independently reopens each STEP in Netgen OCC. It identifies fixture faces by area and centroid. The load is uniform over the curved or planar CAD patch in the original scanner direction. The quadratic tetrahedral mesh has second-order geometry and two target maximum sizes (longest span divided by 26 and 38). Check CAD volume, patch area and equilibrium. Sample motion at the ten quadratic nodes per element, stress at the barycentre, with integrated element volume for P99.
+- For each baseline and candidate and every case, compute the absolute relative change from the previous mesh using the fine value as denominator. Compare fine-grid WebGPU values relative to fine-grid NGSolve. The mass, displacement change, absolute motion, P99, reaction imbalance, refinement and solver agreement gates remain in force. A failed gate rejects the result. Solver agreement on P99 does not imply a converged local maximum.
+- Motion below is in mm, P99 and maximum von Mises stress in MPa. Each pair is −Z then +Y. The peak is the highest sampled value for either load. Look in the report for the individual locations. A and B have separate baseline geometries.
+
+| Solid | Solver | Motion | Rise | P99 | Peak |
+| --- | --- | --- | --- | --- | ---: |
+| A baseline | WebGPU | 0.037044 / 0.014593 | — | 3.862 / 1.879 | 5.827 |
+| A baseline | NGSolve | 0.037026 / 0.014555 | — | 3.779 / 1.841 | 4.493 |
+| A hollow spar | WebGPU | 0.041900 / 0.016706 | 13.11% / 14.48% | 4.009 / 1.942 | 5.981 |
+| A hollow spar | NGSolve | 0.041664 / 0.016577 | 12.53% / 13.89% | 3.834 / 1.897 | 5.560 |
+| B baseline | WebGPU | 0.001068 / 0.000401 | — | 1.421 / 0.579 | 4.078 |
+| B baseline | NGSolve | 0.001035 / 0.000392 | — | 1.365 / 0.562 | 2.644 |
+| B corners | WebGPU | 0.001085 / 0.000406 | 1.56% / 1.32% | 1.498 / 0.604 | 4.161 |
+| B corners | NGSolve | 0.001050 / 0.000397 | 1.52% / 1.32% | 1.428 / 0.588 | 2.971 |
+| B30 first taper | WebGPU | 0.001129 / 0.000419 | 5.65% / 4.64% | 1.637 / 0.646 | 4.369 |
+| B30 first taper | NGSolve | 0.001094 / 0.000410 | 5.74% / 4.58% | 1.562 / 0.630 | 2.958 |
+| B30 swept | WebGPU | 0.001113 / 0.000415 | 4.20% / 3.49% | 1.607 / 0.639 | 4.289 |
+| B30 swept | NGSolve | 0.001078 / 0.000405 | 4.16% / 3.37% | 1.559 / 0.622 | 2.831 |
+
+**A remains rejected.** The 30.06% lighter hollow spar exceeded the motion limit for both cases and solvers. B with clipped corners met the numerical limits at 15.03% saving. The first B30 taper missed the 5% motion limit on both solvers. A stepped cut was worse. After inspecting the strain energy near the supported ends, a search over tapered profiles retained a wider shoulder next to the fixed bores. Six variants at equal mass were screened with NGSolve. Their worst increases were 4.55%, 4.44%, 4.42%, 4.20%, 4.10% and 4.19%. The last browser run used a dimensionless profile scaled from the fitted stock and requested volume. Reproduce it from the support part with 30% saving, 5% rise and the original B cases and limits, Guided, generation 02, **Swept shoulders**.
+
+**B30 numerical result.** The swept design reduced mass from 175.525 to 122.815 g (30.03%). The finest grids contained 520,492 / 363,804 WebGPU elements and 8,699 / 5,868 tetrahedra for baseline / replacement. No protected ring volume loss was measured on STEP readback. The largest displacement and P99 disagreements across both solids were 3.29% and 4.14%. The highest design stresses were 4.289 MPa on WebGPU and 2.831 MPa on NGSolve, near the same fixed bore. These point samples differ substantially and require review. The percentile check alone cannot determine local safety, fatigue or strength. This is a supplemental benchmark on a known fixture, separate from the original A target.
 
 ## Milestones
 

@@ -1,4 +1,6 @@
-# Design X3D · v0.57
+# Design X3D · v0.58
+
+[Verify finished designs with WebGPU and NGSolve](docs/scan-redesign.md#two-solver-verification). The synthetic support met the supplemental 30% mass and 5% motion targets in simulation. The original boom missed its motion target. Inspect the cases, refinements and stress differences before drawing conclusions about the part.
 
 [Compare lighter solids](docs/scan-redesign.md#search-the-checked-solid). Select a recovered rectangular blank or bored plate in Scan to CAD, confirm the locks and loads, then replay native FreeCAD alternatives with WebGPU displacement and stress screens. [Review the measured shortfalls](docs/scan-redesign.md#first-webgpu-screen) before choosing a design for verification.
 

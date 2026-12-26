@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><a class="brand" href="/">D<span>×</span>3D</a><a href="/scan/" id="back">← Scan to CAD</a><b>Solid search</b><span id="revision"></span><small>LOCAL · 0.57</small></header>
+<header><a class="brand" href="/">D<span>×</span>3D</a><a href="/scan/" id="back">← Scan to CAD</a><b>Solid search</b><span id="revision"></span><small>LOCAL · 0.58</small></header>
 <main>
 <aside>
 <form id="brief">
@@ -44,11 +44,12 @@
 <div class="bottom between"><div class="key"><i></i>Fixed <i></i>Loaded</div><div id="size"></div><div class="buttons" id="exports"></div></div>
 </div>
 <div id="status" role="status">Reading the registered source…</div>
-<div class="panel compare"><div class="between"><h2>Generation replay</h2><div class="buttons"><button id="play" disabled>▶ Replay</button><button id="report" disabled>Report ↓</button></div></div>
+<div class="panel compare"><div class="between"><h2>Generation replay</h2><div class="buttons"><button id="verify" disabled>Verify with both solvers</button><button id="play" disabled>▶ Replay</button><button id="report" disabled>Report ↓</button></div></div>
 <div class="scroll"><table><thead><tr><th>Solid</th><th>Mass · g</th><th>Saved</th><th>Motion · mm</th><th>Worst rise</th><th>P99 · MPa</th><th>Screen</th></tr></thead><tbody id="rows"></tbody></table></div>
 <div id="detail"></div>
 </div>
-<footer>Linear elastic screening only. Acceptance requires independent FEA, refinement, fit and manufacturing checks.</footer>
+<div id="check" class="panel compare" hidden></div>
+<footer>Linear elastic simulations. Review all failures, manufacturing constraints and fit. Physical validation remains open.</footer>
 </section>
 </main>
 <script type="module" src="app.mjs"></script>

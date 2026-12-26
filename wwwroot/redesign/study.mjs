@@ -2,7 +2,7 @@ import {machines} from '../studio.mjs';
 import {hash} from '../surface/geometry.mjs';
 
 export const names={base:'Recovered solid',spar:'Hollow spar',twin:'Twin cell',flange:'Open I-section',
-  rails:'Twin rails',waist:'Scalloped waist',channel:'Side channels',shoulders:'Clipped corners'};
+  rails:'Twin rails',waist:'Scalloped waist',channel:'Side channels',shoulders:'Clipped corners',steps:'Stepped ends',swept:'Swept shoulders'};
 export const axes=['−X','+X','−Y','+Y','−Z','+Z'];
 export function url(id,file){
   if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id))throw Error('Invalid local revision.');

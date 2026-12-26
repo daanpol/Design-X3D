@@ -61,6 +61,15 @@ td:last-child{font-weight:550}
 #detail{font-size:13px}
 #detail p{margin:4px 0;font-variant-numeric:tabular-nums}
 .good{color:var(--a)}
+#verify:enabled{color:var(--a);border-color:#367c76}
+#check{margin-top:12px}
+#check tr{cursor:auto}
+#check .warn{color:var(--orange)}
+#check .good{color:var(--a)}
+#check summary{font-size:13px;color:var(--a);cursor:pointer}
+#check td,#check th{padding:7px 5px}
+.compare>.between{flex-wrap:wrap}
+.compare .buttons{flex-wrap:wrap}
 footer{margin:11px 3px}
 @media(max-width:1050px){main{grid-template-columns:280px minmax(0,1fr)}section{padding:12px}aside{padding:12px}.bottom{flex-wrap:wrap}.compare{padding:11px}#size{display:none}}
 @media(max-width:760px){main{display:flex;flex-direction:column}aside{order:2}header{gap:10px;padding:0 12px}header small,#revision{display:none}.top{flex-wrap:wrap;left:10px}.top .buttons{margin-left:auto}.bottom{left:10px;right:10px}.key{font-size:11px}.buttons a{padding:6px}.stage{height:365px}}
