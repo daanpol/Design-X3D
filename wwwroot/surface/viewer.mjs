@@ -152,6 +152,8 @@ export function createViewer(canvas, action) {
     high,
     activePatch,
     inspection,
+    scanOverlay = false,
+    treatments = [],
     showLocks = true,
   }) {
     clear();
@@ -197,14 +199,29 @@ export function createViewer(canvas, action) {
           polygonOffsetUnits: 1,
         });
     const hard =
-      ['prismatic', 'multi'].includes(stud.meta.mode) &&
+      ['prismatic', 'multi', 'history'].includes(stud.meta.mode) &&
       mode !== 'subd' &&
       !values &&
-      surface.indices.length < 300000;
-    if (mode === 'step' && hard)
+      (surface.indices.length < 300000 || (stud.meta.mode === 'history' && mode === 'step' && surface.indices.length < 750000));
+    if (mode === 'step' && hard && surface.indices.length < 300000)
       group.add(new T.LineSegments(new T.EdgesGeometry(g, 32), new T.LineBasicMaterial({ color: 0x254557 })));
     body = new T.Mesh(hard ? sharpNormals(g) : g, mat);
+    if (treatments.length && hard) {
+      // Ranges address non-indexed triangles on the reimported STEP.
+      const colors = body.geometry.attributes.color;
+      for (const g of treatments) {
+        const color = new T.Color(g.finish === 'fillet' ? '#ff803d' : '#2de2ce');
+        for (const [lo, hi] of g.ranges)
+          for (let j = lo * 3; j < hi * 3; j++) colors.setXYZ(j, color.r, color.g, color.b);
+      }
+    }
     group.add(body);
+    if (scanOverlay) {
+      group.add(new T.Mesh(geom(stud.mesh), new T.MeshBasicMaterial({
+        color: 0xff8c4a, transparent: true, opacity: .38, depthWrite: false,
+        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, side: T.DoubleSide,
+      })));
+    }
     if (mode === 'source' && surface.faults) {
       for (const [name, color] of [
         ['open', 0xff653f],

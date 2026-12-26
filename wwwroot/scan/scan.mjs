@@ -1,0 +1,302 @@
+import { readStl } from '../mesh.js';
+import { bounds, hash } from '../surface/geometry.mjs';
+import { createViewer } from '../surface/viewer.mjs';
+
+const $ = id => document.getElementById(id);
+const viewer = createViewer($('canvas'), () => {});
+const fmt = x => (+x).toLocaleString('en-US', { maximumFractionDigits: 3 });
+const validId = id => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
+const job = id => '/surface-api/' + id + '/';
+const sample = 'mount.stl';
+let model, mode = 'source', wire = false, running, ready;
+const views = [...document.querySelectorAll('[data-view]')];
+const tools = ['drop', 'example', 'open', 'fresh', 'library'];
+
+function render(next = mode) {
+  mode = next;
+  if (!model) return;
+  if (model.id) history.replaceState({}, '', '?case=' + model.id + '&view=' + mode);
+  const delta = mode === 'delta';
+  const max = model.meta.audit?.forward.p95 * 1.2 || .001;
+  viewer.show({
+    state: { mesh: model.cleaned || model.mesh }, stud: model, showLocks: false,
+    mode: ['compare','edges'].includes(mode) ? 'step' : mode, scanOverlay: mode === 'compare',
+    treatments: mode === 'edges' ? (model.meta.audit.surfaceHints || model.meta.history.groups.filter(g => g.ranges)) : [],
+    low: 0, high: max, wire,
+  });
+  for (const b of views) b.setAttribute('aria-pressed', b.dataset.view === mode);
+  $('legend').hidden = !delta;
+  $('edgeKey').hidden = mode !== 'edges';
+  const hints = model.meta.audit?.surfaceHints;
+  $('edgeKey').firstElementChild.textContent = hints ? '● Round candidate' : '● Fillet';
+  $('edgeKey').lastElementChild.textContent = hints ? '● Bevel candidate' : '● Chamfer';
+  $('max').textContent = fmt(max) + ' mm +';
+  $('wire').setAttribute('aria-pressed', wire);
+}
+
+function preview(bytes) {
+  if (bytes.byteLength < 134 || bytes.byteLength > 25000084) throw Error('Choose a binary STL with 1 to 500,000 triangles.');
+  const mesh = readStl(bytes);
+  if (!mesh.positions.every(v => Number.isFinite(v) && Math.abs(v) <= 1e7)) throw Error('Invalid STL coordinates.');
+  mesh.box = bounds(mesh.positions);
+  if (mesh.box.span < .01) throw Error('The scan is too small. Export the STL in millimetres.');
+  return { mesh, bytes, meta: { mode: 'history' } };
+}
+
+function caption(text, label) {
+  $('type').textContent = label;
+  $('name').textContent = text;
+  $('size').textContent = model.mesh.box.size.map(x => x.toFixed(1)).join(' × ') + ' mm';
+}
+
+function message(text = '') {
+  $('alert').textContent = text;
+  $('alert').hidden = !text;
+}
+
+async function task(label, fn) {
+  if (running) return;
+  message();
+  running = new AbortController();
+  const start = performance.now(), clock = setInterval(() => {
+    $('clock').textContent = Math.floor((performance.now() - start) / 1000) + ' s';
+  }, 500);
+  $('clock').textContent = '0 s';
+  $('task').textContent = label;
+  $('busy').hidden = false;
+  tools.forEach(id => $(id).disabled = true);
+  $('edit').inert = true;
+  try {
+    await fn(running.signal);
+  } catch (e) {
+    message(e.name === 'AbortError' ? 'Cancelled. Your previous result is unchanged.' : e.message);
+    if (model) {
+      render();
+      viewer.fit();
+    }
+  } finally {
+    clearInterval(clock);
+    running = null;
+    $('busy').hidden = true;
+    tools.forEach(id => $(id).disabled = !ready);
+    $('edit').inert = false;
+    changed();
+  }
+}
+
+async function get(path, signal, json = false) {
+  const r = await fetch(path, { signal, cache: 'no-store' });
+  if (!r.ok) throw Error('Local scan file unavailable. Drop the original scan again.');
+  return json ? r.json() : r.arrayBuffer();
+}
+
+async function convert(bytes, signal, method = 'history', edits = null) {
+  if (!ready) throw Error('Start Design X3D with the local Python and FreeCAD tools.');
+  const headers = { 'X-Design-Run': '1' };
+  const path = '/surface-api/convert?mode=' + method + '&quads=1200';
+  if (edits) headers['Content-Type'] = 'application/json';
+  const response = await fetch(path + (edits ? '&parent=' + model.id : ''), {
+    method: 'POST', headers, body: edits ? JSON.stringify(edits) : bytes, signal,
+  });
+  if (!response.ok) throw Error((await response.text()).slice(0, 260) || 'Conversion failed.');
+  const { id } = await response.json();
+  await openRevision(id, signal, bytes, !!edits);
+}
+
+async function openRevision(id, signal, bytes, keepCamera = false) {
+  if (!validId(id)) throw Error('Unknown local revision.');
+  const url = job(id);
+  const meta = await get(url + 'report.json', signal, true);
+  if (meta.mode !== 'history') throw Error('This revision belongs in Surface Lab.');
+  const [original, cleaned, cad, distance] = await Promise.all([
+    bytes || get(url + 'source.stl', signal), get(url + 'cleaned.stl', signal),
+    meta.history && get(url + 'cad.stl', signal), meta.history && get(url + 'distance.bin', signal),
+  ]);
+  if (await hash(original) !== meta.sourceHash || await hash(cleaned) !== meta.cleanHash ||
+      (cad && (await hash(cad) !== meta.audit.meshHash || distance.byteLength !== meta.vertices * 4)))
+    throw Error('Revision hashes or sample count disagree. Drop the scan again.');
+  signal.throwIfAborted();
+  const current = preview(original);
+  model = { ...current, id, meta, cleaned: readStl(cleaned), cad: cad && readStl(cad), distance: new Float32Array(distance) };
+  const frame = meta.history?.frame;
+  if (frame) {
+    // Orient only the display buffers. Exports retain their native frames.
+    const r = frame.rotation, t = frame.translation;
+    for (const { positions: p } of [model.mesh, model.cad, model.cleaned]) {
+      for (let i = 0; i < p.length; i += 3) {
+        const x = p[i] - t[0], y = p[i+1] - t[1], z = p[i+2] - t[2];
+        for (let j = 0; j < 3; j++) p[i+j] = x*r[0][j] + y*r[1][j] + z*r[2][j];
+      }
+    }
+    model.mesh.box = bounds(model.mesh.positions);
+  }
+  const requested = new URLSearchParams(location.search);
+  const desired = requested.get('case') === id ? requested.get('view') : null;
+  history.replaceState({}, '', '?case=' + id);
+  report();
+  const fallback = !cad ? 'cleaned' : meta.status === 'partial' ? 'compare'
+    : meta.history.groups.some(g => g.ranges?.length) ? 'edges' : 'step';
+  render(views.some(b => !b.hidden && b.dataset.view === desired) ? desired : fallback);
+  if (!keepCamera) viewer.fit();
+}
+
+function report() {
+  const { id, meta: m } = model, h = m.history, a = m.audit, c = m.cleanup;
+  $('intro').hidden = true;
+  $('result').hidden = $('modes').hidden = false;
+  $('details').scrollTop = 0;
+  const hasEdges = a?.surfaceHints?.length || h?.groups.some(g => g.ranges?.length);
+  views.forEach(b => b.hidden = b.dataset.view === 'edges' ? !hasEdges : !h && !['source','cleaned'].includes(b.dataset.view));
+  const names = { review: 'Review fit', partial: 'Partial recovery', solid: 'Solid checked', library: 'Exact scan match', edited: 'Edited revision', cleaned: 'Mesh only' };
+  const state = names[m.status];
+  caption(h?.title || 'Cleaned mesh', a ? a.solids + (a.solids === 1 ? ' SOLID  /  ' : ' SOLIDS  /  ') + a.faces + ' CAD FACES' : 'CLEANED SCAN');
+  $('state').textContent = state.toUpperCase();
+  $('state').style.color = ['partial','review','cleaned'].includes(m.status) ? '#ffad7c' : '';
+  $('title').textContent = h?.title || 'Cleaned mesh';
+  $('note').textContent = ({
+    partial: 'Only cylindrical regions could be fitted. These open surfaces are references. The remainder of the scan needs manual modelling.',
+    solid: 'One closed solid passed STEP readback and sampled fit checks. Verify inferred dimensions on the part.',
+    edited: 'A new revision was built from your edits. Distances still refer to the original scan.',
+    library: 'Reused prior CAD for this exact scan. ' + (h?.note || ''),
+    review: 'The solid reopened, but the input or fit needs review. Compare both surfaces before using it.',
+  })[m.status] || m.reason;
+  $('stats').replaceChildren();
+  function stat(label, value) {
+    const cell = document.createElement('div'), key = document.createElement('small'), val = document.createElement('b');
+    key.textContent = label;
+    val.textContent = value;
+    cell.append(key,val);
+    $('stats').append(cell);
+  }
+  if (a) {
+    stat('Scan → CAD · P95', fmt(a.forward.p95) + ' mm');
+    stat('CAD → scan · P95', fmt(a.reverse.p95) + ' mm');
+  }
+  stat('Triangles removed', fmt(c.removed));
+  stat('Max smoothing', fmt(c.movement) + ' mm');
+  $('inspect').href = '../surface/?' + (h ? 'case=' : 'cleaned=') + id;
+  $('fresh').hidden = m.status !== 'library';
+  $('parent').hidden = !h?.parent;
+  if (h?.parent) $('parent').href = '?case=' + h.parent;
+  $('report').href = job(id) + 'report.json';
+  $('downloads').replaceChildren();
+  function link(label, name) {
+    const a = document.createElement('a');
+    a.textContent = label + ' ↓';
+    a.href = job(id) + name;
+    a.download = 'DX3D-' + id.slice(0,8) + '-' + name;
+    $('downloads').append(a);
+  }
+  if (h) {
+    link('FreeCAD', 'model.FCStd');
+    if (h.scHash) link('SolidCraft', 'model.sc');
+    link('STEP', 'model.step');
+  }
+  link('Clean STL', 'cleaned.stl');
+  $('scNote').textContent = ({
+    parametric: 'SolidCraft · Editable timeline and named parameters.',
+    imported: 'SolidCraft · Imported solids. Edit feature history in FreeCAD.',
+    surfaces: 'Open surfaces · Edit dimensions in FreeCAD.',
+    unavailable: 'Install SolidCraft CLI to enable .sc export.',
+    failed: 'SolidCraft round trip failed. The .sc file was withheld.',
+  })[h?.solidcraft] || 'Cleaned geometry retains open scan boundaries.';
+  $('history').textContent = h ? h.kind === 'library' ? 'Saved components' : 'Feature history' : '';
+  const count = Object.keys(h?.fields || {}).length;
+  $('count').textContent = count ? count + ' parameters' : '';
+  $('controls').hidden = !count;
+  $('tree').replaceChildren();
+  const ordered = [...(h?.groups || [])].sort((a,b) => Number(!!b.finish) - Number(!!a.finish));
+  for (const [i,g] of ordered.entries()) {
+    if (!g.keys.length) {
+      const row = document.createElement('div');
+      row.className = 'part';
+      row.textContent = g.title;
+      $('tree').append(row);
+      continue;
+    }
+    const group = document.createElement('details'), summary = document.createElement('summary');
+    group.open = !i || (i < 3 && !!g.finish) || g.keys.some(k => h.fields[k].edited);
+    if (g.finish) summary.className = g.finish;
+    summary.textContent = g.title;
+    group.append(summary);
+    for (const k of g.keys) {
+      const f = h.fields[k], label = document.createElement('label'), input = document.createElement('input');
+      input.type = 'number';
+      input.step = 'any';
+      input.required = true;
+      input.min = f.signed ? -100000 : .001;
+      input.max = f.unit === 'deg' ? 360 : 100000;
+      input.name = k;
+      input.title = k;
+      input.defaultValue = +f.value.toFixed(4);
+      label.append(f.label,input,f.unit);
+      group.append(label);
+    }
+    $('tree').append(group);
+  }
+}
+
+function changed() {
+  const edits = {};
+  for (const input of document.querySelectorAll('#tree input')) {
+    const diff = input.valueAsNumber !== Number(input.defaultValue);
+    input.classList.toggle('changed', diff);
+    if (diff) edits[input.name] = input.valueAsNumber;
+  }
+  $('revise').disabled = !!running || !ready || !Object.keys(edits).length || !$('edit').checkValidity();
+  return edits;
+}
+
+function start(file) {
+  task('Recovering CAD', async signal => {
+    if (file?.size > 25000084) throw Error('Choose an STL up to 500,000 triangles.');
+    const data = file ? await file.arrayBuffer() : await get(sample,signal);
+    const src = preview(data);
+    viewer.show({ state: src, stud: src, mode: 'source', showLocks: false });
+    viewer.fit();
+    await convert(data, signal, $('library').checked ? 'history' : 'fresh');
+  });
+}
+
+$('edit').oninput = changed;
+$('edit').onreset = () => setTimeout(changed);
+$('edit').onsubmit = e => {
+  e.preventDefault();
+  const edits = changed();
+  if (!$('revise').disabled) task('Checking revision', signal => convert(model.bytes, signal, 'history', edits));
+};
+$('open').onclick = $('drop').onclick = () => $('file').click();
+$('file').onchange = e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (file) start(file);
+};
+$('example').onclick = () => start();
+$('fresh').onclick = () => task('Fitting scan', signal => convert(model.bytes, signal, 'fresh'));
+$('cancel').onclick = () => running?.abort();
+$('fit').onclick = () => viewer.fit();
+$('wire').onclick = () => { wire = !wire; render(); };
+for (const b of views) b.onclick = () => render(b.dataset.view);
+window.ondragover = e => {
+  e.preventDefault();
+  $('cover').hidden = !!running;
+};
+window.ondragleave = e => { if (!e.relatedTarget) $('cover').hidden = true; };
+window.ondrop = e => {
+  e.preventDefault();
+  $('cover').hidden = true;
+  if (e.dataTransfer.files.length !== 1) return message('Drop one binary STL at a time.');
+  start(e.dataTransfer.files[0]);
+};
+
+window.addEventListener('resize', () => requestAnimationFrame(() => viewer.fit()));
+await task('Opening scan', async signal => {
+  ready = (await get('/surface-api/status',signal,true)).history;
+  $('local').textContent = ready ? '●  Local processing  ·  Files stay on this PC' : 'FreeCAD and Python are required on the local server.';
+  const id = new URLSearchParams(location.search).get('case');
+  if (id) return openRevision(id,signal);
+  model = preview(await get(sample,signal));
+  caption('Flanged mount', 'SAMPLE SCAN');
+  render();
+  viewer.fit();
+});

@@ -17,7 +17,8 @@ bounds=shape.BoundBox
 span=float(sys.argv[2])
 deflection=max(.001, span*0.00012)
 multi=(folder/'regions.json').exists()
-mesh=MeshPart.meshFromShape(Shape=shape,LinearDeflection=deflection,AngularDeflection=.14,Relative=False,Segments=multi)
+library = (folder/'plan.json').is_file() and json.loads((folder/'plan.json').read_text()).get('kind')=='library'
+mesh=MeshPart.meshFromShape(Shape=shape,LinearDeflection=deflection,AngularDeflection=.14,Relative=False,Segments=multi or library)
 if not 0<mesh.CountFacets<=1500000:
     raise ValueError('STEP tessellation outside the supported range')
 mesh.write(str(folder/'cad.stl'))
@@ -31,6 +32,24 @@ closed=bool(solids) and all(s.isClosed() and s.isValid() for s in solids) and su
 data=dict(freecad='.'.join(FreeCAD.Version()[:3]),valid=shape.isValid(),closed=closed,solids=len(solids),
           faces=len(faces),volume=sum(abs(s.Volume) for s in solids) if closed else None,area=shape.Area,
           cylinders=cylinders,deflection=deflection,triangles=mesh.CountFacets)
+if library and mesh.countSegments()==len(faces):
+    # These are surface-type hints, not reconstructed history for an imported assembly.
+    groups = {'fillet':[], 'chamfer':[]}
+    for i,f in enumerate(faces):
+        u,v,a,b = f.ParameterRange
+        s = f.Surface
+        kind = None
+        if isinstance(s, Part.Toroid) and s.MinorRadius < span*.025:
+            kind = 'fillet'
+        if isinstance(s, Part.Cylinder) and s.Radius < span*.012 and v-u<3.2:
+            kind = 'fillet'
+        if isinstance(s, Part.Cone) and .42 < abs(s.SemiAngle) < 1.18 and b-a < span*.025:
+            kind = 'chamfer'
+        if kind:
+            ids = list(mesh.getSegment(i))
+            if ids and ids[-1]-ids[0]+1==len(ids):
+                groups[kind].append([ids[0],ids[-1]+1])
+    data['surfaceHints'] = [dict(finish=k,ranges=r) for k,r in groups.items() if r]
 if multi:
     from seams import audit
     data['regions']=audit(folder,shape,mesh)

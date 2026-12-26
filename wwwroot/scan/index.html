@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scan to CAD · Design X3D</title>
+  <link rel="icon" href="../mark.svg">
+  <link rel="stylesheet" href="scan.css">
+  <script type="module" src="scan.mjs"></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="../"><img src="../mark.svg" width="31" alt=""> DESIGN <b>X3D</b></a>
+    <span class="slash">/</span><strong>Scan to CAD</strong>
+    <a class="lab" href="../surface/">Surface Lab ↗</a>
+    <button id="open" class="hot">＋ New scan</button>
+    <input id="file" type="file" accept=".stl" hidden>
+  </header>
+  <main>
+    <section id="stage">
+      <canvas id="canvas" aria-label="Interactive reconstruction"></canvas>
+      <div id="caption"><div class="eyebrow" id="type">SAMPLE SCAN</div><h1 id="name">Flanged mount</h1>
+        <span id="size"></span></div>
+      <div class="tools"><button id="wire" aria-pressed="false">Wireframe</button><button id="fit">Fit view</button></div>
+      <div id="edgeKey" hidden><span>● Fillet</span> &nbsp; <b>● Chamfer</b></div>
+      <div id="legend" hidden><div></div><span>0</span><span id="max"></span></div>
+      <div id="modes" hidden>
+        <button data-view="source">Scan</button><button data-view="cleaned">Cleaned</button>
+        <button data-view="step">CAD</button><button data-view="edges" hidden>Edges</button><button data-view="compare">Overlay</button><button data-view="delta">Deviation</button>
+      </div>
+      <div id="hint">Drag to orbit · Scroll to zoom · Right-drag to pan</div>
+      <div id="busy" hidden><div class="bar"></div><b id="task">Reconstructing</b><span id="clock"></span><button id="cancel">Cancel</button></div>
+      <div id="cover" hidden>Drop to reconstruct</div>
+    </section>
+    <aside>
+      <div id="alert" role="status" hidden></div>
+      <div id="intro">
+        <div class="eyebrow">01 &nbsp; / &nbsp; LOCAL RECONSTRUCTION</div>
+        <h2>From scan to editable CAD</h2>
+        <p>Drop a scan to clean the mesh, recover features and build a dimensioned model.</p>
+        <button id="drop">
+          <svg width="38" height="38" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4 20v7h24v-7M16 23V4m-8 8 8-8 8 8"/></svg>
+          <strong>Drop a binary STL here</strong><span>Millimetres · Up to 500,000 triangles</span>
+          <b>Choose a file</b>
+        </button>
+        <button id="example">Reconstruct sample mount →</button>
+        <label id="reuse"><input type="checkbox" id="library" checked> Reuse saved CAD for identical scans</label>
+        <div class="rule"></div>
+        <h3>What you can recover</h3>
+        <p>Plates, bores, bosses, fillets, chamfers, stepped shafts and smooth lofts with end caps. Complex scans can yield editable cylindrical surfaces for further modelling.</p>
+        <p>Check the fit before using a result. Missing interiors and assemblies need review.</p>
+        <small id="local">Checking the local CAD tools…</small>
+      </div>
+      <div id="result" hidden>
+        <div id="details">
+          <div class="flex"><span class="eyebrow" id="state"></span><a id="parent" hidden>← Parent</a></div>
+          <h2 id="title"></h2>
+          <p id="note"></p>
+          <div class="stats" id="stats"></div>
+          <div id="actions"><a id="inspect">Surface Lab ↗</a><button id="fresh" hidden>Fit from scratch</button></div>
+          <div class="rule"></div>
+          <div class="flex"><h3 id="history">Feature history</h3><span id="count"></span></div>
+          <form id="edit">
+            <div id="tree"></div>
+            <div class="flex" id="controls"><button type="reset">Reset</button><button id="revise" class="hot" disabled>Build revision</button></div>
+          </form>
+        </div>
+        <section id="exports">
+          <div class="flex"><h3>Export</h3><a id="report" download="scan-report.json">Fit report ↓</a></div>
+          <div id="downloads"></div><small id="scNote"></small>
+        </section>
+      </div>
+    </aside>
+  </main>
+</body>
+</html>

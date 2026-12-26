@@ -1,0 +1,92 @@
+"""Regression cases built independently from FreeCAD geometry, with no supplied fit parameters."""
+from pathlib import Path
+import math
+import unittest
+import subprocess as sp
+from tempfile import TemporaryDirectory
+import numpy as np
+
+from worker import FC, surface
+from scan_fit import clean, infer, write_mesh, references
+from history_model import parameters, revise
+from scan_history import history, read
+
+
+class HistoryTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        temp = TemporaryDirectory()
+        cls.addClassCleanup(temp.cleanup)
+        cls.root = Path(temp.name)
+        sp.run([FC,str(Path(__file__).with_name('history_fixtures.py')),str(cls.root)],check=True)
+        v,f = surface(cls.root/'flange.stl')
+        v += np.random.default_rng(42).normal(0,.009,v.shape)
+        write_mesh(cls.root/'noisy.stl',v,f)
+
+    def plan(self,name):
+        v,f,stats = clean(*surface(self.root/(name+'.stl')))
+        return parameters(infer(v,f,stats['span']))
+
+    def test_rounds_and_bevels(self):
+        for name,expected in [('noisy',[6,1.5,1,1]),('washer',[2.5,1.2]),('bevel',[4]),
+                              ('plate',[]),('spindle',[]),('mount',[9,1.6,2.5,1,1,1,1])]:
+            with self.subTest(name=name):
+                plan = self.plan(name)
+                treatments = plan['finishes']
+                np.testing.assert_allclose([x['size'] for x in treatments],expected,atol=.035)
+                for x,size in zip(treatments,expected):
+                    self.assertEqual(x['type'],'fillet' if size in (2.5,6,9) else 'chamfer')
+
+    def test_sections_and_lofts(self):
+        self.assertEqual(self.plan('plate')['kind'],'stack')
+        self.assertEqual(len(self.plan('spindle')['features']),3)
+        for name in ('horn','oval'):
+            self.assertEqual(self.plan(name)['kind'],'loft')
+
+    def test_planar_open_scan_and_debris(self):
+        v = np.array([[0,0,0],[20,0,0],[0,20,0],[.001,0,2],[0,.001,2],[0,0,2]],float)
+        f = np.array([[0,1,2],[0,1,2],[0,0,1],[3,4,5]])
+        q,t,c = clean(v,f)
+        self.assertEqual(c['removed'],3)
+        self.assertEqual(c['movement'],0)
+        self.assertIsNone(infer(q,t,20))
+        self.assertIsNone(references(q,t,20))
+
+    def test_edits(self):
+        p = self.plan('flange')
+        revise(p,{'Fillet1':7})
+        revise(p,{'Chamfer2':1.7})
+        self.assertEqual(p['fields']['Fillet1']['value'],7)
+        for n in (False,0,-1,math.inf,'100 mm'):
+            with self.assertRaises(ValueError):
+                revise(p,{'Fillet1':n})
+
+    def test_noisy_reopen_and_edit(self):
+        original = self.root/'noisy.stl'
+        for i in range(2):
+            job = self.root/str(i)
+            job.mkdir()
+            (job/'source.stl').write_bytes(original.read_bytes())
+            if i:
+                (job/'plan.json').write_bytes((self.root/'0/plan.json').read_bytes())
+                (job/'parent.txt').write_text('0')
+                (job/'edits.json').write_text('{"Fillet1":7,"Chamfer2":2}')
+            history(job,surface(original),'fresh')
+            report = read(job/'report.json')
+            self.assertEqual(report['status'],'edited' if i else 'solid')
+            self.assertEqual(report['audit']['solids'],1)
+            self.assertTrue(report['audit']['closed'])
+            self.assertTrue((job/'model.FCStd').is_file())
+            sc = report['history']['solidcraft']
+            self.assertIn(sc,['parametric','unavailable'])
+            if sc=='parametric':
+                self.assertTrue((job/'model.sc').is_file())
+            if not i:
+                self.assertLess(report['audit']['forward']['p95'],.03)
+                first = report['audit']['sha256']
+            else:
+                self.assertNotEqual(first,report['audit']['sha256'])
+
+
+if __name__=='__main__':
+    unittest.main()

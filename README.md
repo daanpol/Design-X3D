@@ -1,4 +1,12 @@
-# Design X3D · v0.48
+# Design X3D · v0.49
+
+[Drop a scan](http://127.0.0.1:5230/scan/) · [Recovery methods and checks](docs/scan-history.md)
+
+![Parametric mount with orange fillets and teal chamfers](docs/surface/scan-edges.png)
+
+Drop a binary STL in Scan to CAD or Surface Lab. Inspect the cleaned mesh, compare it with the reconstructed surfaces and edit dimensions in a new revision. For supported machined parts, the local converter writes native FreeCAD and SolidCraft histories. Smooth lofts retain their history in FreeCAD. Open or complex scans may yield partial cylindrical references or just a cleaned mesh.
+
+## Guided segmentation
 
 [Open the vented bonnet](http://127.0.0.1:5230/surface/?case=hood) · [Paint a region and fit a CAD sheet](docs/segmentation.md) · [Local setup](docs/surface.md#optional-local-conversion-on-windows-x64)
 

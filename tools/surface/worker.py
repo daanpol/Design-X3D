@@ -174,9 +174,13 @@ if __name__=='__main__':
     folder=Path(sys.argv[1]).resolve()
     mode=sys.argv[2]
     count=int(sys.argv[3])
-    if not (128<=count<=6000 and mode in ['freeform','prismatic','auto','faceted','trimmed','multi','guided']):
+    if not (128<=count<=6000 and mode in ['freeform','prismatic','auto','faceted','trimmed','multi','guided','history','fresh']):
         raise ValueError('Invalid mode or resolution.')
     src=surface(folder/'source.stl')
+    if mode in ('history','fresh'):
+        from scan_history import history
+        history(folder,src,mode)
+        sys.exit(0)
     if sys.argv[4:]!=['--existing']:
         convert(folder,mode,count)
     finish(folder,src,mode,count)

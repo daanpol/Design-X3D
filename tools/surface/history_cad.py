@@ -1,0 +1,197 @@
+"""Native, dependency-free document. Called only with a server-generated plan."""
+import json
+import sys
+from pathlib import Path
+import FreeCAD as App
+import Part
+import Sketcher
+import PartDesign
+from history_model import order,extent,edge_points
+
+V = App.Vector
+
+
+def placement(spec):
+    m = App.Matrix()
+    for j,row in enumerate(spec['axes'],1):
+        for i,value in enumerate(row,1):
+            setattr(m,'A%d%d'%(i,j),value)
+    return App.Placement(V(*spec['origin']),App.Rotation(m))
+
+
+def build(folder):
+    spec = json.loads((folder/'plan.json').read_text())
+    doc = App.newDocument('Reconstruction')
+    sheet = doc.addObject('Spreadsheet::Sheet','Dimensions')
+    sheet.Label = '01  |  Dimensions'
+    for i,text in enumerate(('Parameter','Value','Origin')):
+        col = 'ABC'[i]
+        sheet.set(col+'1',text)
+        sheet.setColumnWidth(col,(210,130,165)[i])
+    sheet.setBackground('A1:C1',(.15,.26,.34))
+    sheet.setForeground('A1:C1',(1.,1.,1.))
+    for j,(key,field) in enumerate(spec['fields'].items(),2):
+        row = str(j)
+        sheet.set('A'+row,key)
+        sheet.set('B'+row,'=%.9f %s'%(field['value'],field['unit']))
+        sheet.setAlias('B'+row,key)
+        sheet.setBackground('B'+row,(1.,.86,.66) if field.get('edited') else (.77,.93,.9))
+        sheet.set('C'+row,'Manual edit' if field.get('edited') else 'Fitted to scan')
+    doc.recompute()
+    def ref(name):
+        return 'Dimensions.'+name
+    def total(keys):
+        return ' + '.join(map(ref,keys)) or '0 mm'
+    def item(kind,label):
+        obj = doc.addObject(kind,kind.split('::')[-1])
+        obj.Label = label
+        group.addObject(obj)
+        obj.Visibility = False
+        return obj
+    def position(obj,f,z):
+        obj.setExpression('Placement.Base.z',z)
+        for k in ('X','Y'):
+            if k in f:
+                obj.setExpression('Placement.Base.'+k.lower(),ref(f[k]))
+    def add_group(spec,name):
+        g = doc.addObject('App::Part','Component')
+        g.Label = name
+        g.Placement = placement(spec)
+        return g
+    tips = []
+    if spec['kind']=='references':
+        for f in spec['features']:
+            group = add_group(f,f['title'])
+            edge = item('Part::Circle','Measured arc')
+            edge.setExpression('Radius',ref(f['d'])+' / 2')
+            edge.Angle1 = 0
+            edge.setExpression('Angle2',ref(f['sweep']))
+            tip = item('Part::Extrusion','Fitted cylindrical surface')
+            tip.Base = edge
+            tip.DirMode = 'Custom'
+            tip.Dir = V(0,0,1)
+            tip.setExpression('LengthFwd',ref(f['h']))
+            tip.Solid = False
+            tips.append((group,tip))
+    elif spec['kind']=='loft':
+        group = add_group(spec,'02  |  Loft')
+        curves = []
+        for i,f in enumerate(spec['features']):
+            if f['form']=='circle':
+                obj = item('Part::Circle',f['title'])
+                obj.setExpression('Radius',ref(f['d'])+' / 2')
+            else:
+                obj = item('Sketcher::SketchObject',f['title'])
+                spline = Part.BSplineCurve()
+                spline.interpolate(Points=[V(x,y,0) for x,y in f['pts']],PeriodicFlag=True)
+                obj.addGeometry(spline,False)
+            position(obj,f,ref('Rise1')+' * %d / %d'%(i,len(spec['features'])-1))
+            curves.append(obj)
+        tip = item('Part::Loft','Smooth section loft')
+        tip.Sections = curves
+        tip.Solid = True
+        tips.append((group,tip))
+    else:
+        group = add_group(spec,'02  |  Recovered part')
+        tip = None
+        for f in order(spec):
+            z,h = extent(spec,f)
+            offset = total(z)
+            if f['form']=='circle':
+                o = item('Part::Cylinder',f['title'])
+                o.setExpression('Radius',ref(f['d'])+' / 2')
+                position(o,f,offset)
+            else:
+                o = item('Part::Box',f['title'])
+                rot = App.Rotation(V(0,0,1),f['angle'])
+                o.Placement = App.Placement(V(),rot)
+                o.setExpression('Length',ref(f['w']))
+                o.setExpression('Width',ref(f['l']))
+                o.setExpression('Placement.Base.z',offset)
+                for k,dx,dy in zip('XY',rot.multVec(V(1,0,0)),rot.multVec(V(0,1,0))):
+                    base = ref(f[k]) if k in f else '0 mm'
+                    o.setExpression('Placement.Base.'+k.lower(),
+                        '%s - %s * (%.13f) - %s * (%.13f)'%(base,ref(f['w']),dx/2,ref(f['l']),dy/2))
+            o.setExpression('Height',total(h))
+            if tip is None:
+                tip = o
+            else:
+                op = item('Part::Cut' if f['cut'] else 'Part::Fuse',
+                          ('Cut ' if f['cut'] else 'Join ')+f['title'])
+                op.Base,op.Tool = tip,o
+                op.Refine = True
+                tip = op
+        if spec.get('finishes'):
+            doc.recompute()
+            body = item('PartDesign::Body','Edge treatments')
+            base = body.newObject('PartDesign::FeatureBase','Stock')
+            base.BaseFeature = tip
+            # FeatureBase otherwise drops the placement of uncut primitives.
+            base.setExpression('Placement',tip.Name+'.Placement')
+            tip = base
+            for finish in spec['finishes']:
+                doc.recompute()
+                selections = []
+                for p in edge_points(spec,finish):
+                    vertex = Part.Vertex(V(*p))
+                    distance,index = min((e.distToShape(vertex)[0],i)
+                                         for i,e in enumerate(tip.Shape.Edges,1))
+                    if distance>.01:
+                        raise ValueError('Edge pick lost after edit.')
+                    selections.append('Edge%d'%index)
+                rounded = finish['type']=='fillet'
+                feature = body.newObject('PartDesign::Fillet' if rounded else 'PartDesign::Chamfer',
+                                         finish['type'].title())
+                feature.Label = finish['title']
+                feature.Base = (tip,selections)
+                feature.setExpression('Radius' if rounded else 'Size',ref(finish['key']))
+                tip.Visibility = False
+                tip = feature
+            doc.recompute()
+            tip.Visibility = True
+            tip = body
+        tips.append((group,tip))
+    doc.recompute()
+    for group,tip in tips:
+        for obj in group.Group:
+            obj.Visibility = obj==tip
+    names = [(g.Name,o.Name) for g,o in tips]
+    doc.saveAs(str(folder/'model.FCStd'))
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(str(folder/'model.FCStd'))
+    doc.recompute()
+    surfaces = spec['kind']=='references'
+    def validate():
+        if any('Invalid' in o.State for o in doc.Objects):
+            raise ValueError('A history operation did not recompute.')
+        shapes = []
+        for name,obj in names:
+            s = doc.getObject(obj).Shape.copy()
+            if s.isNull() or not s.isValid() or not s.Faces or (not surfaces and len(s.Solids)!=1):
+                raise ValueError('Invalid feature result.')
+            s.Placement = doc.getObject(name).Placement.multiply(s.Placement)
+            shapes.append(s)
+        return Part.makeCompound(shapes) if len(shapes)>1 else shapes[0]
+    shape = validate()
+    if not surfaces:
+        for obj in doc.Objects:
+            if obj.TypeId=='Part::Cut' and obj.Shape.Volume>=obj.Base.Shape.Volume-1e-8:
+                raise ValueError('A cut missed its stock.')
+        shape.check(True)
+    # Exercise a spreadsheet change after actual serialization and restore in memory.
+    sheet = doc.Dimensions
+    before = sheet.getContents('B2')
+    amount = spec['fields'][next(iter(spec['fields']))]['value']
+    sheet.set('B2','%.10f mm'%(amount*1.001))
+    doc.recompute()
+    if abs(validate().Area-shape.Area)<1e-10:
+        raise ValueError('Spreadsheet edit had no effect.')
+    sheet.set('B2',before)
+    doc.recompute()
+    if abs(validate().Area-shape.Area)>max(.0001,shape.Area*1e-6):
+        raise ValueError('Spreadsheet undo changed the model.')
+    shape.exportStep(str(folder/'model.step'))
+
+
+if __name__=='__main__':
+    build(Path(sys.argv[1]).resolve())

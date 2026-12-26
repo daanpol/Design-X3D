@@ -438,7 +438,7 @@ function refresh(redraw = true) {
     v.hidden =
       (v.dataset.view === 'field' && !cur) ||
       (v.dataset.view === 'regions' && !study.meta.audit?.regions) ||
-      (study.meta.mode === 'multi' && ['cage', 'subd'].includes(v.dataset.view) && !cage);
+      (['multi','history'].includes(study.meta.mode) && ['cage', 'subd'].includes(v.dataset.view) && !cage);
     v.disabled = blocked || (!cage && ['subd', 'cage'].includes(v.dataset.view));
   }
   $('rad').textContent = fmt(region(), 2) + ' mm';
@@ -597,7 +597,7 @@ function reset(s, inherited) {
   surfaces.reset(s);
   mode = s.meta.audit?.regions ? 'regions' : s.meta.quads ? 'cage' : 'step';
   physics = ['arm', 'bearing', 'machined'].includes(key()) ? 'fea' : 'flow';
-  $('mode').value = ['trimmed', 'faceted', 'raw', 'guided'].includes(s.meta.mode) ? 'auto' : s.meta.mode;
+  $('mode').value = ['trimmed', 'faceted', 'raw', 'guided', 'history'].includes(s.meta.mode) ? 'auto' : s.meta.mode;
   const count = s.meta.requestedQuads;
   if (![...$('detail').options].some((o) => +o.value === count))
     $('detail').add(new Option(num(count) + ' quads', count));
@@ -944,7 +944,7 @@ $('mode').onchange = () => {
   $('detail').disabled = $('mode').value === 'multi';
 };
 $('fileMode').onchange = () => {
-  $('fileDensity').disabled = $('fileMode').value === 'multi';
+  $('fileDensity').disabled = ['multi','history'].includes($('fileMode').value);
 };
 $('open').onclick = () => $('import').showModal();
 $('dismiss').onclick = () => $('import').close();
@@ -991,7 +991,8 @@ $('fileForm').onsubmit = (e) => {
   execute('load', async (signal) => {
     validate(file.size <= 25000084, 'Binary STL must be under 500,001 faces.');
     const id = await convert(await file.arrayBuffer(), $('fileMode').value, $('fileDensity').value, signal);
-    await openStudy(id, signal, file.name);
+    if ($('fileMode').value === 'history') location.href = '../scan/?case=' + id;
+    else await openStudy(id, signal, file.name);
   });
 };
 document.addEventListener('keydown', (e) => {
@@ -1030,6 +1031,15 @@ async function boot() {
   ready = available.ready;
   for (const id of available.examples)
     $('sample').add(new Option(id === 'arm' ? 'Organic bracket' : 'Two-element wing', id));
+  const cleaned = params.get('cleaned');
+  if (cleaned && /^[a-f0-9-]{36}$/i.test(cleaned)) {
+    const r = await fetch(jobPath(cleaned) + '/cleaned.stl');
+    if (!r.ok) throw Error('Missing local cleaned scan.');
+    raw.set(cleaned, await rawStudy(await r.arrayBuffer(), 'raw/' + cleaned));
+    await openStudy(cleaned, undefined, 'Cleaned scan');
+    window.history.replaceState({}, '', '?cleaned=' + cleaned);
+    return;
+  }
   const requested = params.get('case') || 'pod',
     id =
       all('#sample option').some((o) => o.value === requested) || /^[\da-f-]{36}$/i.test(requested)
@@ -1048,4 +1058,16 @@ async function boot() {
     }
   });
 }
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => {
+  e.preventDefault();
+  if (busy) return;
+  const file = e.dataTransfer.files[0];
+  if (!file || e.dataTransfer.files.length !== 1 || file.size > 25000084)
+    return status('Drop one binary STL of up to 500,000 triangles.', true);
+  execute('load', async (signal) => {
+    const id = await convert(await file.arrayBuffer(), 'history', 1200, signal);
+    location.href = '../scan/?case=' + id;
+  });
+});
 boot().catch((e) => status(e.message, true));

@@ -1,0 +1,50 @@
+import sys
+from pathlib import Path
+import math
+import FreeCAD as App
+import MeshPart,Part
+V=App.Vector
+root=Path(sys.argv[1])
+root.mkdir(parents=True,exist_ok=True)
+def write(name,s):
+    s.rotate(V(),V(2,-3,1),66)
+    s.translate(V(63,-51,38))
+    MeshPart.meshFromShape(Shape=s,LinearDeflection=.01,AngularDeflection=.09,Relative=False).write(str(root/(name+'.stl')))
+s=Part.makeCylinder(20,8).fuse(Part.makeCylinder(12,40))
+s=s.cut(Part.makeCylinder(6,42,V(0,0,-1))).removeSplitter()
+write('spindle',s)
+s=Part.makeBox(75,42,12,V(-37.5,-21,0))
+for x in (-25,25):
+    s=s.cut(Part.makeCylinder(5,14,V(x,0,-1)))
+write('plate',s)
+for a,name in ((1,'horn'),(.62,'oval')):
+    wires=[]
+    for i,r in enumerate([14,18,16,12,15]):
+        e=Part.Ellipse(V(2*i,0,10*i),r,r*a).toShape()
+        wires.append(Part.Wire([e]))
+    write(name,Part.makeLoft(wires,True,False))
+s=Part.makeBox(90,48,14,V(-45,-24,0))
+s=s.makeFillet(6,[e for e in s.Edges if abs(e.Length-14)<.01])
+s=s.makeChamfer(1.5,[e for e in s.Edges if e.BoundBox.ZMin>13.999])
+for x in (-27,27):
+    s=s.cut(Part.makeCylinder(6,16,V(x,0,-1)))
+s=s.makeChamfer(1,[e for e in s.Edges if e.BoundBox.ZMin>13.999 and abs(e.Length-12*math.pi)<.001])
+write('flange',s)
+s=Part.makeCylinder(22,16).cut(Part.makeCylinder(8,16))
+s=s.makeFillet(2.5,[e for e in s.Edges if e.BoundBox.ZMin>15.999 and abs(e.Length-44*math.pi)<.001])
+s=s.makeChamfer(1.2,[e for e in s.Edges if e.BoundBox.ZMax<.001 and abs(e.Length-16*math.pi)<.001])
+write('washer',s)
+s=Part.makeBox(72,40,9)
+s=s.makeChamfer(4,[e for e in s.Edges if abs(e.Length-9)<.001])
+write('bevel',s)
+
+s=Part.makeBox(100,64,16,V(-50,-32,0))
+s=s.makeFillet(9,[e for e in s.Edges if abs(e.Length-16)<.001])
+s=s.makeChamfer(1.6,[e for e in s.Edges if e.BoundBox.ZMin>15.999])
+s=s.cut(Part.makeCylinder(16,18,V(0,0,-1)))
+s=s.makeFillet(2.5,[e for e in s.Edges if e.BoundBox.ZMin>15.999 and abs(e.Length-32*math.pi)<.001])
+for x in (-37,37):
+    for y in (-20,20):
+        s=s.cut(Part.makeCylinder(4.5,18,V(x,y,-1)))
+s=s.makeChamfer(1,[e for e in s.Edges if e.BoundBox.ZMin>15.999 and abs(e.Length-9*math.pi)<.001])
+MeshPart.meshFromShape(Shape=s,LinearDeflection=.01,AngularDeflection=.09,Relative=False).write(str(root/'mount.stl'))
