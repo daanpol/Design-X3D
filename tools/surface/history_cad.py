@@ -85,7 +85,24 @@ def build(folder):
         blend.setExpression('Radius',ref('StemRootRadius'))
         stock.Visibility = False
         blend.Visibility = True
-        tips.append((group,body))
+        tip = body
+        for key,label in (('RunBore','Barrel passage'),('BranchBore','Branch passage')):
+            if key not in spec['fields']:
+                continue
+            drill = item('Part::Cylinder',label+' tool')
+            drill.setExpression('Radius',ref(key)+' / 2')
+            if key=='RunBore':
+                drill.Placement = App.Placement(V(),App.Rotation(V(0,1,0),90))
+                drill.setExpression('Placement.Base.x','-'+ref('BossOffset')+' - 1 mm')
+                drill.setExpression('Height',ref('BarrelLength')+' + 2 mm')
+            else:
+                # The smaller branch ends inside the barrel void at the centre line.
+                drill.setExpression('Height',ref('BossHeight')+' + 1 mm')
+            cut = item('Part::Cut',label)
+            cut.Base,cut.Tool = tip,drill
+            cut.Refine = True
+            tip = cut
+        tips.append((group,tip))
     elif spec['kind']=='references':
         for f in spec['features']:
             group = add_group(f,f['title'])

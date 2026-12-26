@@ -1,3 +1,4 @@
+import { sectionPlane } from './section.mjs';
 import { types } from './surfaces.mjs';
 import * as T from '../vendor/three/three.module.min.js';
 import { OrbitControls } from '../vendor/three/OrbitControls.js';
@@ -10,8 +11,10 @@ const ramp = (x) => {
   return palette[i].clone().lerp(palette[i + 1], a - i);
 };
 const v = (p) => new T.Vector3(...p);
-export function createViewer(canvas, action) {
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+export function createViewer(canvas, action, { sections = false } = {}) {
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, stencil: sections, preserveDrawingBuffer: true });
+  renderer.localClippingEnabled = sections;
+  let section, cutAxis = 1, reversed = false;
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(32, 1, 0.005, 100);
@@ -48,16 +51,22 @@ export function createViewer(canvas, action) {
     const { clientWidth: w, clientHeight: h } = canvas;
     renderer.setSize(Math.max(1, w), Math.max(1, h), false);
     camera.aspect = w / Math.max(1, h);
+    if (section && w && h) camera.setViewOffset(w,h,0,Math.min(54,h*.1),w,h);
     camera.updateProjectionMatrix();
     dirty = true;
   };
   new ResizeObserver(layout).observe(canvas);
   layout();
   function fit(top = false) {
-    const r = Math.max(2.18, 2.18 / camera.aspect);
+    const h = canvas.clientHeight;
+    const reserve = section ? Math.min(.38, 184 / Math.max(1,h)) : 0;
+    const r = Math.max(2.18 / (1 - reserve), 2.18 / camera.aspect);
+    const directions = [[-1,-.48,.46],[-.6,-1,.59],[-.25,-.54,1]];
+    const direction = top ? [0,-.00001,1] : directions[section ? cutAxis : 1];
+    if (section && reversed) direction[cutAxis] *= -1;
     orbit.target.set(0, 0, 0);
     camera.position.copy(
-      v(top ? [0, -0.00001, 1] : [-0.6, -1, 0.59])
+      v(direction)
         .normalize()
         .multiplyScalar(r),
     );
@@ -75,13 +84,15 @@ export function createViewer(canvas, action) {
   });
   let reviewPoints;
   function clear() {
+    if (section) camera.clearViewOffset();
+    section = null;
     segmentView = null;
     regionPick = null;
     reviewItems = null;
     reviewPoints = null;
     for (const item of [...group.children]) {
       group.remove(item);
-      item.geometry.dispose();
+      if (item === body || item.geometry !== body?.geometry) item.geometry.dispose();
       item.material.dispose();
     }
     pickMesh = null;
@@ -153,6 +164,7 @@ export function createViewer(canvas, action) {
     activePatch,
     inspection,
     scanOverlay = false,
+    cutaway = false,
     treatments = [],
     showLocks = true,
   }) {
@@ -304,6 +316,7 @@ export function createViewer(canvas, action) {
         group.add(dot);
       }
     }
+    if (sections && cutaway) section = sectionPlane(group, body, stud.cad.box, stud.mesh);
     group.updateMatrixWorld(true);
     dirty = true;
   }
@@ -716,6 +729,14 @@ export function createViewer(canvas, action) {
     brushPixels,
     plotReview,
     focusBoundary,
+    cut(axis, position, flipped, trace) {
+      const { clientWidth: w, clientHeight: h } = canvas;
+      if (section && w && h) camera.setViewOffset(w,h,0,Math.min(54,h*.1),w,h);
+      cutAxis = axis;
+      reversed = flipped;
+      section?.(axis, position, flipped, trace);
+      dirty = true;
+    },
     fit,
     show,
     clear,

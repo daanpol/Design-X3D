@@ -1,10 +1,20 @@
-# Scan to CAD · v0.49
+# Scan to CAD · v0.50
 
 [Open Scan to CAD](http://127.0.0.1:5230/scan/) · [Surface Lab](http://127.0.0.1:5230/surface/)
 
 Drop one binary STL in millimetres, up to 500,000 triangles, into either page. The **Reconstruct sample mount** button uses a synthetic part with four bolt holes and a large centre bore. Each conversion runs locally, copies its input into a new directory in `.work/surface` and leaves prior revisions intact. Keep this server on the loopback interface. Private local files persist on disk and anyone with access to the local workspace can read them.
 
 ![Recovered mount edge treatments](surface/scan-edges.png)
+
+## Inspect a hollow tee
+
+[Open the synthetic tee](http://127.0.0.1:5230/scan/?sample=tee) and choose **Reconstruct hollow tee**. The input is a rotated STL with a 52 mm barrel, 31 mm branch and R3.6 saddle. The app reads the same STL as a dropped file. Its dimensions come from the triangles.
+
+![Section through the tee with bore diameters and nominal wall dimensions](surface/tee-section.png)
+
+1. Choose **Section** on any closed CAD result. Pick X, Y or Z and drag the slider. **Flip** reverses the cut and turns the camera. **Centre** returns to the origin on aligned models when the axis crosses zero, or to the middle of the model on that axis. Position is in display coordinates. Exported geometry stays intact.
+2. Choose **Scan trace** to intersect the original triangles with the same plane. Cyan lines show what the scanner saw, including gaps. Orange hatching shows cut material on the tessellated STEP. The GPU clips and hatches the model, while the browser computes the scan contour on the CPU. The local URL saves the section settings.
+3. In **Passages**, change the barrel bore from 38 to 36 mm and the branch bore from 21.6 to 24 mm. Choose **Build revision**. The revised walls at the openings are 8 and 3.5 mm. These radial thicknesses describe the ports only. Compare the section with the original trace and click **Parent** to return to the first result.
 
 ## Inspect and edit
 
@@ -21,7 +31,11 @@ The cleaner removes degenerate or duplicate triangles and small islands with at 
 
 For connected scans the fitter searches possible extrusion directions, looks for parallel material transitions and compares multiple sections per layer. It combines matching profiles and rebuilds additive stock and subtractive features. Corner and rim samples are tested against a tangent quarter-circle and a 45-degree bevel. Weak or ambiguous evidence can leave an edge sharp. Rim recognition currently checks the two exposed ends of the stack. Variable-radius blends, internal shoulder blends, arbitrary-angle chamfers, threads, undercuts and complex assemblies need manual review.
 
-A barrel with a single narrower perpendicular boss can produce a six-parameter solid when all three circular end caps are visible. The fitter offsets both cylinders by a trial radius and checks the distance to the resulting path of the rolling ball across the measured joint. It requires samples around the joint and rejects weak evidence. FreeCAD and SolidCraft use a union followed by a saddle fillet. Edit **StemRootRadius** to change the blend. The detector assumes intersecting centre lines, full caps and a constant radius. Stepped castings, open pipes and multi-part valves still need individual reconstruction.
+A barrel with one narrower perpendicular boss can yield six exterior parameters plus the diameters of up to two passages. The fitter offsets both cylinders by a trial radius and checks the distance to the resulting path of the rolling ball across the measured joint. It requires samples around the joint and rejects weak evidence. FreeCAD and SolidCraft use a union followed by a saddle fillet. Edit **StemRootRadius** to change the blend. The detector assumes intersecting centre lines, complete circular end faces (solid disks or annuli) and a constant radius. Stepped castings, missing rims, poorly observed interiors and multi-part valves still need individual reconstruction.
+
+For hollow parts, both barrel rims must agree. Independent cuts through the port walls must match the measured inner and outer circles. The detector checks the scan for centre-line obstructions and requires samples around the inside junction before treating a branch as connected. A blind branch, an internal baffle or an incomplete scan can lead to a partial result. The branch bore must be smaller than the barrel bore. The fitter supports a solid boss on a hollow barrel too.
+
+The two CAD back ends cut the passages after filleting the outside. On each STEP readback, the worker intersects the solid with cylindrical probes inset by up to 0.001 mm and checks for material on either side of the nominal bore wall at each opening. This checks model geometry only. It cannot certify physical wall thickness, pressure capacity or flow performance.
 
 A capped, smooth single-contour body may instead produce an editable nine-section loft. Circular sections retain diameters. Noncircular star-shaped sections use periodic spline sketches. If no complete profile is found, the fitter looks for open cylindrical reference surfaces. These can overlap or bridge missing observations. If it finds no usable surfaces the cleaned mesh can still be taken into Surface Lab.
 
@@ -36,9 +50,10 @@ Use the [local setup](surface.md#optional-local-conversion-on-windows-x64) for t
 ```powershell
 .work/fea/Scripts/python.exe tools/surface/test_history.py -v
 node tools/test_scan.cjs 5230
+node tools/test_sections.cjs 5230
 ```
 
-The Python suite generates independent rotated and noisy test meshes with FreeCAD. The browser test requires Playwright and Chrome. It drops a synthetic scan, checks edge groups and downloaded hashes, changes two dimensions, reloads and returns to the parent.
+Run the suites in sequence because the local server accepts one conversion at a time. The Python suite generates independent rotated and noisy test meshes with FreeCAD. The section tests exercise all three axes, the scan trace, mobile layout, resizing the bores and reopening the original revision. The browser test requires Playwright and Chrome. It drops a synthetic scan, checks edge groups and downloaded hashes, changes two dimensions, reloads and returns to the parent.
 
 ## Optional local library
 

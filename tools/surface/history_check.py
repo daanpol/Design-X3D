@@ -1,9 +1,11 @@
 """Check geometry after SolidCraft save, reopen, STEP export. Preserve positions as well as part count."""
 import FreeCAD
 import Part
+from passage_check import audit_passages
 
 original = Part.read('../model.step')
 returned = Part.read('roundtrip.step')
+audit_passages(returned,'..')
 pending = returned.Solids
 if not returned.isValid() or not pending or len(pending)!=len(original.Solids) or sum(len(s.Faces) for s in pending)!=len(returned.Faces):
     raise ValueError('Invalid solid count on round trip.')

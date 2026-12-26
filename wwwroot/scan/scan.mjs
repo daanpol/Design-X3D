@@ -3,14 +3,71 @@ import { bounds, hash } from '../surface/geometry.mjs';
 import { createViewer } from '../surface/viewer.mjs';
 
 const $ = id => document.getElementById(id);
-const viewer = createViewer($('canvas'), () => {});
+const viewer = createViewer($('canvas'), () => {}, { sections: true });
 const fmt = x => (+x).toLocaleString('en-US', { maximumFractionDigits: 3 });
 const validId = id => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
 const job = id => '/surface-api/' + id + '/';
 const sample = 'mount.stl';
 let model, mode = 'source', wire = false, running, ready;
 const views = [...document.querySelectorAll('[data-view]')];
-const tools = ['drop', 'example', 'open', 'fresh', 'library'];
+const tools = ['drop', 'example', 'tee', 'open', 'fresh', 'library'];
+
+const axes = [...document.querySelectorAll('[data-axis]')];
+let axis = 1, flipped = false, trace = false;
+
+function sliceAt(remember = true) {
+  const box = model.cad.box;
+  const fraction = $('slice').valueAsNumber / 1000;
+  // The CAD origin can be far from the box centre on an asymmetric assembly.
+  const centred = model.meta.history.frame && box.lo[axis] < 0 && box.hi[axis] > 0;
+  const centre = centred ? 0 : box.center[axis];
+  const position = centre + (fraction < .5 ? box.lo[axis]-centre : box.hi[axis]-centre) * Math.abs(2*fraction-1);
+  $('sliceValue').textContent = fmt(+position.toFixed(2) || 0) + ' mm';
+  $('flip').setAttribute('aria-pressed', flipped);
+  for (const b of axes) b.setAttribute('aria-pressed', Number(b.dataset.axis) === axis);
+  $('trace').setAttribute('aria-pressed', trace);
+  viewer.cut(axis, position, flipped, trace);
+  if (remember) history.replaceState({}, '', '?case=' + model.id + '&view=section&axis=' +
+    axis + '&slice=' + $('slice').value + '&flip=' + Number(flipped) + '&trace=' + Number(trace));
+}
+
+function resetSlice() {
+  $('slice').value = 500;
+  sliceAt();
+}
+$('flip').onclick = () => { flipped = !flipped; sliceAt(); viewer.fit(); };
+$('centre').onclick = resetSlice;
+$('trace').onclick = () => { trace = !trace; sliceAt(); };
+$('slice').oninput = () => sliceAt(false);
+$('slice').onchange = () => sliceAt();
+for (const b of axes) b.onclick = () => {
+  axis = Number(b.dataset.axis);
+  flipped = false;
+  resetSlice();
+  viewer.fit();
+};
+
+function showPassages(passages) {
+  const panel = $('passages');
+  panel.replaceChildren();
+  panel.hidden = !passages?.length;
+  if (panel.hidden) return;
+  const title = document.createElement('div');
+  title.className = 'eyebrow';
+  title.textContent = 'STEP CHECK  /  ' + passages.reduce((sum, p) => sum + p.ports,0) + ' OPEN PORTS';
+  panel.append(title);
+  for (const port of passages) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const name = document.createElement('span'), size = document.createElement('b'), wall = document.createElement('small');
+    name.textContent = port.key === 'RunBore' ? 'Barrel' : 'Branch';
+    size.textContent = 'Ø' + fmt(port.diameter) + ' mm';
+    wall.textContent = fmt(port.wall) + ' mm wall';
+    wall.title = 'Nominal radial wall at the opening';
+    row.append(name, size, wall);
+    panel.append(row);
+  }
+}
 
 function render(next = mode) {
   mode = next;
@@ -23,10 +80,13 @@ function render(next = mode) {
   const max = model.meta.audit?.forward.p95 * 1.2 || .001;
   viewer.show({
     state: { mesh: model.cleaned || model.mesh }, stud: model, showLocks: false,
-    mode: ['compare','edges','saddle'].includes(mode) ? 'step' : mode, scanOverlay: mode === 'compare',
+    cutaway: mode === 'section',
+    mode: ['compare','edges','saddle','section'].includes(mode) ? 'step' : mode, scanOverlay: mode === 'compare',
     treatments, low: 0, high: max, wire,
   });
   for (const b of views) b.setAttribute('aria-pressed', b.dataset.view === mode);
+  $('section').hidden = mode !== 'section';
+  if (mode === 'section') sliceAt();
   $('legend').hidden = !delta;
   $('saddle').setAttribute('aria-pressed', saddle);
   $('edgeKey').hidden = !saddle && mode !== 'edges';
@@ -134,11 +194,19 @@ async function openRevision(id, signal, bytes, keepCamera = false) {
     }
     model.mesh.box = bounds(model.mesh.positions);
   }
+  if (model.cad) model.cad.box = bounds(model.cad.positions);
   const requested = new URLSearchParams(location.search);
-  const desired = requested.get('case') === id ? requested.get('view') : null;
+  const desired = requested.get('case') === id ? requested.get('view') : keepCamera ? mode : null;
+  if (!keepCamera) {
+    axis = desired === 'section' && /^[012]$/.test(requested.get('axis')) ? Number(requested.get('axis')) : 1;
+    trace = desired === 'section' && requested.get('trace') === '1';
+    flipped = desired === 'section' && requested.get('flip') === '1';
+    $('slice').value = desired === 'section' && requested.has('slice') ? requested.get('slice') : 500;
+  }
   history.replaceState({}, '', '?case=' + id);
   report();
   const fallback = !cad ? 'cleaned' : meta.status === 'partial' ? 'compare'
+    : meta.audit.passages?.length ? 'section'
     : meta.history.groups.some(g => g.ranges?.length) ? 'edges' : 'step';
   render(views.some(b => !b.hidden && b.dataset.view === desired) ? desired : fallback);
   if (!keepCamera) viewer.fit();
@@ -156,7 +224,9 @@ function report() {
     $('saddle').textContent = radii.size === 1 ? 'Inspect saddle  ·  R' + [...radii][0] + ' mm' : 'Inspect saddle blends';
   }
   const hasEdges = a?.surfaceHints?.length || h?.groups.some(g => g.ranges?.length);
-  views.forEach(b => b.hidden = b.dataset.view === 'edges' ? !hasEdges : !h && !['source','cleaned'].includes(b.dataset.view));
+  views.forEach(b => b.hidden = b.dataset.view === 'section' ? !a?.closed
+    : b.dataset.view === 'edges' ? !hasEdges : !h && !['source','cleaned'].includes(b.dataset.view));
+  showPassages(a?.passages);
   const names = { review: 'Review fit', partial: 'Partial recovery', solid: 'Solid checked', library: 'Exact scan match', edited: 'Edited revision', cleaned: 'Mesh only' };
   const state = names[m.status];
   caption(h?.title || 'Cleaned mesh', a ? a.solids + (a.solids === 1 ? ' SOLID  /  ' : ' SOLIDS  /  ') + a.faces + ' CAD FACES' : 'CLEANED SCAN');
@@ -257,10 +327,10 @@ function changed() {
   return edits;
 }
 
-function start(file) {
+function start(file, example = sample) {
   task('Recovering CAD', async signal => {
     if (file?.size > 25000084) throw Error('Choose an STL up to 500,000 triangles.');
-    const data = file ? await file.arrayBuffer() : await get(sample,signal);
+    const data = file ? await file.arrayBuffer() : await get(example,signal);
     const src = preview(data);
     viewer.show({ state: src, stud: src, mode: 'source', showLocks: false });
     viewer.fit();
@@ -282,6 +352,7 @@ $('file').onchange = e => {
   if (file) start(file);
 };
 $('example').onclick = () => start();
+$('tee').onclick = () => start(null,'tee.stl');
 $('fresh').onclick = () => task('Fitting scan', signal => convert(model.bytes, signal, 'fresh'));
 $('cancel').onclick = () => running?.abort();
 function focusSaddle() {
@@ -305,7 +376,10 @@ $('fit').onclick = () => {
   if (mode === 'saddle') render('edges');
 };
 $('wire').onclick = () => { wire = !wire; render(); };
-for (const b of views) b.onclick = () => render(b.dataset.view);
+for (const b of views) b.onclick = () => {
+  render(b.dataset.view);
+  if (mode === 'section') viewer.fit();
+};
 window.ondragover = e => {
   e.preventDefault();
   $('cover').hidden = !!running;
@@ -327,8 +401,9 @@ await task('Opening scan', async signal => {
   $('local').textContent = ready ? '●  Local processing  ·  Files stay on this PC' : 'FreeCAD and Python are required on the local server.';
   const id = new URLSearchParams(location.search).get('case');
   if (id) return openRevision(id,signal);
-  model = preview(await get(sample,signal));
-  caption('Flanged mount', 'SAMPLE SCAN');
+  const tee = new URLSearchParams(location.search).get('sample') === 'tee';
+  model = preview(await get(tee ? 'tee.stl' : sample,signal));
+  caption(tee ? 'Hollow pipe tee' : 'Flanged mount', 'SAMPLE SCAN');
   render();
   viewer.fit();
 });

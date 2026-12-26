@@ -1,0 +1,68 @@
+// Run against the local app with Chrome and Playwright installed.
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const base = 'http://127.0.0.1:' + (process.argv[2] || 5230);
+(async () => {
+  const b = await chromium.launch({channel:'chrome'});
+  try {
+    const p = await b.newPage({viewport:{width:1460,height:990}});
+    const errors = [];
+    p.on('pageerror', e => errors.push(e.message));
+    p.on('console', m => { if (m.type()==='error') errors.push(m.text()); });
+    const settle = () => p.waitForSelector('#busy',{state:'hidden',timeout:150000});
+    const capture = async name => {
+      await p.waitForTimeout(500);
+      await p.screenshot({path:path.resolve(__dirname,'../.work/'+name+'.png')});
+    };
+    await p.goto(base+'/scan/?sample=tee');
+    await settle();
+    await p.click('#tee');
+    await settle();
+    console.log(p.url(),await p.innerText('aside'),errors);
+    assert.equal(await p.getAttribute('[data-view=section]','aria-pressed'),'true');
+    assert.match(await p.innerText('#passages'),/3 OPEN PORTS/);
+    await capture('tee-section');
+    await p.click('#trace');
+    await p.click('[data-axis="0"]');
+    await p.locator('#slice').fill('360');
+    await p.locator('#slice').press('ArrowRight');
+    await p.click('#flip');
+    await p.reload();
+    await settle();
+    assert.equal(await p.inputValue('#slice'),'361');
+    assert.equal(await p.getAttribute('#trace','aria-pressed'),'true');
+    assert.equal(await p.getAttribute('#flip','aria-pressed'),'true');
+    assert.equal(await p.getAttribute('[data-axis="0"]','aria-pressed'),'true');
+    await capture('tee-x');
+    await p.click('[data-axis="2"]');
+    await p.click('#wire');
+    await capture('tee-z');
+    await p.click('#wire');
+    await p.click('[data-axis="1"]');
+    await p.click('#centre');
+    await p.click('#saddle');
+    await capture('tee-saddle');
+    await p.click('#fit');
+    await p.click('[data-view=section]');
+    const group = p.locator('details').filter({has:p.locator('[name=BranchBore]')});
+    if (!(await p.isVisible('[name=BranchBore]'))) await group.locator('summary').click();
+    await p.fill('[name=BranchBore]','24');
+    await p.fill('[name=RunBore]','36');
+    await p.click('#revise');
+    await settle();
+    assert.match(await p.innerText('#passages'),/Ø24 mm/);
+    assert.match(await p.innerText('#passages'),/8 mm wall/);
+    assert.equal(await p.getAttribute('[data-view=section]','aria-pressed'),'true');
+    console.log(p.url(),await p.innerText('#passages'));
+    await capture('tee-edited');
+    await p.setViewportSize({width:390,height:844});
+    await capture('tee-mobile');
+    assert.ok(await p.evaluate(()=>document.body.scrollWidth <= window.innerWidth));
+    await p.click('#parent');
+    await settle();
+    assert.match(await p.innerText('#passages'),/Ø21.6 mm/);
+    assert.deepEqual(errors,[]);
+    console.log('Section and pipe checks passed.');
+  } finally { await b.close(); }
+})().catch(e=>{console.error(e);process.exitCode=1;});

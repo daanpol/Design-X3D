@@ -57,6 +57,9 @@ closed=bool(solids) and all(s.isClosed() and s.isValid() for s in solids) and su
 data=dict(freecad='.'.join(FreeCAD.Version()[:3]),valid=shape.isValid(),closed=closed,solids=len(solids),
           faces=len(faces),volume=sum(abs(s.Volume) for s in solids) if closed else None,area=shape.Area,
           cylinders=cylinders,deflection=deflection,triangles=mesh.CountFacets)
+if plan=='joint':
+    from passage_check import audit_passages
+    data['passages'] = audit_passages(shape,folder)
 if inspect_blends and mesh.countSegments()==len(faces):
     # These are surface-type hints, not reconstructed history for an imported assembly.
     groups = {'fillet':[], 'chamfer':[]}

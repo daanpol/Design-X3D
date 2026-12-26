@@ -27,6 +27,51 @@ class HistoryTests(unittest.TestCase):
         v,f,stats = clean(*surface(self.root/(name+'.stl')))
         return parameters(infer(v,f,stats['span']))
 
+    def test_pipe_ends(self):
+        for name,run,branch in [('tee',38,21.6),('thin',34,14.4),('barrel',32,0),
+                                ('blind',None,None),('blocked',None,None)]:
+            v,f = surface(self.root/(name+'.stl'))
+            for noise in (0,.02):
+                with self.subTest(name=name,noise=noise):
+                    q,t,c = clean(v+np.random.default_rng(42).normal(0,noise,v.shape),f)
+                    plan = infer(q,t,c['span'])
+                    if run is None:
+                        self.assertTrue(plan is None or plan['kind']!='joint')
+                        continue
+                    self.assertEqual(plan['kind'],'joint')
+                    self.assertAlmostEqual(plan['runBore'],run,delta=.04)
+                    self.assertAlmostEqual(plan['branchBore'],branch,delta=.04)
+        for edit in ({'RunBore':52.5},{'RunBore':20},{'BranchBore':31.2},{'BossDiameter':20}):
+            with self.assertRaises(ValueError):
+                revise(self.plan('tee'),edit)
+
+    def test_pipe_readback(self):
+        source = self.root/'tee.stl'
+        prior = self.root/'pipe-base'
+        for job in (prior,self.root/'pipe-edited'):
+            job.mkdir()
+            (job/'source.stl').write_bytes(source.read_bytes())
+            if job!=prior:
+                (job/'plan.json').write_bytes((prior/'plan.json').read_bytes())
+                (job/'edits.json').write_text('{"BranchBore":24,"RunBore":36,"StemRootRadius":3}')
+                (job/'parent.txt').write_text('pipe-base')
+            history(job,surface(source),'fresh')
+            report = read(job/'report.json')
+            self.assertEqual(report['status'],'solid' if job==prior else 'edited')
+            self.assertIn(report['history']['solidcraft'],('parametric','unavailable'))
+            audit = report['audit']
+            self.assertTrue(audit['closed'])
+            self.assertEqual(audit['badEdges'],0)
+            self.assertEqual(audit['solids'],1)
+            self.assertTrue(audit['saddles'])
+            dims = [38,21.6,7,4.7] if job==prior else [36,24,8,3.5]
+            a,b = audit['passages']
+            self.assertEqual([a['ports'],b['ports']],[2,1])
+            np.testing.assert_allclose([a['diameter'],b['diameter'],a['wall'],b['wall']],dims,atol=.01)
+            if job==prior:
+                self.assertLess(audit['reverse']['p95'],.02)
+                self.assertLess(audit['forward']['p95'],.02)
+
     def test_intersecting_cylinders(self):
         for i,r in enumerate([2.7,1.4,0]):
             v,f = surface(self.root/('joint%d.stl'%i))

@@ -59,3 +59,24 @@ for i,r in enumerate([2.7,1.4,0]):
         s=s.makeFillet(r,[e])
     assert s.isValid()
     write('joint'+str(i),s)
+
+# Independent tee stock. Through, capped and blind branches share the same exterior.
+def tee(name, length, offset, height, main, boss, fillet, run, branch, bottom=0, baffle=False):
+    barrel = Part.makeCylinder(main,length,V(-offset,0,0),V(1,0,0))
+    barrel.rotate(V(),V(1,0,0),180)
+    s = barrel.fuse(Part.makeCylinder(boss,height))
+    edge = next(e for e in s.Edges if 'BSpline' in e.Curve.TypeId)
+    s = s.makeFillet(fillet,[edge])
+    s = s.cut(Part.makeCylinder(run,length+4,V(-offset-2,0,0),V(1,0,0)))
+    if branch:
+        s = s.cut(Part.makeCylinder(branch,height+2-bottom,V(0,0,bottom)))
+    if baffle:
+        s = s.fuse(Part.makeCylinder(run+1,2,V(25,0,0),V(1,0,0)))
+    assert s.isValid() and len(s.Solids)==1
+    write(name,s)
+
+tee('tee',106,42,54,26,15.5,3.6,19,10.8)
+tee('thin',88,48,39,20,10,1.8,17,7.2)
+tee('barrel',92,37,48,23,12,2.4,16,0)
+tee('blind',106,42,54,26,15.5,3.6,19,10.8,23)
+tee('blocked',106,42,54,26,15.5,3.6,19,10.8,0,True)

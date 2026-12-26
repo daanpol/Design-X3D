@@ -21,6 +21,11 @@ def parameters(plan):
         add('BossDiameter','Diameter',plan['stem'])
         add('BossOffset','Offset along barrel',plan['offset'])
         add('BossHeight','Height from axis',plan['height'])
+        if plan.get('runBore'):
+            group('Passages')
+            add('RunBore','Barrel bore Ø',plan['runBore'])
+            if plan['branchBore']:
+                add('BranchBore','Branch bore Ø',plan['branchBore'])
         group('Fillet · Cylinder saddle')
         groups[-1]['finish'] = 'fillet'
         add('StemRootRadius','Radius',plan['radius'])
@@ -82,6 +87,11 @@ def revise(plan,values):
             'StemRootRadius','BarrelDiameter','BarrelLength','BossHeight','BossOffset','BossDiameter'))
         if s>=b or min(d,l-d)<=s/2+r or h<=b/2+r:
             raise ValueError('The saddle must fit between the end caps and below the boss top.')
+        if 'RunBore' in plan['fields']:
+            run = plan['fields']['RunBore']['value']
+            branch = plan['fields'].get('BranchBore',{}).get('value',0)
+            if run>=b or branch>=min(s,run):
+                raise ValueError('Each bore must fit its cylinder and the branch bore must be smaller than the barrel bore.')
 
 
 def saddle_point(spec):

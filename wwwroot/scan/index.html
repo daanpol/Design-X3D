@@ -24,9 +24,19 @@
       <div class="tools"><button id="wire" aria-pressed="false">Wireframe</button><button id="fit">Fit view</button></div>
       <div id="edgeKey" hidden><span>● Fillet</span> &nbsp; <b>● Chamfer</b></div>
       <div id="legend" hidden><div></div><span>0</span><span id="max"></span></div>
+      <div id="section" hidden>
+        <div class="sliceBar">
+          <button id="trace" aria-pressed="false" title="Cyan intersection with the original scan">Scan trace</button>
+          <div class="axes" aria-label="Cut direction"><button data-axis="0">X</button><button data-axis="1">Y</button><button data-axis="2">Z</button></div>
+          <output id="sliceValue" for="slice"></output>
+          <button id="flip" aria-pressed="false" title="Reverse the visible side">Flip</button>
+          <button id="centre" title="Reset the cut position">Centre</button>
+        </div>
+        <input id="slice" type="range" min="0" max="1000" step="1" value="500" aria-label="Section position">
+      </div>
       <div id="modes" hidden>
         <button data-view="source">Scan</button><button data-view="cleaned">Cleaned</button>
-        <button data-view="step">CAD</button><button data-view="edges" hidden>Edges</button><button data-view="compare">Overlay</button><button data-view="delta">Deviation</button>
+        <button data-view="step">CAD</button><button data-view="edges" hidden>Edges</button><button data-view="section" hidden>Section</button><button data-view="compare">Overlay</button><button data-view="delta">Deviation</button>
       </div>
       <div id="hint">Drag to orbit · Scroll to zoom · Right-drag to pan</div>
       <div id="busy" hidden><div class="bar"></div><b id="task">Reconstructing</b><span id="clock"></span><button id="cancel">Cancel</button></div>
@@ -44,10 +54,11 @@
           <b>Choose a file</b>
         </button>
         <button id="example">Reconstruct sample mount →</button>
+        <button id="tee">Reconstruct hollow tee →</button>
         <label id="reuse"><input type="checkbox" id="library" checked> Reuse saved CAD for identical scans</label>
         <div class="rule"></div>
         <h3>What you can recover</h3>
-        <p>Plates, bores, bosses, saddle fillets, chamfers, stepped shafts and smooth lofts with end caps. Complex scans can yield editable cylindrical surfaces for further modelling.</p>
+        <p>Plates, bores, bosses, hollow tees, saddle fillets, chamfers, stepped shafts and smooth lofts with end caps. Complex scans can yield editable cylindrical surfaces for further modelling.</p>
         <p>Check the fit before using a result. Missing interiors and assemblies need review.</p>
         <small id="local">Checking the local CAD tools…</small>
       </div>
@@ -56,6 +67,7 @@
           <div class="flex"><span class="eyebrow" id="state"></span><a id="parent" hidden>← Parent</a></div>
           <h2 id="title"></h2>
           <p id="note"></p>
+          <div id="passages" hidden></div>
           <button id="saddle" hidden>Inspect saddle</button>
           <div class="stats" id="stats"></div>
           <div id="actions"><a id="inspect">Surface Lab ↗</a><button id="fresh" hidden>Fit from scratch</button></div>

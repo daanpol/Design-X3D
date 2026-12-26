@@ -25,6 +25,12 @@ def script(plan):
         add('solid.cylinder',name='Upright boss',diameter='BossDiameter',height='BossHeight',
             base=[0,0,0],operation='join')
         add('solid.fillet',name='Saddle fillet',edges=[saddle_point(plan)],radius='StemRootRadius')
+        if 'RunBore' in plan['fields']:
+            add('solid.cylinder',name='Barrel passage',diameter='RunBore',height='BarrelLength + 2 mm',
+                base=['-BossOffset - 1 mm',0,0],axis=[1,0,0],operation='cut')
+        if 'BranchBore' in plan['fields']:
+            add('solid.cylinder',name='Branch passage',diameter='BranchBore',height='BossHeight + 1 mm',
+                base=[0,0,0],operation='cut')
     angle = plan['features'][0].get('angle',0) if plan['features'] else 0
     a = math.radians(angle)
     c,s = math.cos(a),math.sin(a)

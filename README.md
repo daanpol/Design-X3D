@@ -1,8 +1,12 @@
-# Design X3D · v0.49
+# Design X3D · v0.50
 
 [Drop a scan](http://127.0.0.1:5230/scan/) · [Recovery methods and checks](docs/scan-history.md)
 
-![Parametric mount with orange fillets and teal chamfers](docs/surface/scan-edges.png)
+[Open the pipe tee](http://127.0.0.1:5230/scan/?sample=tee) and choose **Reconstruct hollow tee**. Move the section plane through the reopened STEP, turn on **Scan trace** and compare the cyan scan contour with the orange cut faces. Open **Passages** to edit the bore diameters and build a revision. The converter checks both the STEP and the SolidCraft round trip for obstructions.
+
+![Section through a recovered tee with three open ports and editable saddle](docs/surface/tee-section.png)
+
+## Scan to CAD
 
 Drop a binary STL in Scan to CAD or Surface Lab. Inspect the cleaned mesh, compare it with the reconstructed surfaces and edit dimensions in a new revision. For supported machined parts, the local converter writes native FreeCAD and SolidCraft histories. Smooth lofts retain their history in FreeCAD. Open or complex scans may yield partial cylindrical references or just a cleaned mesh.
 
