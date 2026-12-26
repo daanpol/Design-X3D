@@ -1,6 +1,8 @@
-# Design X3D · v0.50
+# Design X3D · v0.51
 
 [Drop a scan](http://127.0.0.1:5230/scan/) · [Recovery methods and checks](docs/scan-history.md)
+
+[Review recognised features](docs/scan-history.md#review-a-partial-scan) on a complex scan. Pick a cylinder, plane or saddle fillet in the viewer, adjust its dimensions and compare the fit before building editable FreeCAD references.
 
 [Open the pipe tee](http://127.0.0.1:5230/scan/?sample=tee) and choose **Reconstruct hollow tee**. Move the section plane through the reopened STEP, turn on **Scan trace** and compare the cyan scan contour with the orange cut faces. Open **Passages** to edit the bore diameters and build a revision. The converter checks both the STEP and the SolidCraft round trip for obstructions.
 
@@ -8,7 +10,7 @@
 
 ## Scan to CAD
 
-Drop a binary STL in Scan to CAD or Surface Lab. Inspect the cleaned mesh, compare it with the reconstructed surfaces and edit dimensions in a new revision. For supported machined parts, the local converter writes native FreeCAD and SolidCraft histories. Smooth lofts retain their history in FreeCAD. Open or complex scans may yield partial cylindrical references or just a cleaned mesh.
+Drop a binary STL in Scan to CAD or Surface Lab. Inspect the cleaned mesh, compare it with the reconstructed surfaces and edit dimensions in a new revision. For supported machined parts, the local converter writes native FreeCAD and SolidCraft histories. Smooth lofts retain their history in FreeCAD. Open or complex scans may yield partial surface references or just a cleaned mesh.
 
 ## Guided segmentation
 

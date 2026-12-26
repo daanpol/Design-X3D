@@ -1,3 +1,4 @@
+import { reviewPanel } from './review.mjs';
 import { readStl } from '../mesh.js';
 import { bounds, hash } from '../surface/geometry.mjs';
 import { createViewer } from '../surface/viewer.mjs';
@@ -72,7 +73,10 @@ function showPassages(passages) {
 function render(next = mode) {
   mode = next;
   if (!model) return;
-  if (model.id) history.replaceState({}, '', '?case=' + model.id + '&view=' + mode);
+  const features = mode==='features';
+  const active = features && model.review?.active();
+  if (model.id) history.replaceState({}, '', '?case=' + model.id + '&view=' + mode + (active?'&patch='+active:''));
+  $('featureKey').hidden = !features;
   const delta = mode === 'delta', saddle = mode === 'saddle';
   const treatments = saddle
     ? [{ finish: 'fillet', ranges: model.meta.audit.saddles.map(p => [p.start,p.end]) }]
@@ -80,10 +84,11 @@ function render(next = mode) {
   const max = model.meta.audit?.forward.p95 * 1.2 || .001;
   viewer.show({
     state: { mesh: model.cleaned || model.mesh }, stud: model, showLocks: false,
-    cutaway: mode === 'section',
+    cutaway: mode === 'section', review:model.review,
     mode: ['compare','edges','saddle','section'].includes(mode) ? 'step' : mode, scanOverlay: mode === 'compare',
     treatments, low: 0, high: max, wire,
   });
+  if (features) model.review.refresh();
   for (const b of views) b.setAttribute('aria-pressed', b.dataset.view === mode);
   $('section').hidden = mode !== 'section';
   if (mode === 'section') sliceAt();
@@ -129,7 +134,7 @@ async function task(label, fn) {
   $('task').textContent = label;
   $('busy').hidden = false;
   tools.forEach(id => $(id).disabled = true);
-  $('edit').inert = true;
+  $('edit').inert = $('patchPanel').inert = true;
   try {
     await fn(running.signal);
   } catch (e) {
@@ -143,7 +148,7 @@ async function task(label, fn) {
     running = null;
     $('busy').hidden = true;
     tools.forEach(id => $(id).disabled = !ready);
-    $('edit').inert = false;
+    $('edit').inert = $('patchPanel').inert = false;
     changed();
   }
 }
@@ -164,7 +169,9 @@ async function convert(bytes, signal, method = 'history', edits = null) {
   });
   if (!response.ok) throw Error((await response.text()).slice(0, 260) || 'Conversion failed.');
   const { id } = await response.json();
+  const active = edits && model.review?.active();
   await openRevision(id, signal, bytes, !!edits);
+  if (active && mode==='features') model.review?.pick(active);
 }
 
 async function openRevision(id, signal, bytes, keepCamera = false) {
@@ -174,7 +181,7 @@ async function openRevision(id, signal, bytes, keepCamera = false) {
   if (meta.mode !== 'history') throw Error('This revision belongs in Surface Lab.');
   const [original, cleaned, cad, distance] = await Promise.all([
     bytes || get(url + 'source.stl', signal), get(url + 'cleaned.stl', signal),
-    meta.history && get(url + 'cad.stl', signal), meta.history && get(url + 'distance.bin', signal),
+    meta.audit && get(url + 'cad.stl', signal), meta.audit && get(url + 'distance.bin', signal),
   ]);
   if (await hash(original) !== meta.sourceHash || await hash(cleaned) !== meta.cleanHash ||
       (cad && (await hash(cad) !== meta.audit.meshHash || distance.byteLength !== meta.vertices * 4)))
@@ -186,7 +193,7 @@ async function openRevision(id, signal, bytes, keepCamera = false) {
   if (frame) {
     // Orient only the display buffers. Exports retain their native frames.
     const r = frame.rotation, t = frame.translation;
-    for (const { positions: p } of [model.mesh, model.cad, model.cleaned]) {
+    for (const { positions: p } of [model.mesh, model.cad, model.cleaned].filter(Boolean)) {
       for (let i = 0; i < p.length; i += 3) {
         const x = p[i] - t[0], y = p[i+1] - t[1], z = p[i+2] - t[2];
         for (let j = 0; j < 3; j++) p[i+j] = x*r[0][j] + y*r[1][j] + z*r[2][j];
@@ -205,16 +212,22 @@ async function openRevision(id, signal, bytes, keepCamera = false) {
   }
   history.replaceState({}, '', '?case=' + id);
   report();
-  const fallback = !cad ? 'cleaned' : meta.status === 'partial' ? 'compare'
+  const fallback = model.review ? 'features' : !cad ? 'cleaned' : meta.status === 'partial' ? 'compare'
     : meta.audit.passages?.length ? 'section'
     : meta.history.groups.some(g => g.ranges?.length) ? 'edges' : 'step';
   render(views.some(b => !b.hidden && b.dataset.view === desired) ? desired : fallback);
   if (!keepCamera) viewer.fit();
+  if (model.review && requested.get('case')===id && desired==='features' && requested.has('patch'))
+    model.review.pick(Number(requested.get('patch')),requested.has('focus'));
   if (desired === 'saddle' && !$('saddle').hidden) focusSaddle();
 }
 
 function report() {
   const { id, meta: m } = model, h = m.history, a = m.audit, c = m.cleanup;
+  $('patchPanel').hidden = !h?.review;
+  $('details').hidden = !!h?.review;
+  if (h?.review) model.review = reviewPanel(model,viewer,render,edits=>
+    task('Building checked references',signal=>convert(model.bytes,signal,'history',edits)));
   $('intro').hidden = true;
   $('result').hidden = $('modes').hidden = false;
   $('details').scrollTop = 0;
@@ -224,17 +237,19 @@ function report() {
     $('saddle').textContent = radii.size === 1 ? 'Inspect saddle  ·  R' + [...radii][0] + ' mm' : 'Inspect saddle blends';
   }
   const hasEdges = a?.surfaceHints?.length || h?.groups.some(g => g.ranges?.length);
-  views.forEach(b => b.hidden = b.dataset.view === 'section' ? !a?.closed
-    : b.dataset.view === 'edges' ? !hasEdges : !h && !['source','cleaned'].includes(b.dataset.view));
+  views.forEach(b => b.hidden = b.dataset.view === 'features' ? !model.review
+    : b.dataset.view === 'section' ? !a?.closed : b.dataset.view === 'edges' ? !hasEdges
+    : !a && !['source','cleaned'].includes(b.dataset.view));
   showPassages(a?.passages);
-  const names = { review: 'Review fit', partial: 'Partial recovery', solid: 'Solid checked', library: 'Exact scan match', edited: 'Edited revision', cleaned: 'Mesh only' };
+  const names = { reviewing: 'Feature review', review: 'Review fit', partial: 'Partial recovery', solid: 'Solid checked', library: 'Exact scan match', edited: 'Edited revision', cleaned: 'Mesh only' };
   const state = names[m.status];
   caption(h?.title || 'Cleaned mesh', a ? a.solids + (a.solids === 1 ? ' SOLID  /  ' : ' SOLIDS  /  ') + a.faces + ' CAD FACES' : 'CLEANED SCAN');
+  if (model.review) caption('Feature review', a ? a.faces+' REFERENCE FACES' : 'CLEANED SCAN  /  NO SOLIDS');
   $('state').textContent = state.toUpperCase();
   $('state').style.color = ['partial','review','cleaned'].includes(m.status) ? '#ffad7c' : '';
   $('title').textContent = h?.title || 'Cleaned mesh';
   $('note').textContent = ({
-    partial: 'Only cylindrical regions could be fitted. These open surfaces are references. The remainder of the scan needs manual modelling.',
+    partial: 'These open surfaces are references. The remainder of the scan needs manual modelling.',
     solid: 'One closed solid passed STEP readback and sampled fit checks. Verify inferred dimensions on the part.',
     edited: 'A new revision was built from your edits. Distances still refer to the original scan.',
     library: 'Reused prior CAD for this exact scan. ' + (h?.note || ''),
@@ -267,7 +282,7 @@ function report() {
     a.download = 'DX3D-' + id.slice(0,8) + '-' + name;
     $('downloads').append(a);
   }
-  if (h) {
+  if (h && a) {
     link('FreeCAD', 'model.FCStd');
     if (h.scHash) link('SolidCraft', 'model.sc');
     link('STEP', 'model.step');
@@ -280,11 +295,13 @@ function report() {
     unavailable: 'Install SolidCraft CLI to enable .sc export.',
     failed: 'SolidCraft round trip failed. The .sc file was withheld.',
   })[h?.solidcraft] || 'Cleaned geometry retains open scan boundaries.';
+  if (model.review && !a) $('scNote').textContent = 'Check the selection before creating FreeCAD and STEP surfaces.';
   $('history').textContent = h ? h.kind === 'library' ? 'Saved components' : 'Feature history' : '';
   const count = Object.keys(h?.fields || {}).length;
   $('count').textContent = count ? count + ' parameters' : '';
   $('controls').hidden = !count;
   $('tree').replaceChildren();
+  if (model.review) return;
   const ordered = [...(h?.groups || [])].sort((a,b) => Number(!!b.finish) - Number(!!a.finish));
   for (const [i,g] of ordered.entries()) {
     if (!g.keys.length) {

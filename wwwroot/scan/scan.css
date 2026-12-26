@@ -73,6 +73,40 @@ input.changed{outline:1px solid var(--accent)}#controls{position:sticky;bottom:-
  #modes{padding:3px;gap:0;bottom:35px}#edgeKey{bottom:83px}#hint{font-size:11px;bottom:9px}#busy{gap:7px;font-size:12px;padding:11px}
  #size{font-size:10px}#legend{bottom:86px}
 }
+#patchPanel{display:flex;flex-direction:column;min-height:0;flex:1;padding:20px 19px 0}
+#patchPanel h2{margin-bottom:5px}
+#patchPanel small{line-height:1.45}
+#grades{display:flex;gap:6px;margin:12px 0 15px}
+#grades button{flex:1;white-space:nowrap;display:flex;justify-content:center;align-items:center;gap:5px;background:#152231;font-size:12px;padding:8px 4px}
+#grades button[aria-pressed=true]{border-color:var(--tone);color:var(--tone)}
+#grades i,.patchName i,#featureKey i{display:inline-block;width:8px;height:8px;background:var(--tone);border-radius:50%;flex:none}
+[data-grade=high]{--tone:#20c3b0}[data-grade=check]{--tone:#f6ac42}[data-grade=weak]{--tone:#ed6472}
+#listTitle{padding-bottom:10px;border-bottom:1px solid var(--line)}
+#included{font:12px Consolas,monospace;color:var(--aqua)}
+#patchList{flex:1;min-height:110px;overflow:auto;scrollbar-width:thin}
+.patchRow{display:flex;align-items:center;gap:5px;min-height:38px;border-bottom:1px solid #263748;padding:0 6px}
+.patchRow:hover,.patchRow.selected{background:#203244}
+.patchRow.selected{box-shadow:inset 3px 0 #ffe08a}
+.patchName{display:flex;align-items:center;gap:8px;flex:1;border:0;background:none;text-align:left;padding:9px 3px;font-size:13px;font-weight:500;min-width:0}
+.patchName span{margin-left:auto;font:12px Consolas,monospace;color:#adbecf;white-space:nowrap}
+.patchRow.changed span{color:#ffb586}
+#patchList input{width:15px;height:15px;cursor:pointer;accent-color:#5ad2c6}
+#detail{background:#152231;border:1px solid #435567;border-radius:9px;padding:10px 12px;margin:0 0 14px}
+#detail button{padding:5px 9px;font-size:12px}
+#chosen{color:#ffe08a}
+#fitText{margin:5px 0 8px;white-space:pre-line}
+#fitInputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:7px}
+#fitInputs label{color:#c3d6e5;font-size:12px}
+#fitInputs input{display:block;margin:4px 0;width:100%;padding:6px}
+#liveError{font:12px Consolas,monospace;color:var(--aqua);padding:4px 0 10px}
+#commitBar{padding:11px 0 14px;border-top:1px solid var(--line)}
+#buildRefs{margin-top:8px;width:100%;padding:10px}
+#featureKey{position:absolute;bottom:110px;left:50%;transform:translateX(-50%);white-space:nowrap;display:flex;gap:12px;align-items:center;font-size:12px;background:#0b1520eb;border:1px solid #314555;border-radius:8px;padding:10px 14px;pointer-events:none}
+#featureKey i{margin-right:4px}
+#featureKey .faint{--tone:#65788e}
+#featureKey .pick{--tone:#ffe08a}
+@media(min-width:851px) and (max-height:850px){#patchPanel{flex:none;padding-top:12px}#patchList{height:max(140px,calc(100dvh - 525px));flex:none}#patchPanel:has(#detail:not([hidden])) #patchList{height:max(124px,calc(100dvh - 710px))}#patchPanel:has(#detail:not([hidden])) #evidence{display:none}#grades{margin:5px 0 9px}#detail{margin-bottom:6px}#result:has(#patchPanel:not([hidden])){overflow:auto}#patchPanel h2{font-size:19px}}
+@media(max-width:850px){#patchList{min-height:200px;max-height:320px}#featureKey{bottom:83px;gap:8px;font-size:11px;padding:7px 10px}}
 #tee{width:100%;margin-top:8px;padding:12px;border-color:#446361;color:var(--aqua)}
 #section{position:absolute;bottom:110px;left:50%;transform:translateX(-50%);width:min(434px,94%);padding:10px 15px 8px;background:#0b1520f5;border:1px solid #38526a;border-radius:11px}
 .sliceBar,.axes{display:flex;align-items:center;gap:4px}

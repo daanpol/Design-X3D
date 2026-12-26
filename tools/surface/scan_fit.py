@@ -4,11 +4,10 @@ from pathlib import Path
 import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
-from scipy.optimize import least_squares
 from scipy.spatial import QhullError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'pipeline'))
-from recognise import plane_axes, basis, section, area2d, rectangle, circle, canonical
+from recognise import plane_axes, basis, section, area2d, rectangle, circle
 from saddle import infer_joint
 from edge_finish import corner_profile, rim_features
 
@@ -240,79 +239,5 @@ def infer(v,f,span):
                 continue
     return None
 def references(v,f,span):
-    """Fit cylindrical reference surfaces from pairs of oriented samples, never cap them."""
-    rng = np.random.default_rng(42)
-    normals0,w = normals(v,f)
-    points = v[f].mean(axis=1)
-    idx = rng.choice(len(f),size=20000,p=w/w.sum())
-    points,normal = points[idx],normals0[idx]
-    a,b = rng.integers(len(points),size=(2,18000))
-    u,vv = normal[a],normal[b]
-    # At equal radius, both centres project to the same point in the normal plane.
-    det = np.cross(u,vv)
-    choose = lengths(det)>.64
-    axis = det[choose]/lengths(det[choose])[:,None]
-    p,q = points[a[choose]],points[b[choose]]
-    u,vv = u[choose],vv[choose]
-    r = ((p-q)*(u-vv)).sum(1)/lengths(u-vv)**2
-    diff = p-q-r[:,None]*(u-vv)
-    err = lengths(np.cross(diff,axis))
-    take = (err<.005*span)&(abs(r)>.012*span)&(abs(r)<.43*span)
-    axis,r,p,u = [s[take][:1800] for s in (axis,r,p,u)]
-    origin = p-u*r[:,None]
-    cap = np.clip(.001*span,.02,.5)
-    def test(o,n,r,pt,nm,tol):
-        dv = pt-o
-        radial = dv-(dv@n)[:,None]*n
-        return (abs(lengths(radial)-r)<tol)&(abs((nm*radial).sum(1))>r*.90)&(abs(nm@n)<.24)
-    scores = [test(o,n,abs(rad),points[:3000],normal[:3000],3*cap).sum()
-              for o,n,rad in zip(origin,axis,r)]
-    found = []
-    used = np.zeros(len(points),bool)
-    for i in np.argsort(scores)[::-1][:150]:
-        if scores[i]<22 or len(found)>=10:
-            break
-        o,n,rad = origin[i],axis[i],abs(r[i])
-        mask = test(o,n,rad,points,normal,3*cap)&~used
-        if mask.sum()<130:
-            continue
-        o = o+n*np.median((points[mask]-o)@n)
-        axes = basis(n)
-        sample = points[mask][:2000]
-        def frame(k):
-            return o+k[:2]@axes[:2],canonical((n+k[2:4]@axes[:2])/np.sqrt(1+k[2:4]@k[2:4])),k[4]
-        def residual(k):
-            c,z,rr = frame(k)
-            return lengths(np.cross(sample-c,z))-rr
-        k = least_squares(residual,[0,0,0,0,rad],loss='soft_l1',f_scale=cap*.25,max_nfev=20).x
-        c,z,rr = frame(k)
-        if not .012*span<rr<.43*span:
-            continue
-        if any(abs(z@a['axes'][2])>.975 and abs(2*rr-a['diameter'])<cap*5 and
-               lengths(np.cross(c-a['origin'],z))<cap*5 and
-               -cap < (o-a['origin'])@a['axes'][2] < a['height']+cap for a in found):
-            continue
-        mask = test(c,z,rr,points,normal,cap)&~used
-        if mask.sum()<120:
-            continue
-        axes = basis(z)
-        xyh = (points[mask]-c)@axes.T
-        # Disjoint axial bands are separate observations. Keep the best supported band.
-        order = xyh[:,2].argsort()
-        bands = np.split(order,np.flatnonzero(np.diff(xyh[order,2])>span*.012)+1)
-        band = max(bands,key=len)
-        x,y,h = xyh[band].T
-        a,b = np.percentile(h,[1,99])
-        theta = np.sort(np.arctan2(y,x))
-        gaps = np.diff(np.r_[theta,theta[0]+2*np.pi])
-        sweep = 360-np.degrees(gaps.max())
-        if len(h)<105 or sweep<140 or b-a<.014*span or lengths(xyh[band,:2]).std()>.68*cap:
-            continue
-        start = theta[(gaps.argmax()+1)%len(theta)]
-        direction = np.cos(start)*axes[0]+np.sin(start)*axes[1]
-        found.append(dict(form='surface',origin=(c+a*z).tolist(),axes=[direction.tolist(),
-            np.cross(z,direction).tolist(),z.tolist()],diameter=float(2*rr),height=float(b-a),
-            arc=float(sweep),samples=len(h)))
-        used |= test(c,z,rr,points,normal,1.8*cap)&(((points-c)@z)>a-cap)&(((points-c)@z)<b+cap)
-    if found:
-        return dict(kind='references',title='Cylindrical references',features=found,heights=[])
+    from feature_review import review
+    return review(v,f,span)

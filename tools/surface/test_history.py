@@ -137,6 +137,60 @@ class HistoryTests(unittest.TestCase):
         self.assertIsNone(infer(q,t,20))
         self.assertIsNone(references(q,t,20))
 
+    def test_feature_review(self):
+        import base64
+        from copy import deepcopy
+        from feature_review import selections
+        from open_fixture import open_scan
+        prior = self.root/'open'
+        prior.mkdir()
+        source = prior/'source.stl'
+        write_mesh(source,*open_scan())
+        history(prior,surface(source),'fresh')
+        report = read(prior/'report.json')
+        self.assertEqual(report['status'],'reviewing')
+        self.assertFalse((prior/'model.FCStd').exists())
+        plan = read(prior/'plan.json')
+        labels = base64.b64decode(plan['review']['labels'])
+        self.assertEqual(len(labels),report['triangles']-report['cleanup']['removed'])
+        self.assertGreater(plan['review']['coverage'],.90)
+        run,branch,plane,blend = plan['features']
+        for item in plan['features']:
+            self.assertEqual(labels.count(item['label']),item['samples'])
+        self.assertAlmostEqual(run['diameter'],44,delta=.05)
+        self.assertAlmostEqual(branch['diameter'],22,delta=.05)
+        self.assertEqual(plane['form'],'plane')
+        self.assertEqual(blend['form'],'blend')
+        self.assertEqual(blend['grade'],'check')
+        self.assertAlmostEqual(blend['radius'],2.2,delta=.05)
+        self.assertEqual((blend['run'],blend['branch']),(0,1))
+        for selection in (None,[],[5],[True],[1,1],[1,4],[2,4]):
+            with self.assertRaises(ValueError):
+                selections(deepcopy(plan),{'include':selection})
+        for edit in ({'Saddle1Radius':12},{'Cylinder1Diameter':21},{'origin':2}):
+            with self.assertRaises(ValueError):
+                revise(deepcopy(plan),edit)
+
+        job = self.root/'open-edited'
+        job.mkdir()
+        (job/'source.stl').write_bytes(source.read_bytes())
+        (job/'plan.json').write_bytes((prior/'plan.json').read_bytes())
+        (job/'edits.json').write_text('{"include":[1,2,4],"Saddle1Radius":2.5}')
+        (job/'parent.txt').write_text('open')
+        history(job,surface(source),'fresh')
+        edited = read(job/'report.json')
+        self.assertEqual(edited['status'],'partial')
+        self.assertEqual(edited['history']['parent'],'open')
+        self.assertTrue(edited['audit']['valid'])
+        self.assertEqual(edited['audit']['solids'],0)
+        self.assertFalse((job/'model.sc').exists())
+        self.assertTrue(edited['history']['patches'][2]['skip'])
+        self.assertEqual(edited['history']['review'],plan['review'])
+        field = edited['history']['fields']['Saddle1Radius']
+        self.assertEqual(field['value'],2.5)
+        self.assertEqual(field['detected'],plan['fields']['Saddle1Radius']['value'])
+        self.assertFalse((prior/'model.step').exists())
+
     def test_edits(self):
         p = self.plan('flange')
         revise(p,{'Fillet1':7})

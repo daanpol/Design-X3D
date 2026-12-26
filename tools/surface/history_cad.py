@@ -30,7 +30,9 @@ def build(folder):
         sheet.setColumnWidth(col,(210,130,165)[i])
     sheet.setBackground('A1:C1',(.15,.26,.34))
     sheet.setForeground('A1:C1',(1.,1.,1.))
-    for j,(key,field) in enumerate(spec['fields'].items(),2):
+    skipped = {k for f,g in zip(spec['features'],spec['groups']) if f.get('skip') for k in g['keys']}
+    visible = [(k,value) for k,value in spec['fields'].items() if k not in skipped]
+    for j,(key,field) in enumerate(visible,2):
         row = str(j)
         sheet.set('A'+row,key)
         sheet.set('B'+row,'=%.9f %s'%(field['value'],field['unit']))
@@ -58,6 +60,43 @@ def build(folder):
         g.Label = name
         g.Placement = placement(spec)
         return g
+    def saddle(f):
+        run,branch = [ref(spec['features'][f[k]]['d']) for k in ('run','branch')]
+        main = item('Part::Cylinder','Barrel support')
+        main.setExpression('Radius',run+' / 2')
+        main.setExpression('Height',run+' * 4')
+        main.Placement = App.Placement(V(),App.Rotation(V(0,1,0),90))
+        main.setExpression('Placement.Base.x','-2 * '+run)
+        neck = item('Part::Cylinder','Branch support')
+        neck.setExpression('Radius',branch+' / 2')
+        neck.setExpression('Height',run+' * 2')
+        stock = item('Part::Fuse','Orthogonal supports')
+        stock.Base,stock.Tool = main,neck
+        body = item('PartDesign::Body','Saddle construction')
+        base = body.newObject('PartDesign::FeatureBase','Stock')
+        base.BaseFeature = stock
+        doc.recompute()
+        idx = next(i for i,e in enumerate(base.Shape.Edges,1) if 'BSpline' in e.Curve.TypeId)
+        fillet = body.newObject('PartDesign::Fillet','SaddleFillet')
+        fillet.Base = (base,['Edge%d'%idx])
+        fillet.setExpression('Radius',ref(f['r']))
+        base.Visibility = False
+        doc.recompute()
+        surface = item('PartDesign::SubShapeBinder','Blend surface')
+        faces = ['Face%d'%i for i,face in enumerate(fillet.Shape.Faces,1)
+                 if isinstance(face.Surface,Part.BSplineSurface)]
+        if not faces:
+            raise ValueError('No saddle face on the supports.')
+        surface.Support = [(body,faces)]
+        # Keep only the measured arc in the output, never the temporary solids.
+        sector = item('Part::Cylinder','Observed arc')
+        sector.setExpression('Radius',run+' * 2')
+        sector.setExpression('Height',run+' * 2')
+        sector.Angle = f['arc']
+        sector.Placement = App.Placement(V(),App.Rotation(V(0,0,1),f['start']))
+        result = item('Part::Common','Trimmed saddle')
+        result.Base,result.Tool = surface,sector
+        return result
     tips = []
     if spec['kind']=='joint':
         group = add_group(spec,'02  |  Barrel and boss')
@@ -105,7 +144,19 @@ def build(folder):
         tips.append((group,tip))
     elif spec['kind']=='references':
         for f in spec['features']:
+            if f.get('skip'):
+                continue
             group = add_group(f,f['title'])
+            if f['form']=='plane':
+                tip = item('Part::Plane','Planar reference')
+                tip.setExpression('Length',ref(f['w']))
+                tip.setExpression('Width',ref(f['h']))
+                tip.setExpression('Placement.Base.z',ref(f['offset']))
+                tips.append((group,tip))
+                continue
+            if f['form']=='blend':
+                tips.append((group,saddle(f)))
+                continue
             edge = item('Part::Circle','Measured arc')
             edge.setExpression('Radius',ref(f['d'])+' / 2')
             edge.Angle1 = 0
@@ -213,6 +264,8 @@ def build(folder):
             s = doc.getObject(obj).Shape.copy()
             if s.isNull() or not s.isValid() or not s.Faces or (not surfaces and len(s.Solids)!=1):
                 raise ValueError('Invalid feature result.')
+            if surfaces and s.Solids:
+                raise ValueError('A construction solid escaped the reference group.')
             s.Placement = doc.getObject(name).Placement.multiply(s.Placement)
             shapes.append(s)
         return Part.makeCompound(shapes) if len(shapes)>1 else shapes[0]
@@ -225,7 +278,7 @@ def build(folder):
     # Exercise a spreadsheet change after actual serialization and restore in memory.
     sheet = doc.Dimensions
     before = sheet.getContents('B2')
-    amount = spec['fields'][next(iter(spec['fields']))]['value']
+    amount = visible[0][1]['value']
     sheet.set('B2','%.10f mm'%(amount*1.001))
     doc.recompute()
     if abs(validate().Area-shape.Area)<1e-10:

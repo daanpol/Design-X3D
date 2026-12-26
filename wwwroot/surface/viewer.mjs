@@ -1,3 +1,4 @@
+import { patchMesh } from './patch-mesh.mjs';
 import { sectionPlane } from './section.mjs';
 import { types } from './surfaces.mjs';
 import * as T from '../vendor/three/three.module.min.js';
@@ -14,7 +15,7 @@ const v = (p) => new T.Vector3(...p);
 export function createViewer(canvas, action, { sections = false } = {}) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, stencil: sections, preserveDrawingBuffer: true });
   renderer.localClippingEnabled = sections;
-  let section, cutAxis = 1, reversed = false;
+  let patches, section, cutAxis = 1, reversed = false;
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(32, 1, 0.005, 100);
@@ -85,6 +86,7 @@ export function createViewer(canvas, action, { sections = false } = {}) {
   let reviewPoints;
   function clear() {
     if (section) camera.clearViewOffset();
+    patches = null;
     section = null;
     segmentView = null;
     regionPick = null;
@@ -165,6 +167,7 @@ export function createViewer(canvas, action, { sections = false } = {}) {
     inspection,
     scanOverlay = false,
     cutaway = false,
+    review,
     treatments = [],
     showLocks = true,
   }) {
@@ -173,6 +176,12 @@ export function createViewer(canvas, action, { sections = false } = {}) {
     group.scale.setScalar(1 / box.span);
     group.position.copy(v(times(box.center, -1 / box.span)));
     floor.position.z = (-0.5 * box.size[2]) / box.span - 0.035;
+    if (mode === 'features') {
+      patches = patchMesh(group,geom(stud.cleaned),review,wire);
+      group.updateMatrixWorld(true);
+      dirty = true;
+      return;
+    }
     if (mode === 'regions') return showRegions(stud, inspection, wire);
     const cage = state.cage,
       source = mode === 'source' || mode === 'delta';
@@ -432,10 +441,10 @@ export function createViewer(canvas, action, { sections = false } = {}) {
     dirty = true;
   }
   canvas.addEventListener('pointerdown', (e) => {
-    press = regionPick && e.button === 0 ? [e.clientX, e.clientY] : null;
+    press = (patches || regionPick) && e.button === 0 ? [e.clientX, e.clientY] : null;
   });
   canvas.addEventListener('pointerup', (e) => {
-    if (!regionPick || !press || Math.hypot(e.clientX - press[0], e.clientY - press[1]) > 4) return;
+    if ((!regionPick && !patches) || !press || Math.hypot(e.clientX - press[0], e.clientY - press[1]) > 4) return;
     const rect = canvas.getBoundingClientRect();
     ray.setFromCamera(
       new T.Vector2(
@@ -444,6 +453,11 @@ export function createViewer(canvas, action, { sections = false } = {}) {
       ),
       camera,
     );
+    if (patches) {
+      const hit = ray.intersectObject(patches.surface,false)[0];
+      patches.select(hit?.faceIndex);
+      return;
+    }
     ray.params.Line.threshold = (camera.position.distanceTo(orbit.target) * 3) / rect.height;
     const surface = ray.intersectObjects(regionPick.parts, false)[0];
     const join = ray.intersectObjects(regionPick.paths, false)[0];
@@ -729,6 +743,10 @@ export function createViewer(canvas, action, { sections = false } = {}) {
     brushPixels,
     plotReview,
     focusBoundary,
+    updateFeatures(...args) {
+      patches?.update(...args);
+      dirty = true;
+    },
     cut(axis, position, flipped, trace) {
       const { clientWidth: w, clientHeight: h } = canvas;
       if (section && w && h) camera.setViewOffset(w,h,0,Math.min(54,h*.1),w,h);

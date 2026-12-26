@@ -34,7 +34,12 @@
         </div>
         <input id="slice" type="range" min="0" max="1000" step="1" value="500" aria-label="Section position">
       </div>
+      <div id="featureKey" hidden>
+        <span data-grade="high"><i></i>High</span><span data-grade="check"><i></i>Check</span>
+        <span data-grade="weak"><i></i>Weak</span><span class="faint"><i></i>Unassigned</span><span class="pick" hidden><i></i>Selected</span>
+      </div>
       <div id="modes" hidden>
+        <button data-view="features" hidden>Features</button>
         <button data-view="source">Scan</button><button data-view="cleaned">Cleaned</button>
         <button data-view="step">CAD</button><button data-view="edges" hidden>Edges</button><button data-view="section" hidden>Section</button><button data-view="compare">Overlay</button><button data-view="delta">Deviation</button>
       </div>
@@ -58,11 +63,30 @@
         <label id="reuse"><input type="checkbox" id="library" checked> Reuse saved CAD for identical scans</label>
         <div class="rule"></div>
         <h3>What you can recover</h3>
-        <p>Plates, bores, bosses, hollow tees, saddle fillets, chamfers, stepped shafts and smooth lofts with end caps. Complex scans can yield editable cylindrical surfaces for further modelling.</p>
+        <p>Plates, bores, bosses, hollow tees, saddle fillets, chamfers, stepped shafts and smooth lofts with end caps. Review planes, cylinders and saddle blends on more complex scans before building reference surfaces.</p>
         <p>Check the fit before using a result. Missing interiors and assemblies need review.</p>
         <small id="local">Checking the local CAD tools…</small>
       </div>
       <div id="result" hidden>
+        <div id="patchPanel" hidden>
+          <div class="flex"><span class="eyebrow" id="phase">01  /  REVIEW</span><a id="proposal" hidden>← Parent</a></div>
+          <h2 id="patchTitle">Recognised surfaces</h2>
+          <small id="evidence"></small>
+          <div id="grades"></div>
+          <div id="detail" hidden>
+            <div class="flex"><strong id="chosen"></strong><button id="allPatches">Show all</button></div>
+            <small id="fitText"></small>
+            <div id="fitInputs"></div>
+            <div id="liveError"></div>
+            <div class="flex" id="detailTools"><button id="zoomPatch">Focus</button><button id="isolate" aria-pressed="false">Isolate</button><button id="restoreFit">Reset fit</button></div>
+          </div>
+          <div class="flex" id="listTitle"><h3>Include in CAD</h3><span id="included"></span></div>
+          <div id="patchList"></div>
+          <div id="commitBar">
+            <small id="patchNote"></small>
+            <button id="buildRefs" class="hot">Build references</button>
+          </div>
+        </div>
         <div id="details">
           <div class="flex"><span class="eyebrow" id="state"></span><a id="parent" hidden>← Parent</a></div>
           <h2 id="title"></h2>
@@ -70,7 +94,7 @@
           <div id="passages" hidden></div>
           <button id="saddle" hidden>Inspect saddle</button>
           <div class="stats" id="stats"></div>
-          <div id="actions"><a id="inspect">Surface Lab ↗</a><button id="fresh" hidden>Fit from scratch</button></div>
+          <div id="actions"><a id="inspect">Surface Lab ↗</a><button id="fresh" hidden>Recognise from scan</button></div>
           <div class="rule"></div>
           <div class="flex"><h3 id="history">Feature history</h3><span id="count"></span></div>
           <form id="edit">

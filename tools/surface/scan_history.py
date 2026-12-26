@@ -20,6 +20,13 @@ def read(path):
     return json.loads(path.read_text(encoding='utf-8'))
 
 
+def describe(plan):
+    result = {k:plan[k] for k in ('kind','title','fields','groups','note') if k in plan}
+    if plan.get('review'):
+        result.update(review=plan['review'],patches=plan['features'],frame=plan['review']['frame'])
+    return result
+
+
 def history(folder,src,mode):
     v,f = src
     q,t,cleanup = clean(v,f)
@@ -37,7 +44,11 @@ def history(folder,src,mode):
         plan = read(folder/'plan.json')
         if plan['kind'] not in ('stack','loft','references','joint'):
             raise ValueError('This revision has no editable plan.')
-        revise(plan,read(folder/'edits.json'))
+        payload = read(folder/'edits.json')
+        if plan.get('review'):
+            from feature_review import selections
+            selections(plan,payload)
+        revise(plan,payload)
     elif library:
         plan = read(root/'entry.json')
         for file in ('model.FCStd','model.step'):
@@ -49,11 +60,16 @@ def history(folder,src,mode):
         if plan is None:
             plan = references(q,t,cleanup['span'])
         if not plan:
-            metadata.update(status='cleaned',reason='No consistent sections or cylindrical patches. Inspect the cleaned mesh in Surface Lab.')
+            metadata.update(status='cleaned',reason='No consistent sections or supported surface patches. Inspect the cleaned mesh in Surface Lab.')
             save(folder/'report.json',metadata)
             return
         parameters(plan)
     save(folder/'plan.json',plan)
+    if plan.get('review') and not edits:
+        # Store independent evidence before producing any reference CAD.
+        metadata.update(status='reviewing',history=describe(plan))
+        save(folder/'report.json',metadata)
+        return
     try:
         if not library:
             with (folder/'fit.log').open('wb') as log:
@@ -96,7 +112,7 @@ def history(folder,src,mode):
         highlights(plan,surface(folder/'cad.stl',1500000))
     sc = export(folder,plan,FC)
     save(folder/'cage.json',[])
-    report = {k:plan[k] for k in ('kind','title','fields','groups','note') if k in plan}
+    report = describe(plan)
     if plan['kind']=='joint':
         # Show even an arbitrarily oriented scan side-on, with the boss upright.
         report['frame'] = dict(rotation=np.asarray(plan['axes']).T.tolist(),translation=plan['origin'])

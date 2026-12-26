@@ -10,6 +10,8 @@ def parameters(plan):
 
     def add(key, label, value, signed=False, unit='mm'):
         fields[key] = dict(label=label,value=round(float(value),7),signed=signed,unit=unit)
+        if plan.get('review'):
+            fields[key]['detected'] = fields[key]['value']
         groups[-1]['keys'].append(key)
         return key
 
@@ -33,15 +35,28 @@ def parameters(plan):
         group('Section spacing')
     plan['layers'] = [add('Rise%d'%(i+1),'Height %02d'%(i+1),h)
                       for i,h in enumerate(plan['heights'])]
+    counts = {}
     for i,f in enumerate(plan['features'],1):
         if plan['kind']=='stack':
             label = ('Bore' if f['form']=='circle' else 'Pocket') if f['cut'] else (
                 'Base' if i==1 else 'Boss')
         else:
             label = 'Profile' if plan['kind']=='loft' else 'Cylinder'
+        if plan.get('review'):
+            label = dict(surface='Cylinder',plane='Plane',blend='Saddle')[f['form']]
+            counts[label] = counts.get(label,0)+1
+            i = counts[label]
         prefix = label+str(i)
         f['title'] = '%s %02d'%(label,i)
         group(f['title'])
+        if f['form']=='plane':
+            f['w'] = add(prefix+'Width','Width',f['width'])
+            f['h'] = add(prefix+'Height','Height',f['height'])
+            f['offset'] = add(prefix+'Offset','Normal offset',0,True)
+            continue
+        if f['form']=='blend':
+            f['r'] = add(prefix+'Radius','Blend radius',f['radius'])
+            continue
         if f['form']=='surface':
             f['h'] = add(prefix+'Height','Length',f['height'])
             f['d'] = add(prefix+'Diameter','Diameter',f['diameter'])
@@ -74,14 +89,22 @@ def parameters(plan):
 
 
 def revise(plan,values):
-    if not isinstance(values,dict) or not values:
+    if not isinstance(values,dict) or (not values and not plan.get('review')):
         raise ValueError('Specify at least one editable dimension.')
     for key,v in values.items():
+        if key not in plan['fields']:
+            raise ValueError('Unknown dimension.')
         field = plan['fields'][key]
         low,high = (-100000 if field['signed'] else .001), (360 if field['unit']=='deg' else 100000)
         if type(v) not in (int,float) or not low<=v<=high or not math.isfinite(v):
             raise ValueError('Invalid dimension.')
         field.update(value=v,edited=True)
+    if plan.get('review'):
+        for g in plan['features']:
+            if g['form']=='blend' and not g['skip']:
+                run,branch = [plan['fields'][plan['features'][g[key]]['d']]['value'] for key in ('run','branch')]
+                if branch>=run or plan['fields'][g['r']]['value']>=branch/2:
+                    raise ValueError('Check the support diameters and saddle radius.')
     if plan['kind']=='joint':
         r,b,l,h,d,s = (plan['fields'][k]['value'] for k in (
             'StemRootRadius','BarrelDiameter','BarrelLength','BossHeight','BossOffset','BossDiameter'))

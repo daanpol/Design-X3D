@@ -1,10 +1,23 @@
-# Scan to CAD · v0.50
+# Scan to CAD · v0.51
 
 [Open Scan to CAD](http://127.0.0.1:5230/scan/) · [Surface Lab](http://127.0.0.1:5230/surface/)
 
 Drop one binary STL in millimetres, up to 500,000 triangles, into either page. The **Reconstruct sample mount** button uses a synthetic part with four bolt holes and a large centre bore. Each conversion runs locally, copies its input into a new directory in `.work/surface` and leaves prior revisions intact. Keep this server on the loopback interface. Private local files persist on disk and anyone with access to the local workspace can read them.
 
 ![Recovered mount edge treatments](surface/scan-edges.png)
+
+## Review a partial scan
+
+Disable **Reuse saved CAD for identical scans** for a fresh recognition pass. When the solid and loft fitters cannot recover a complete part, **Features** shows supported patches on the cleaned mesh. No CAD is created until you choose **Build references**.
+
+1. Click a coloured triangle or a row name. **Focus** moves the camera to the patch. **Isolate** hides other triangles. **Show all** restores the overview. The local URL remembers the selected patch.
+2. Check the yellow guide against the measured triangles. Adjust a cylinder's diameter, length or arc, a plane's width, height or normal offset, or a saddle's radius. The live median gap compares the original fit with the proposed dimensions on the same triangle centres. **Original P95** describes the detected fit. **Reset fit** restores the automatic dimensions for the selected patch, including on a later revision.
+3. Tick the references to include. Excluding either supporting cylinder also excludes its saddle. After enabling both, reselect the saddle if wanted. Click a grade to filter the list without changing the selection.
+4. Choose **Build references**, then inspect **CAD** or **Overlay**. Each build creates a new local revision. The **Parent** link reopens the prior fit. Edits remain in the browser until built. FreeCAD keeps expressions and construction history. The STEP contains the selected open surfaces. Neither file includes inferred bores or a watertight assembly in this mode.
+
+Coverage counts the area of all labelled triangles, including unchecked patches, once each. Slate grey marks unassigned scan area. Teal **High**, amber **Check** and red **Weak** indicate geometric support based on distance, coverage of the proposed surface and angular extent. These are heuristics. A good fit on a small patch cannot determine a part's purpose or the designer's nominal dimensions. Weak candidates start unchecked. A saddle always requires review.
+
+The search reports up to 14 cylindrical patches, 10 planes and four saddle blends per scan. A saddle needs two near-perpendicular, intersecting cylinder axes and evidence of a constant-radius transition. It uses a locally orthogonal frame and an observed angular sector. Gaps within that sector, fitted cylinders and planar rectangles can span unobserved areas. Compare the preview against the scan. Use Surface Lab for manual region selection if a patch is missing or has the wrong shape.
 
 ## Inspect a hollow tee
 
@@ -23,7 +36,7 @@ Drop one binary STL in millimetres, up to 500,000 triangles, into either page. T
 - **Inspect saddle** centres the view on curved fillets between intersecting cylinders. The radius is measured on the reopened STEP using circular cross sections. On library models these are geometric candidates. Check the original scan from multiple angles.
 - The sidebar lists the detected edge groups first. Open a row, change a dimension and choose **Build revision**. The parent stays available through **Parent**. Unchanged dimensions come from the parent, including earlier manual edits. A failed operation leaves the previous result accessible.
 - The two P95 figures are the 95th percentiles of point-to-triangle distances in opposite directions, measured at vertices and sampled face centroids. Original debris, occluded interiors and added surfaces can affect these distances. The metrics do not establish manufacturing tolerances.
-- **FreeCAD** writes a native FCStd file with a Dimensions spreadsheet and dependent operations. **SolidCraft** writes a native parameter timeline for supported plates, cylindrical sections, holes and edge operations. When the native translation fails or does not apply, the worker tries importing STEP into a new SC file and labels the result *Imported solids*. Open cylindrical references have no SC export. STEP contains geometry only.
+- **FreeCAD** writes a native FCStd file with a Dimensions spreadsheet and dependent operations. **SolidCraft** writes a native parameter timeline for supported plates, cylindrical sections, holes and edge operations. When the native translation fails or does not apply, the worker tries importing STEP into a new SC file and labels the result *Imported solids*. Open surface references have no SC export. STEP contains geometry only.
 
 ## Coverage and checks
 
@@ -37,7 +50,7 @@ For hollow parts, both barrel rims must agree. Independent cuts through the port
 
 The two CAD back ends cut the passages after filleting the outside. On each STEP readback, the worker intersects the solid with cylindrical probes inset by up to 0.001 mm and checks for material on either side of the nominal bore wall at each opening. This checks model geometry only. It cannot certify physical wall thickness, pressure capacity or flow performance.
 
-A capped, smooth single-contour body may instead produce an editable nine-section loft. Circular sections retain diameters. Noncircular star-shaped sections use periodic spline sketches. If no complete profile is found, the fitter looks for open cylindrical reference surfaces. These can overlap or bridge missing observations. If it finds no usable surfaces the cleaned mesh can still be taken into Surface Lab.
+A capped, smooth single-contour body may instead produce an editable nine-section loft. Circular sections retain diameters. Noncircular star-shaped sections use periodic spline sketches. If no complete profile is found, the fitter looks for cylindrical, planar and saddle reference surfaces. These can overlap or bridge missing observations. If it finds no usable surfaces the cleaned mesh can still be taken into Surface Lab.
 
 Each newly generated native document is saved and reopened. A small spreadsheet change must alter the resulting surface area and undo successfully. The worker reopens STEP separately. **Solid checked** requires one valid closed solid, consistent mesh topology on both sides, a volume difference below 1% and both P95 distances within 0.15% of the scan span, clamped to 0.04–0.45 mm. Both sampled maxima must be within twice that distance. **Review fit** flags cases that miss these thresholds. Edited revisions retain the distance report even when changes intentionally depart from the scan.
 
@@ -51,9 +64,10 @@ Use the [local setup](surface.md#optional-local-conversion-on-windows-x64) for t
 .work/fea/Scripts/python.exe tools/surface/test_history.py -v
 node tools/test_scan.cjs 5230
 node tools/test_sections.cjs 5230
+node tools/test_review.cjs 5230
 ```
 
-Run the suites in sequence because the local server accepts one conversion at a time. The Python suite generates independent rotated and noisy test meshes with FreeCAD. The section tests exercise all three axes, the scan trace, mobile layout, resizing the bores and reopening the original revision. The browser test requires Playwright and Chrome. It drops a synthetic scan, checks edge groups and downloaded hashes, changes two dimensions, reloads and returns to the parent.
+Run the suites in sequence because the local server accepts one conversion at a time. The Python suite generates independent rotated and noisy test meshes with FreeCAD. The section tests exercise all three axes, the scan trace, mobile layout, resizing the bores and reopening the original revision. The browser tests require Playwright and Chrome. The feature review test creates a rotated open scan with a known radius and checks selection, editing, export, reload and reset. The mount test drops a synthetic scan, checks edge groups and downloaded hashes, changes two dimensions, reloads and returns to the parent.
 
 ## Optional local library
 
@@ -63,4 +77,4 @@ For a previously reviewed assembly, register the original scan, its trusted FCSt
 .work/fea/Scripts/python.exe tools/surface/scan_history.py source.stl model.FCStd aligned.step "Review notes and limitations"
 ```
 
-Registration stores a local copy in `.work/scan-library` keyed by the exact source SHA-256. It never executes a supplied CAD file. Check that the supplied pair matches before registration. A library hit verifies file hashes and runs STEP readback, then offers the original history in FreeCAD. Disable **Reuse saved CAD** or click **Fit from scratch** to bypass the library. Files with different bytes are new scans. Optional `alignment.json` in the entry folder defines a 3×3 rotation and translation mapping view coordinates to scanner coordinates. This affects the browser display only.
+Registration stores a local copy in `.work/scan-library` keyed by the exact source SHA-256. It never executes a supplied CAD file. Check that the supplied pair matches before registration. A library hit verifies file hashes and runs STEP readback, then offers the original history in FreeCAD. Disable **Reuse saved CAD** or click **Recognise from scan** to bypass the library. Files with different bytes are new scans. Optional `alignment.json` in the entry folder defines a 3×3 rotation and translation mapping view coordinates to scanner coordinates. This affects the browser display only.
