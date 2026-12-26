@@ -21,14 +21,14 @@ internal static class SurfaceApi
         string[] local = ["wing","arm"];
         app.MapGet("/surface-api/status", () => Results.Json(new
         {
-            ready = Ready(), history = HistoryReady(),
+            ready = Ready(), history = HistoryReady(), partArchive = true,
             examples = local.Where(name => File.Exists(Path.Combine(jobs, name, "report.json")))
         }));
         app.MapGet("/surface-api/{id}/{file}", IResult (HttpContext ctx, string id, string file) =>
         {
             if (ctx.Request.Host.Host != "127.0.0.1" ||
                 (!Guid.TryParseExact(id, "D", out _) && !local.Contains(id)) ||
-                file is not ("source.stl" or "cad.stl" or "cage.json" or "model.step" or "report.json" or "distance.bin" or "model.FCStd" or "cleaned.stl" or "model.sc"))
+                file is not ("source.stl" or "cad.stl" or "cage.json" or "model.step" or "report.json" or "distance.bin" or "model.FCStd" or "cleaned.stl" or "model.sc" or "parts.zip"))
                 return Results.NotFound();
             var dir = Path.Combine(jobs, id);
             var path = Path.Combine(dir, file);

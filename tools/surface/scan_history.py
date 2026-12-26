@@ -41,6 +41,7 @@ def history(folder,src,mode):
         requestedQuads=1200,badEdges=bad,quads=0,components=0,creaseCount=0,
         volume=None if bad else abs(signed_volume(v,f)),recognition={})
     request = None
+    assemble = False
     if edits:
         plan = read(folder/'plan.json')
         if plan['kind'] not in ('stack','loft','references','joint'):
@@ -50,6 +51,9 @@ def history(folder,src,mode):
             from feature_review import selections
             selections(plan,payload)
             request = payload.pop('fitElbow',None)
+            assemble = payload.pop('assemble',False)
+            if type(assemble) is not bool or (assemble and request is not None):
+                raise ValueError('Specify one reconstruction operation.')
         revise(plan,payload)
         if request is not None:
             from elbow import guided
@@ -75,6 +79,23 @@ def history(folder,src,mode):
             return
         parameters(plan)
     save(folder/'plan.json',plan)
+    if assemble:
+        from component_model import reconstruct,Unsupported
+        try:
+            audit = reconstruct(folder,src,(q,t),plan)
+        except Unsupported as exc:
+            save(folder/'report.json',dict(mode='history',status='unmatched',reason=str(exc)))
+            return
+        sc = export(folder,dict(kind='components'),FC)
+        report = dict(kind='components',title='Valve assembly',frame=plan['review']['frame'],
+                      parent=(folder/'parent.txt').read_text().strip(),fields={},groups=[],
+                      solidcraft=sc,nativeHash=digest(folder/'model.FCStd'))
+        if sc=='imported':
+            report['scHash'] = digest(folder/'model.sc')
+        save(folder/'cage.json',[])
+        metadata.update(status='components',audit=audit,history=report)
+        save(folder/'report.json',metadata)
+        return
     if plan.get('review') and (not edits or request is not None):
         # Store independent evidence before producing any reference CAD.
         metadata.update(status='reviewing',history=describe(plan))

@@ -34,11 +34,13 @@
         </div>
         <input id="slice" type="range" min="0" max="1000" step="1" value="500" aria-label="Section position">
       </div>
+      <div id="distanceKey" hidden></div>
       <div id="featureKey" hidden>
         <span data-grade="high"><i></i>High</span><span data-grade="check"><i></i>Check</span>
         <span data-grade="weak"><i></i>Weak</span><span class="faint"><i></i>Unassigned</span><span class="pick" hidden><i></i>Selected</span>
       </div>
       <div id="modes" hidden>
+        <button data-view="segments" hidden>Segments</button><button data-view="parts" hidden>Solids</button><button data-view="support" hidden>Support</button>
         <button data-view="features" hidden>Features</button>
         <button data-view="source">Scan</button><button data-view="cleaned">Cleaned</button>
         <button data-view="step">CAD</button><button data-view="edges" hidden>Edges</button><button data-view="section" hidden>Section</button><button data-view="compare">Overlay</button><button data-view="delta">Deviation</button>
@@ -63,11 +65,31 @@
         <label id="reuse"><input type="checkbox" id="library" checked> Reuse saved CAD for identical scans</label>
         <div class="rule"></div>
         <h3>What you can recover</h3>
-        <p>Plates, bores, bosses, hollow tees, saddle fillets, chamfers, stepped shafts and smooth lofts with end caps. Review planes, cylinders, reducing elbows and saddle blends on more complex scans before building reference surfaces.</p>
+        <p>Plates, bores, bosses, hollow tees, saddle fillets, chamfers, stepped shafts and smooth lofts with end caps. Review planes, cylinders, reducing elbows and saddle blends on more complex scans before building reference surfaces. On twin-elbow lever valves, try separating the assembly into individual solids.</p>
         <p>Check the fit before using a result. Missing interiors and assemblies need review.</p>
         <small id="local">Checking the local CAD tools…</small>
       </div>
       <div id="result" hidden>
+        <div id="assemblyPanel" hidden>
+          <div class="flex"><span class="eyebrow">ASSEMBLY REVIEW</span><a id="assemblyParent">← Edit fits</a></div>
+          <h2 id="bodyCount"></h2>
+          <div class="flex" id="checks"><span id="edgeStatus"></span><span id="collisionStatus"></span></div>
+          <div id="spreadControl">
+            <div class="flex"><strong>Exploded view</strong><output for="spread" id="amount"></output></div>
+            <input id="spread" aria-label="Explode components" type="range" min="0" max="100" step="1" value="65">
+            <div class="flex"><button id="together">Assembled</button><button id="animateParts" title="Separate scan regions, then show the reconstructed solids">Play steps</button><button id="apart">Exploded</button></div>
+          </div>
+          <small id="interpretation"></small>
+          <div id="partInfo" hidden>
+            <div class="flex"><strong id="partTitle"></strong><button id="allParts">Show all</button></div>
+            <small id="partNote"></small>
+            <div id="partStats"></div>
+            <div class="flex"><button id="isolatePart">Isolate</button><button id="partDownload">Part STL ↓</button></div>
+          </div>
+          <div class="flex" id="partHeading"><h3>Components</h3><span>STEP + STL</span></div>
+          <div id="partList"></div>
+          <small id="assemblyNote">Exterior reconstruction. Flow passages are filled. Hidden joints and split faces are estimates.</small>
+        </div>
         <div id="patchPanel" hidden>
           <div class="flex"><span class="eyebrow" id="phase">01  /  REVIEW</span><a id="proposal" hidden>← Parent</a></div>
           <h2 id="patchTitle">Recognised surfaces</h2>
@@ -93,6 +115,7 @@
           <div id="commitBar">
             <small id="patchNote"></small>
             <button id="buildRefs" class="hot">Build references</button>
+            <button id="assemble" hidden>Separate into solids</button>
           </div>
         </div>
         <div id="details">

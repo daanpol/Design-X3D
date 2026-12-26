@@ -1,4 +1,4 @@
-# Scan to CAD · v0.52
+# Scan to CAD · v0.53
 
 [Open Scan to CAD](http://127.0.0.1:5230/scan/) · [Surface Lab](http://127.0.0.1:5230/surface/)
 
@@ -32,6 +32,26 @@ For complex scans, **Features** looks for a continuous rounded outside surface b
 The angular test accepts axes within 5° of perpendicular. The viewer reports the measured angle and the 90° used for modelling. The solver checks axis separation, diameter ratio, nearby ends, local surface normals, distance residuals and coverage across the bend. It can recognise up to six elbows automatically. Selecting a pair manually allows weaker cylinder hypotheses to be tested. The geometry checks still apply.
 
 The fitted model covers a 136° strip across the convex side of the bend. It leaves the inside turn, wall thickness and internal passage unresolved. Straight and curved surfaces are independent references and can overlap near their ends. This mode does not produce a sealed flow domain. Coverage counts the union of the original labels and bend evidence once, regardless of the current selection.
+
+## Separate a lever valve into solids
+
+This experimental route recognises a family of lever valves with two opposed reducing elbows. It fits an exterior assembly to a connected scan. It cannot determine the physical part count or recover a hidden flow path from exterior measurements alone.
+
+1. Choose **Recognise from scan** on an exact library hit, or clear **Reuse saved CAD** before dropping the STL.
+2. In **Features**, check the barrel and stem cylinders, one saddle, two elbow fits, their supporting cylinders and the two long lever faces. Correct the measured fits as needed. Choose **Separate into solids**. This command appears for twin elbows with a saddle. The worker checks the diameters, leg directions, visible outlet lands, upper hardware, opposed faces and raised lever profile. If the evidence is insufficient, continue working on the parent revision.
+3. Choose **Play steps**. **Segments** colours cleaned scan triangles by their nearest reconstructed surface. Drag **Exploded view** to pull the open patches apart. **Solids** replaces them with independently checked CAD bodies. Select a row or click a part, choose **Isolate**, then switch between **Segments**, **Solids** and **Support** at the same camera angle.
+4. In **Support**, orange marks CAD triangle centres farther from the cleaned scan than the displayed threshold. This includes inferred end caps, areas missing from the scan and poor fits. Use **Section** with **Scan trace** for a cross section, **Overlay** for alignment and **Deviation** for distances from the original scan. **Edit fits** returns to the saved parent. Save a reference revision before separating if you need to revisit edited dimensions in the browser.
+
+The worker uses the saddle frame and measured changes of section to propose a housing, two hex fittings, two elbow lofts, optional end adapters, a stem collar, a lever, a washer and a retaining head. It estimates flats from surface normals, finds casting stops and mounting lands where supported, and measures the lever from opposed planes and an inclined web. The FreeCAD history includes a rolling fillet where the stem intersects the barrel. Each elbow uses thirteen circular sections with a constrained outer ridge and an inferred inner turn.
+
+The part layout is a hypothesis. The nominal interfaces have small modelling gaps to avoid coincident faces. Flow passages are filled. Internal joints, threads, markings and small radii remain unresolved. Use the results for exterior review. They do not establish functional clearance, pressure containment or manufacturing dimensions.
+
+### Checks and exports
+
+- A cleaned triangle is assigned by its centre to the nearest solid within 8.5% of the barrel radius, clamped to 0.15–3 mm. Grey triangles beyond the threshold appear only in the assembled scan. Coverage is area weighted. It measures proximity and cannot verify joint ownership. The worker requires at least 80% coverage and twelve matched scan triangles per component.
+- The worker reopens the native history and assembly STEP, matches centroids and volumes, checks for solid interference, then reopens every individual STEP. It requires one valid closed solid per part. Each STL must be connected and oriented with two opposite uses per edge, no degenerate triangles and signed volume within 0.5% of the STEP solid.
+- **FreeCAD** retains grouped construction features, **STEP** contains the assembly, and **SolidCraft**, when available, imports the solids. **Parts ZIP** contains one STEP and one STL per component and a JSON manifest with checksums and fit statistics. **Part STL** downloads just the selected solid. All exports stay in the original scanner coordinates. The local revision directory also contains `parts/`, `parts.zip` and the fitted `assembly.json` profile.
+- Use `view=segments`, `view=parts` or `view=support` with the case URL. The viewer remembers `spread` (0–100), `part` (one-based) and `solo=1`. Append `&play=1` to replay the split on opening.
 
 ## Inspect a hollow tee
 
@@ -76,12 +96,15 @@ Use the [local setup](surface.md#optional-local-conversion-on-windows-x64) for t
 
 ```powershell
 .work/fea/Scripts/python.exe tools/surface/test_history.py -v
+.work/fea/Scripts/python.exe tools/surface/test_components.py -v
 node tools/test_scan.cjs 5230
 node tools/test_sections.cjs 5230
 node tools/test_review.cjs 5230
 ```
 
 Run the suites in sequence because the local server accepts one conversion at a time. The Python suite generates independent rotated and noisy test meshes with FreeCAD. The section tests exercise all three axes, the scan trace, mobile layout, resizing the bores and reopening the original revision. The browser tests require Playwright and Chrome. The feature review test creates a rotated open scan and a reducing elbow. It checks pairing, editing, export, reload and reset. The Python suite also checks a constant-diameter bend and two cylinders separated by an empty gap. The mount test drops a synthetic scan, checks edge groups and downloaded hashes, changes two dimensions, reloads and returns to the parent.
+
+The component suite builds a rotated synthetic assembly, checks the archive and rejects a deliberately opened mesh. To check a completed local assembly in Chrome, run `node tools/test_components.cjs 5230 REVISION` with the case ID from its URL. The test checks replay, isolation, reload, downloads, section and return to the parent.
 
 ## Optional local library
 

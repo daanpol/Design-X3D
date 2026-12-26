@@ -152,6 +152,8 @@ export function reviewPanel(model, viewer, render, build) {
     const dirty = patches.some(p=>enabled.has(p.label)!==(!p.skip)) ||
       Object.keys(fields).some(k=>fields[k]!==h.fields[k].value);
     const invalid = !!$('fitInputs').querySelector('input:invalid');
+    const valve = bends.length===2 && patches.some(g=>g.form==='blend');
+    const included = bends.every(g=>enabled.has(g.label)) && patches.some(g=>g.form==='blend' && enabled.has(g.label));
     $('patchNote').textContent = invalid ? 'Enter a dimension within the allowed range.' :
       issue ? 'Check the support diameters and dimensions for '+issue+'.' :
       !enabled.size ? 'Choose at least one patch to build.' :
@@ -160,9 +162,13 @@ export function reviewPanel(model, viewer, render, build) {
       selected && !enabled.has(active) ? selected.title+' is excluded. Tick its box to include it.' :
       built && dirty ? 'Changes pending. Exports still use the last build.' :
       built ? 'Open surfaces built. Select CAD or Overlay to inspect.' :
+      valve && !included ? 'Include both elbows and the saddle to separate a valve.' :
+      valve ? 'References stay open. Separating a valve estimates hidden faces and fills passages.' :
       'Open surfaces only. Unmeasured regions stay open.';
     $('buildRefs').textContent = built ? 'Build new revision' : 'Build references';
     $('buildRefs').disabled = pairing || !!issue || !enabled.size || invalid || (built && !dirty);
+    $('assemble').hidden = !valve;
+    $('assemble').disabled = invalid || !!issue || pairing || !included;
     $('featureKey').querySelector('.pick').hidden = !active || prior;
     $('isolate').setAttribute('aria-pressed',isolated);
     $('isolate').disabled = prior;
@@ -338,6 +344,7 @@ export function reviewPanel(model, viewer, render, build) {
     refresh();
   };
   $('buildRefs').onclick = () => build(payload());
+  $('assemble').onclick = () => build({...payload(),assemble:true});
   $('phase').textContent = built ? '02  /  REFERENCE CAD' : h.parent ? '01  /  GUIDED FIT' : '01  /  AUTOMATIC FIT';
   $('patchTitle').textContent = patches.length+' surface candidates';
   $('evidence').textContent = (100*h.review.coverage).toFixed(1)+'% of cleaned area matched. Click a coloured patch or a row to inspect its fit.';

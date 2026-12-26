@@ -176,6 +176,12 @@ export function createViewer(canvas, action, { sections = false } = {}) {
     group.scale.setScalar(1 / box.span);
     group.position.copy(v(times(box.center, -1 / box.span)));
     floor.position.z = (-0.5 * box.size[2]) / box.span - 0.035;
+    if (stud.assembly && ['segments','parts','support'].includes(mode)) {
+      regionPick = stud.assembly.draw(group,wire,mode);
+      group.updateMatrixWorld(true);
+      dirty = true;
+      return;
+    }
     if (mode === 'features') {
       patches = patchMesh(group,geom(stud.cleaned),review,wire);
       group.updateMatrixWorld(true);
@@ -459,7 +465,7 @@ export function createViewer(canvas, action, { sections = false } = {}) {
       return;
     }
     ray.params.Line.threshold = (camera.position.distanceTo(orbit.target) * 3) / rect.height;
-    const surface = ray.intersectObjects(regionPick.parts, false)[0];
+    const surface = ray.intersectObjects(regionPick.parts.filter(o=>o.visible), false)[0];
     const join = ray.intersectObjects(regionPick.paths, false)[0];
     if (join && (!surface || join.distance <= surface.distance + ray.params.Line.threshold * 2))
       regionPick.pick(-1, join.object.userData.seam);
@@ -728,8 +734,9 @@ export function createViewer(canvas, action, { sections = false } = {}) {
     if (index) selectGroup(index);
   });
   function focusBoundary(g) {
+    const previous = orbit.target.clone();
     orbit.target.copy(group.localToWorld(v(g.center)));
-    const from = g.normal ? v(g.normal) : camera.position.clone().sub(orbit.target).normalize();
+    const from = g.normal ? v(g.normal) : camera.position.clone().sub(g.keepDirection ? previous : orbit.target).normalize();
     if (Math.abs(from.z) > 0.999) from.y -= 0.02;
     camera.position
       .copy(orbit.target)
@@ -743,6 +750,7 @@ export function createViewer(canvas, action, { sections = false } = {}) {
     brushPixels,
     plotReview,
     focusBoundary,
+    invalidate() { dirty = true; },
     updateFeatures(...args) {
       patches?.update(...args);
       dirty = true;

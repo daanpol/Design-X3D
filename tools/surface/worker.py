@@ -45,9 +45,7 @@ def boundary(v,f):
     unmatched=np.bincount(inv.ravel(),weights=np.sign(a-b))
     return int(np.count_nonzero((counts!=2)|(unmatched!=0)))
 
-def distances(source,target):
-    # Point-to-triangle queries. Include centroids to detect errors between vertices.
-    v,f=source
+def locator_for(target):
     p,t=target
     points=vtkPoints()
     points.SetData(numpy_to_vtk(np.ascontiguousarray(p),deep=True))
@@ -60,6 +58,12 @@ def distances(source,target):
     locator=vtkStaticCellLocator()
     locator.SetDataSet(poly)
     locator.BuildLocator()
+    return locator
+
+def distances(source,target):
+    # Point-to-triangle queries. Include centroids to detect errors between vertices.
+    v,f=source
+    locator=locator_for(target)
     closest=[0.,0.,0.]
     cell,sub,d=reference(0),reference(0),reference(0.)
     xyz=np.vstack([v,v[f[::max(1,(len(f)+99999)//100000)]].mean(axis=1)])

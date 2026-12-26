@@ -1,3 +1,4 @@
+import { assemblyPanel, partView } from './components.mjs';
 import { reviewPanel } from './review.mjs';
 import { readStl } from '../mesh.js';
 import { bounds, hash } from '../surface/geometry.mjs';
@@ -9,7 +10,7 @@ const fmt = x => (+x).toLocaleString('en-US', { maximumFractionDigits: 3 });
 const validId = id => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
 const job = id => '/surface-api/' + id + '/';
 const sample = 'mount.stl';
-let model, mode = 'source', wire = false, running, ready;
+let model, mode = 'source', wire = false, running, ready, partArchive;
 const views = [...document.querySelectorAll('[data-view]')];
 const tools = ['drop', 'example', 'tee', 'open', 'fresh', 'library'];
 
@@ -90,6 +91,8 @@ function render(next = mode) {
     treatments, low: 0, high: max, wire,
   });
   if (features) model.review.refresh();
+  $('distanceKey').hidden=mode!=='support';
+  model.assembly?.modeChanged(mode);
   for (const b of views) b.setAttribute('aria-pressed', b.dataset.view === mode);
   $('section').hidden = mode !== 'section';
   if (mode === 'section') sliceAt();
@@ -135,7 +138,7 @@ async function task(label, fn) {
   $('task').textContent = label;
   $('busy').hidden = false;
   tools.forEach(id => $(id).disabled = true);
-  $('edit').inert = $('patchPanel').inert = true;
+  $('assemblyPanel').inert = $('edit').inert = $('patchPanel').inert = true;
   try {
     await fn(running.signal);
   } catch (e) {
@@ -149,7 +152,7 @@ async function task(label, fn) {
     running = null;
     $('busy').hidden = true;
     tools.forEach(id => $(id).disabled = !ready);
-    $('edit').inert = $('patchPanel').inert = false;
+    $('assemblyPanel').inert = $('edit').inert = $('patchPanel').inert = false;
     changed();
   }
 }
@@ -191,7 +194,8 @@ async function openRevision(id, signal, bytes, keepCamera = false) {
     throw Error('Revision hashes or sample count disagree. Drop the scan again.');
   signal.throwIfAborted();
   const current = preview(original);
-  model = { ...current, id, meta, cleaned: readStl(cleaned), cad: cad && readStl(cad), distance: new Float32Array(distance) };
+  model?.assembly?.stop();
+  model = { ...current, id, meta, cadBytes:meta.audit?.parts ? cad : null, cleaned: readStl(cleaned), cad: cad && readStl(cad), distance: new Float32Array(distance) };
   const frame = meta.history?.frame;
   if (frame) {
     // Orient only the display buffers. Exports retain their native frames.
@@ -214,12 +218,16 @@ async function openRevision(id, signal, bytes, keepCamera = false) {
     $('slice').value = desired === 'section' && requested.has('slice') ? requested.get('slice') : 500;
   }
   history.replaceState({}, '', '?case=' + id);
-  report();
-  const fallback = model.review ? 'features' : !cad ? 'cleaned' : meta.status === 'partial' ? 'compare'
+  report(requested.get('case')===id ? requested : new URLSearchParams());
+  const fallback = model.assembly ? 'parts' : model.review ? 'features' : !cad ? 'cleaned' : meta.status === 'partial' ? 'compare'
     : meta.audit.passages?.length ? 'section'
     : meta.history.groups.some(g => g.ranges?.length) ? 'edges' : 'step';
   render(views.some(b => !b.hidden && b.dataset.view === desired) ? desired : fallback);
-  if (!keepCamera) viewer.fit();
+  if (model.assembly) {
+    model.assembly.focus();
+    if (requested.get('case')===id && partView(mode) && requested.get('play')==='1') model.assembly.replay();
+  }
+  else if (!keepCamera) viewer.fit();
   if (model.review && requested.get('case')===id && desired==='features' && requested.has('patch'))
     model.review.pick(Number(requested.get('patch')),requested.has('focus'));
   if (model.review && requested.get('case')===id && desired==='features' && requested.has('pair'))
@@ -227,12 +235,14 @@ async function openRevision(id, signal, bytes, keepCamera = false) {
   if (desired === 'saddle' && !$('saddle').hidden) focusSaddle();
 }
 
-function report() {
+function report(requested) {
   const { id, meta: m } = model, h = m.history, a = m.audit, c = m.cleanup;
   $('patchPanel').hidden = !h?.review;
-  $('details').hidden = !!h?.review;
+  $('assemblyPanel').hidden = !a?.parts;
+  if (a?.parts) model.assembly = assemblyPanel(model,viewer,render,requested);
+  $('details').hidden = !!h?.review || !!a?.parts;
   if (h?.review) model.review = reviewPanel(model,viewer,render,edits=>
-    task(edits.fitElbow ? 'Fitting the bend to scan triangles' : 'Building checked references',
+    task(edits.assemble ? 'Separating components and checking closed solids' : edits.fitElbow ? 'Fitting the bend to scan triangles' : 'Building checked references',
       signal=>convert(model.bytes,signal,'history',edits)));
   $('intro').hidden = true;
   $('result').hidden = $('modes').hidden = false;
@@ -243,11 +253,13 @@ function report() {
     $('saddle').textContent = radii.size === 1 ? 'Inspect saddle  ·  R' + [...radii][0] + ' mm' : 'Inspect saddle blends';
   }
   const hasEdges = a?.surfaceHints?.length || h?.groups.some(g => g.ranges?.length);
-  views.forEach(b => b.hidden = b.dataset.view === 'features' ? !model.review
+  views.forEach(b => b.hidden = partView(b.dataset.view) ? !model.assembly
+    : model.assembly && ['step','cleaned'].includes(b.dataset.view) ? true
+    : b.dataset.view === 'features' ? !model.review
     : b.dataset.view === 'section' ? !a?.closed : b.dataset.view === 'edges' ? !hasEdges
     : !a && !['source','cleaned'].includes(b.dataset.view));
   showPassages(a?.passages);
-  const names = { reviewing: 'Feature review', review: 'Review fit', partial: 'Partial recovery', solid: 'Solid checked', library: 'Exact scan match', edited: 'Edited revision', cleaned: 'Mesh only' };
+  const names = { components:'Assembly', reviewing: 'Feature review', review: 'Review fit', partial: 'Partial recovery', solid: 'Solid checked', library: 'Exact scan match', edited: 'Edited revision', cleaned: 'Mesh only' };
   const state = names[m.status];
   caption(h?.title || 'Cleaned mesh', a ? a.solids + (a.solids === 1 ? ' SOLID  /  ' : ' SOLIDS  /  ') + a.faces + ' CAD FACES' : 'CLEANED SCAN');
   if (model.review) caption('Feature review', a ? a.faces+' REFERENCE FACES' : 'CLEANED SCAN  /  NO SOLIDS');
@@ -293,7 +305,8 @@ function report() {
     if (h.scHash) link('SolidCraft', 'model.sc');
     link('STEP', 'model.step');
   }
-  link('Clean STL', 'cleaned.stl');
+  if (a?.parts && partArchive) link('Parts ZIP', 'parts.zip');
+  else link('Clean STL', 'cleaned.stl');
   $('scNote').textContent = ({
     parametric: 'SolidCraft · Editable timeline and named parameters.',
     imported: 'SolidCraft · Imported solids. Edit feature history in FreeCAD.',
@@ -355,6 +368,7 @@ function start(file, example = sample) {
     if (file?.size > 25000084) throw Error('Choose an STL up to 500,000 triangles.');
     const data = file ? await file.arrayBuffer() : await get(example,signal);
     const src = preview(data);
+    model?.assembly?.stop();
     viewer.show({ state: src, stud: src, mode: 'source', showLocks: false });
     viewer.fit();
     await convert(data, signal, $('library').checked ? 'history' : 'fresh');
@@ -395,7 +409,8 @@ function focusSaddle() {
 }
 $('saddle').onclick = focusSaddle;
 $('fit').onclick = () => {
-  viewer.fit();
+  if (model.assembly && partView(mode)) model.assembly.focus();
+  else viewer.fit();
   if (mode === 'saddle') render('edges');
 };
 $('wire').onclick = () => { wire = !wire; render(); };
@@ -416,11 +431,12 @@ window.ondrop = e => {
 };
 
 window.addEventListener('resize', () => requestAnimationFrame(() => {
-  viewer.fit();
+  if (model.assembly && partView(mode)) model.assembly.focus();
+  else viewer.fit();
   if (mode === 'saddle') focusSaddle();
 }));
 await task('Opening scan', async signal => {
-  ready = (await get('/surface-api/status',signal,true)).history;
+  ({ history:ready, partArchive } = await get('/surface-api/status',signal,true));
   $('local').textContent = ready ? '●  Local processing  ·  Files stay on this PC' : 'FreeCAD and Python are required on the local server.';
   const id = new URLSearchParams(location.search).get('case');
   if (id) return openRevision(id,signal);

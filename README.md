@@ -1,6 +1,8 @@
-# Design X3D · v0.52
+# Design X3D · v0.53
 
 [Drop a scan](http://127.0.0.1:5230/scan/) · [Recovery methods and checks](docs/scan-history.md)
+
+[Separate a scanned lever valve into solids](docs/scan-history.md#separate-a-lever-valve-into-solids). Replay the split from coloured scan patches to individual watertight solids, inspect inferred faces and download the checked STEP and STL parts together. This experimental route fits the exterior of twin-elbow valves. The internal passages are filled.
 
 [Recognise a pipe elbow](docs/scan-history.md#recognise-and-correct-an-elbow) from two cylinder ends. Compare the earlier fits with the proposed bend, adjust both diameters and the outside radius, then save an editable FreeCAD loft.
 
