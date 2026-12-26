@@ -1,4 +1,6 @@
-# Design X3D · v0.54
+# Design X3D · v0.55
+
+[From scan to structural design](docs/scan-history.md#redesign-a-reconstructed-part). Select one body in Scan to CAD, carry the checked geometry and revision into Topology, review interfaces and loads, then open a saved project. See the [v0.60 engineering challenge](docs/scan-redesign.md) for the next milestones and predeclared benchmark.
 
 [Drop a scan](http://127.0.0.1:5230/scan/) · [Recovery methods and checks](docs/scan-history.md)
 

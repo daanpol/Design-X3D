@@ -30,6 +30,11 @@
         <button id="upload">Open STL ↑</button><input id="file" type="file" accept=".stl" hidden>
       </div>
     </div>
+    <section id="scanSource" hidden>
+      <div><a id="scanReturn"></a><strong id="scanPart"></strong><small id="scanRevision"></small></div>
+      <div><span>CAD dimensions · scanner XYZ</span><strong id="scanDims"></strong><small id="scanVolume"></small></div>
+      <div><span>Design inputs</span><strong id="scanState"></strong><small id="scanNote"></small></div>
+    </section>
     <div class="bench">
       <section class="view">
         <div class="toolbar line">
@@ -90,6 +95,10 @@
           <label class="line">Iterations<select id="steps"><option>8</option><option>16</option><option selected>24</option><option>36</option><option>48</option></select></label>
           <label class="line">Compute<select id="engine"><option value="auto">Prefer WebGPU</option><option value="gpu">WebGPU only</option><option value="cpu">CPU · Float64</option></select></label>
           <label class="line">Preconditioner<select id="precondition"><option value="auto">Auto</option><option value="mg">Multigrid</option><option value="diag">Jacobi</option></select></label>
+          <div id="reviewScan" hidden>
+            <p id="scanPrompt"></p>
+            <label><input id="scanConfirmed" type="checkbox"> I reviewed the interfaces, material, supports and loads.</label>
+          </div>
         </fieldset>
         <button id="run">Generate design →</button>
         <button id="stop" type="button" hidden>Stop solve</button>

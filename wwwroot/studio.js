@@ -1,3 +1,4 @@
+import {hash} from "./surface/geometry.mjs";
 import {sample,stl} from "./volume.mjs";
 import {structureView} from "./structure-view.js";
 import {readStl} from "./mesh.js";
@@ -807,6 +808,8 @@ async function start(){
     list.unshift(p);
   }
   seed=await read(p.id,true);
+  if(seed.scan && (!seed.source || await hash(seed.source)!==seed.scan.meshHash))
+    throw Error("Stored input differs from the checked scan. Reopen the scan revision.");
   p.brief.goal??="mass";
   for(const r of p.runs)r.brief.goal??="mass";
   history.replaceState(null,"","studio.html?project="+p.id);
@@ -814,7 +817,11 @@ async function start(){
   $("projects").value=p.id;
   $("projects").onchange=()=>location.assign("studio.html?project="+$("projects").value);
   $("new").onclick=()=>location.assign("studio.html?new=1");
-  if(seed.sourceUrl){
+  if(seed.scan){
+    $("origin").textContent="Open scan · "+seed.scan.revision.slice(0,8)+" ↗";
+    $("origin").href=seed.scan.url;
+    $("origin").hidden=false;
+  }else if(seed.sourceUrl){
     const id=new URL(seed.sourceUrl,location.origin).searchParams.get("id");
     if(/^[a-f0-9]{32}$/.test(id)){$("origin").href=seed.sourceUrl;$("origin").hidden=false;}
   }
@@ -894,7 +901,7 @@ async function start(){
   });
   $("report").onclick=guard(()=>{
     const {g,s,features}=seed;
-    const source={name:seed.sourceName,url:seed.sourceUrl,dims:g.dims,origin:g.origin,pitch:g.h,features,s};
+    const source={name:seed.sourceName,url:seed.sourceUrl,scan:seed.scan,dims:g.dims,origin:g.origin,pitch:g.h,features,s};
     download("design-review.json",JSON.stringify({version:"0.36",source,project:p},(k,v)=>k==="preview"||k==="flags"?undefined:v,2),"application/json");
   });
   $("send").onclick=()=>task(handoff);

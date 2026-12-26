@@ -1,6 +1,6 @@
 # Design X3D | Operating guide for Claude and other coding agents
 
-**Design X3D v0.54** is a local engineering workbench for going from design intent or a scan to editable geometry, candidate designs and checked exports. It contains several distinct workflows. Start with the one that matches the input and the question. [README](README.md) is the gallery and [docs](docs/) contains the methods and recorded experiments.
+**Design X3D v0.55** is a local engineering workbench for going from design intent or a scan to editable geometry, candidate designs and checked exports. It contains several distinct workflows. Start with the one that matches the input and the question. [README](README.md) is the gallery and [docs](docs/) contains the methods and recorded experiments.
 
 [Start](#start-here-on-windows-x64) · [Setup](#tool-setup) · [Workflow map](#choose-a-workflow) · [Scan to CAD](#scan-to-cad-end-to-end) · [CAD and voxels](#cad-surfaces-voxels-and-blender) · [FEA](#generative-design-and-engineering-checks) · [CFD](#cfd-and-shape-optimisation) · [Tests](#verify-before-handing-back)
 
@@ -106,6 +106,8 @@ All routes below are relative to `$base`. Use the same port for the app and its 
 
 8. **Correct solid boundaries.** In **Solids**, choose a part and **Edit solids**. A checked single `solid` or `edited` body can enter via **Open in component workshop**. This starts a child with the reopened STEP as its base. Its original dimensions remain editable in the parent. Existing assemblies keep their native trees. **Split** uses a plane in the fitted frame. **Join** bridges the shared planar interface across a small modelling clearance. **Bore** cuts a straight passage in just one body. **Two picks** defines the split line in one view or the bore axis between opposite sides. Bore dimensions are design inputs. Check the orange preview, then **Build and verify**. Open **Edit history** to inspect parameters or branch from a prior revision. Keep both versions when the interpretation is uncertain.
 
+9. **Start a structural study.** Choose **Redesign this solid** or select an assembly body and **Redesign this component**. In Topology, confirm scanner XYZ dimensions, material, load and fixed regions. Both faces start on Brush only. A scan supplies no load case. Review inferred interfaces separately from protected manual bores and split planes. **Open in workspace** stores the seed in IndexedDB. Use **Open scan** to return to its source. See [handoff](docs/scan-history.md#redesign-a-reconstructed-part).
+
 ### Reproduce a scan without the UI
 
 Use the running server and `$base` from setup. This example only sends the bundled synthetic mount to loopback.
@@ -161,6 +163,7 @@ Component numbers are one-based in the immediate parent's `audit.parts`. Refresh
 - Leave refinement disabled for these booleans. Refining a split across a saddle produced a shape that passed the CAD validity check with a badly wrong volume. Keep volume checks and reopen STEP. A split across a hole can leave several disconnected contact patches. Join all coplanar overlaps on the selected interface. For exact restoration, use the parent. See [edit checks](docs/scan-history.md#edit-individual-solids) for thresholds and limitations.
 - A `reviewing` result is a draft. `partial` references can be open. `review` needs inspection. `edited` can intentionally depart from the scan. `cleaned` carries no verified CAD. `unmatched` supplies a reason. `library` means explicit reuse. The `solid` gate and the `components` gate test different things. See the [thresholds and examples](docs/scan-history.md).
 - Read median, P95 and maximum distances **in both directions**. A small scan-to-CAD error can coexist with large unsupported CAD caps. Feature coverage and component assignment have different definitions. Component assignment uses the nearest face at each cleaned triangle centre within 8.5% of the reference radius clamped to 0.15–3 mm. Use the barrel radius for the valve or one eighth of the largest source scan span for a single body. At least 80% of area and 12 samples per component are required. Proximity does not prove ownership.
+- `wwwroot/scan/structural-source.mjs` validates the revision, CAD hash and ranges before extracting one body. Use the same binary slice for the part download and structural seed. `seed.scan` carries scanner coordinates, fitted frame, body and revision IDs, hashes, operation lineage and bounds. Source reports are private. Map fitted points by rotation then translation. Rotate normals without translation. Do not copy display transforms. Do not extend an inherited bore through a later join. Voxel region locks are provisional until the finished surface passes exact interface checks. Arbitrary fillets and joins need manual review.
 - Preserve triangle order in the combined CAD STL. `assignment` indexes cleaned triangles, `nearby` indexes CAD triangles, and part `start/count` ranges index CAD triangles. Recheck hashes before associating fields or colouring a new mesh. A STEP reader can return a container or reorder bodies. Check the actual solids, centroids, volumes and detached faces.
 - Require each assembly part to reopen as one valid, closed solid. Check pairs for interference, each STL for one connected shell, consistently paired edges, no degenerate triangles and signed volume within 0.5% of STEP. Watertightness alone says nothing about internal passages, tolerances or suitability for printing.
 
@@ -191,7 +194,7 @@ New-Item -ItemType Directory -Path $root | Out-Null
 
 **Structures.** A design starts with a load case. Establish the mounting faces, force locations, axes, units, reaction path, material model, allowable motion, process and envelope. Record uncertainty. Real interface drawings and measurements take precedence over a visual guess.
 
-1. Load a closed binary STL in mm in Topology, or transfer the intended Recover CAD revision. Check the detected bores. Default extreme end faces can be wrong. Use **Brush only** to paint real supports, loads and keep regions. **Open in workspace** transfers setup. Verify it again before solving.
+1. Load a closed binary STL in mm in Topology, transfer a checked scan body, or transfer the intended Recover CAD revision. Check the detected bores. Default extreme end faces can be wrong. Use **Brush only** to paint real supports, loads and keep regions. **Open in workspace** transfers setup. Verify it again before solving.
 2. In **Design volume**, lock interfaces, add pads, set material, machine, motion, mass and load cases. Manual and Guided advance in steps. Auto explores the brief and retains constraints. Review alternatives and the Pareto frontier. Report failed candidates too. A changed input starts a new study.
 3. For generative design keep structural members solid. Use gyroid infill separately when retaining a fixed exterior. Respect thin members and exact round bores. After smoothing, thickening or subdivision wrapping, recut bores, seats and other interfaces with Boolean tools. Check closure, disconnected islands, clearances, final volume and mass. Save the editable cage and finished STL separately.
 4. **Re-solve the finished geometry after every accepted change.** Compare browser WebGPU voxel FEA with the local NGSolve tetrahedral check on the same finished STL, supports, load patches, units and material. `/structure/independent` runs `tools/studio_tet.py`. In the workspace choose **Run NGSolve** for each finalist. Inspect force balance, displacement, stress at comparable locations, peak sensitivity and convergence. A singular peak or a coarse mesh can mislead. Recheck on a finer grid. Keep hashes, solver settings and tolerances with the result.
@@ -227,6 +230,8 @@ node --test tools/test_segment_geometry.mjs
 # Live host and Chrome
 node tools/test_scan.cjs $port
 node tools/test_component_edit.cjs $port
+node --test tools/test_scan_source.mjs
+node tools/test_scan_handoff.cjs $port
 node tools/test_sections.cjs $port
 node tools/test_review.cjs $port
 # Use an original completed lever-valve case with an elbow and a feature review parent
@@ -248,6 +253,7 @@ Before committing, update this guide, check `git diff --check` and inspect `git 
 
 Keep this short. Fold lessons into the relevant section above. Record the actual changes, checks and remaining limits for the next agent. Keep private case data out of this log.
 
+- **v0.55** connected Scan to CAD, Topology and saved structural projects. Checked the handoff in Chrome on the synthetic mount and an exploded half, including reload, byte equality, invalid revisions and failed file replacement. A private rotated assembly also transferred a protected design bore. Node source and mechanics checks passed. No structural performance result is claimed. Continue the [v0.60 target](docs/scan-redesign.md) with two independent fixtures. Keep the predeclared mass benchmark and counterexample fixed.
 - **v0.54** added split, join, straight bore, two-point previews and navigable component history. Verified the synthetic scan history, assembly and edit suites, the Chrome scan and assembly tests, and a mount split and rejoin across two separate patches. Locally checked three independent branches of a private assembly and a rejoin of its split housing. STEP and STL checks passed and SolidCraft imported the solids. Hidden passages and manufacturing clearances remain unverified. Automatic separation still targets twin-elbow lever valves.
 - **Guide introduced on v0.53.** Checked the isolated Release build, synthetic mount API and browser flow, flange inspect → edit → field → SolidCraft round trip, mesh checks, pipeline and component suites, and offline topology, cage and segmentation checks. The full FEA, CFD and thermal studies were not rerun for this documentation change.
 - **v0.53** added a lever-valve exterior assembly, independent STEP/STL checks, exploded replay, support map and parts ZIP. The initial workflow was checked on a private scan and synthetic fixtures. A deliberately broken mesh was rejected.

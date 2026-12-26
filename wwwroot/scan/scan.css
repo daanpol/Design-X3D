@@ -177,6 +177,8 @@ input.changed{outline:1px solid var(--accent)}#controls{position:sticky;bottom:-
  #distanceKey{bottom:83px;font-size:11px;gap:9px}
 }
 @media(max-width:1150px){#modes{max-width:98%;overflow:auto}#modes button{font-size:11px;padding:8px 6px}}
+.studyScan{width:100%;margin-top:10px;background:#95ebdd;color:#092427;border-color:#95ebdd;font-weight:700}
+.studyScan:hover:enabled{color:#092427;background:#a9fff0}
 #editBodies,#openWorkshop{width:100%;margin:12px 0 0;background:#133332;border-color:#427874;color:#93efe1}
 #assemblyPanel #editBodies{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:650;padding:9px 12px}
 #editBodies span{font-size:11px;color:#a6c8cc;font-weight:400}

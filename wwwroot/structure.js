@@ -4,6 +4,7 @@ import {protection,recognised,armFeatures} from "./interfaces.mjs";
 import {finishBody} from "./structure-finish.mjs";
 import {readStl} from "./mesh.js";
 import {create} from "./projects.mjs";
+import {structuralSource,reviewedFeatures} from "./scan/structural-source.mjs";
 import {materials} from "./studio.mjs";
 const $=id=>document.getElementById(id);
 const put=(id,t)=>$(id).textContent=t;
@@ -18,6 +19,38 @@ for(const id of ["fixed","loaded","direction"]){
 }
 $("loaded").value=1;$("direction").value=4;
 let features=[],lockedCells,recovery=[],finished,finishing=false;
+let scan=null, contactsReady=false, loadingScan=false;
+function showScan(next){
+  scan=next;
+  $("scanSource").hidden=$("reviewScan").hidden=!scan;
+  $("scanConfirmed").checked=false;
+  contactsReady=false;
+  if(!scan)return;
+  $("scanReturn").href=scan.url;
+  put("scanReturn","← Scan to CAD · "+scan.revision.slice(0,8));
+  put("scanPart",scan.name);
+  put("scanRevision",(scan.part?"Part "+scan.part+" of "+scan.parts:"Single body")+" · "+num(scan.triangles)+" CAD triangles");
+  put("scanDims",scan.bounds.size.map(x=>fmt(x,2)).join(" × ")+" mm");
+  put("scanVolume",fmt(scan.volume/1000,3)+" cm³ · verified STEP volume");
+  put("scanNote","Review detected contacts. The scan does not establish loads or material.");
+}
+function reviewContacts(r){
+  if(!scan)return;
+  const overlap=r.zones.some(x=>(x&3)===3);
+  const issue=!r.supports.length?"Pick a fixed face or paint a support using Fix.":
+    !r.loads.length?"Pick a loaded face or paint a load using Load.":
+    r.cases.some(c=>!c.faces.length)?"Check the empty secondary load patch.":
+    overlap?"Separate the fixed and loaded regions.":"Loads and directions use scanner axes. Check the highlighted regions.";
+  contactsReady=!!r.supports.length && !!r.loads.length && !overlap && r.cases.every(c=>c.faces.length);
+  $("scanConfirmed").disabled=!contactsReady;
+  if(!contactsReady)$("scanConfirmed").checked=false;
+  put("scanPrompt",issue);
+  put("scanState",!contactsReady?"Define supports and loads":$("scanConfirmed").checked?"Inputs reviewed":"Review before solving");
+  const locked=features.filter(f=>f.manual).length;
+  put("scanNote",locked+" CAD lock"+(locked===1?"":"s")+" · "+(features.length-locked)+
+    " inferred candidates. "+(scan.lineage.some(l=>l.kind==="merge")?"Review the joined interface manually.":"Confirm material and load assumptions."));
+}
+const pendingReview=()=>scan && (!contactsReady||!$("scanConfirmed").checked);
 const extraCases=()=>Array.from($("cases").children,row=>({
   force:+row.querySelector(".amount").value,weight:+row.querySelector(".priority").value,
   direction:+row.querySelector(".vector").value,face:+row.querySelector(".patch").value
@@ -35,6 +68,7 @@ function addCase(){
   $("cases").append(row);caseChange();
 }
 function caseChange(){
+  $("scanConfirmed").checked=false;
   $("addCase").disabled=$("cases").children.length>=3;
   clear();info();redraw();
 }
@@ -42,10 +76,10 @@ function showFeatures(){
   $("featureList").replaceChildren();
   for(const f of features){
     const line=document.createElement("label"),box=document.createElement("input");
-    box.type="checkbox";box.checked=f.on;
+    box.type="checkbox";box.checked=f.on;box.disabled=!!f.manual;
     box.oninput=()=>{f.on=box.checked;lockedCells=protection(g,features);};
     line.title="Centre ("+f.center.map(x=>fmt(x)).join(", ")+") mm · axis ("+f.axis.map(x=>fmt(x,2)).join(", ")+")";
-    line.append(box,document.createTextNode(" "+($("featureList").children.length+1)+" · "+f.name+(f.radius?" · Ø "+fmt(f.radius*2)+" mm":" · "+fmt(f.area,0)+" mm²")));
+    line.append(box,document.createTextNode(" "+($("featureList").children.length+1)+" · "+f.name+(f.manual?" · locked":"")+(f.radius?" · Ø "+fmt(f.radius*2)+" mm":f.area?" · "+fmt(f.area,0)+" mm²":"")));
     $("featureList").append(line);
   }
   lockedCells=protection(g,features);
@@ -88,8 +122,9 @@ function buttons(){
   $("undo").disabled=!!worker||!marks.length;
   $("sample").disabled=$("upload").disabled=!!worker||!!marks.length;
   $("run").hidden=!!worker;$("stop").hidden=!worker;
-  $("run").disabled=!g;
-  $("workspace").disabled=!g||!!worker||finishing;
+  $("run").disabled=!g||!!pendingReview();
+  $("workspace").disabled=!g||!!worker||finishing||!!pendingReview();
+  if(loadingScan)$("sample").disabled=$("upload").disabled=$("inputs").disabled=true;
   $("play").disabled=!!worker;$("frame").disabled=!!worker;
   $("display").disabled=mode==="density"||mode==="surface";
   for(const option of $("display").options)if(["stress","motion"].includes(option.value))option.disabled=!original;
@@ -105,11 +140,12 @@ function info(){
   put("percent",$("fraction").value+"%");
   if(!g)return;
   const r=regions(g,settings());zones=r.zones;
+  reviewContacts(r);
   put("featureCount",features.filter(f=>f.on).length+" / "+features.length+" interface candidates protected");
   put("locked",fmt(count(zones)*100/zones.length,1)+"% locked");
   put("name",sourceName);
   put("size",num(g.xyz.length)+" cells · "+fmt(g.h,2)+" mm");
-  put("subtitle",g.dims.map(v=>fmt(v*g.h,1)).join(" × ")+" mm   /   "+r.supports.length+" fixed faces   /   "+(1+r.cases.length)+" load case"+(r.cases.length?"s":"")+(g.removed?"   /   "+g.removed+" ambiguous cells removed at import":""));
+  put("subtitle",(scan?"Voxel grid · ":"")+g.dims.map(v=>fmt(v*g.h,1)).join(" × ")+" mm   /   "+r.supports.length+" fixed faces   /   "+(1+r.cases.length)+" load case"+(r.cases.length?"s":"")+(g.removed?"   /   "+g.removed+" ambiguous cells removed at import":""));
   put("tip",brush?"Click a surface to mark a "+["","fixed","loaded","","protected"][brush]+" patch. Drag to rotate. Undo marks to unlock the grid.":
     "Drag to rotate · scroll to zoom · pick a tool and click a surface. "+marks.length+" manual marks.");
 }
@@ -192,6 +228,7 @@ function mark(i,face){
   const radius=+$("radius").value;
   if(!(radius>0&&Number.isFinite(radius)))return tell("Choose a positive radius.",true);
   const kind=brush;
+  $("scanConfirmed").checked=false;
   marks.push({kind,face,radius,at:g.xyz[i].map((x,k)=>g.origin[k]+g.h*(x+.5))});
   clear();brush=kind;info();redraw();tell("Region locked. Generate to check this revision.");
 }
@@ -207,7 +244,7 @@ function launch(){
   buttons();
 }
 function generate(){
-  if(!g||worker)return;
+  if(!g||worker||pendingReview())return;
   const s=settings();
   clear();info();redraw();
   warning="";platform="";startTime=performance.now();
@@ -251,16 +288,17 @@ function accept(grid,bytes,label,detected=[]){
   g=grid;source=bytes;sourceName=label;
   if(!same||!bytes){
     const previous=features;
-    features=bytes?[...(recovery.length?recovery:detected.filter(f=>f.type!=="plane")),...detected.filter(f=>f.type==="plane")]:armFeatures(g);
+    features=scan?reviewedFeatures(scan,detected):bytes?[...(recovery.length?recovery:detected.filter(f=>f.type!=="plane")),...detected.filter(f=>f.type==="plane")]:armFeatures(g);
     if(same)features.forEach((f,i)=>f.on=previous[i]?.on??f.on);
   }
+  $("scanConfirmed").checked=false;
   showFeatures();
   $("pitch").value=Math.floor(100*Math.min(g.h/2,.36))/100;
   clear();finish();info();redraw();view.reset();
   $("radius").value=+fmt(g.h*3,3);
-  tell("Check the dimensions and highlighted faces before solving.");
+  tell(scan?"Define the load case in scanner coordinates. No loads were inferred.":"Check the dimensions and highlighted faces before solving.");
 }
-function load(bytes,label){
+function load(bytes,label,localFile=false){
   if(worker||marks.length)return;
   if(!bytes)return accept(sample(+$("res").value),null,label);
   if(bytes.byteLength<84||bytes.byteLength>50000084||new DataView(bytes).getUint32(80,true)>1000000)
@@ -269,8 +307,17 @@ function load(bytes,label){
   worker.onmessage=({data:m})=>{
     if(m.error){
       if(g)$("res").value=Math.max(...g.dims);
-      else {source=bytes;sourceName=label;}
+      else if(!localFile || !scan){source=bytes;sourceName=label;}
       return failed(m.error);
+    }
+    if(localFile){
+      if(scan){
+        showScan(null);
+        $("fixed").value=0;
+        $("loaded").value=1;
+      }
+      recovery=[];
+      history.replaceState(null,"","structure.html");
     }
     accept(m.grid,bytes,label,m.features);
   };
@@ -283,7 +330,7 @@ function download(name,blob){
 function report(){
   const {dims,origin,h,xyz}=g;
   const solid=r=>({...r,mask:Array.from(r.mask),stress:Array.from(r.stress),motion:Array.from(r.motion)});
-  const d={version:2,sourceName,dims,origin,h,xyz,features,removed:g.removed||0,finish:finished?.summary,
+  const d={version:2,sourceName,scan,dims,origin,h,xyz,features,removed:g.removed||0,finish:finished?.summary,
     settings:{...settings(),protected:undefined},zones:Array.from(zones),platform,elapsed,
     original:solid(original),final:solid(result.final),complianceHistory:result.history};
   download("structure.json",new Blob([JSON.stringify(d)],{type:"application/json"}));
@@ -362,16 +409,16 @@ async function start(){
   $("setup").onsubmit=e=>{e.preventDefault();generate();};
   $("fit").onclick=()=>view.reset();
   $("workspace").onclick=async()=>{
-    if(!$("setup").reportValidity())return;
+    if(pendingReview()||!$("setup").reportValidity())return;
     $("workspace").disabled=true;
     try{
       const s=settings();
       delete s.protected;
-      const p=await create({g,s,features,sourceName,sourceUrl:location.pathname+location.search,source});
+      const p=await create({g,s,features,sourceName,scan,sourceUrl:location.pathname+location.search,source});
       location.assign("studio.html?project="+p.id);
     }catch(e){tell(e.message,true);buttons();}
   };
-  $("undo").onclick=()=>{marks.pop();clear();info();redraw();tell("Mark removed. Generate to check the revision.");};
+  $("undo").onclick=()=>{$("scanConfirmed").checked=false;marks.pop();clear();info();redraw();tell("Mark removed. Generate to check the revision.");};
   $("stop").onclick=()=>{
     if(worker?.checking){
       finish();$("display").disabled=mode==="surface";
@@ -381,18 +428,24 @@ async function start(){
     if(g)$("res").value=Math.max(...g.dims);
     finish();clear();info();redraw();tell("Stopped. The original and protected regions are intact.");
   };
-  $("sample").onclick=()=>{recovery=[];history.replaceState(null,"","structure.html");load(null,"Example arm");};
+  // Switching away from a scan starts a clean input. A failed file import
+  // must never detach the current grid from its revision or locked features.
+  $("sample").onclick=()=>{
+    if(scan || url.searchParams.has("scan"))return location.assign("structure.html");
+    recovery=[];history.replaceState(null,"","structure.html");load(null,"Example arm");
+  };
   $("upload").onclick=()=>$("file").click();
   $("file").onchange=async()=>{
     const file=$("file").files[0];$("file").value="";
     if(!file)return;
     if(file.size>50000084)return tell("Choose a binary STL under 50 MB.",true);
-    recovery=[];history.replaceState(null,"","structure.html");
     $("run").hidden=true;
-    try{load(await file.arrayBuffer(),file.name);}
+    try{load(await file.arrayBuffer(),file.name,true);}
     catch(e){failed(e.message);}
   };
   $("inputs").oninput=e=>{
+    if(e.target.id==="scanConfirmed"){info();buttons();return;}
+    $("scanConfirmed").checked=false;
     if(e.target.id==="res")return;
     clear();info();redraw();tell("Inputs changed. Generate to recalculate.");
   };
@@ -423,7 +476,20 @@ async function start(){
   if(Number.isInteger(keep)&&keep>=20&&keep<=90)$("fraction").value=keep;
   if(id&&force>=.01&&force<=1000000)$("force").value=force;
   info();buttons();
-  if(id){
+  if(url.searchParams.has("scan")){
+    loadingScan=true;
+    buttons();
+    try{
+      const data=await structuralSource(url.searchParams);
+      showScan(data.scan);
+      $("fixed").value=$("loaded").value=-1;
+      $("interfaces").open=true;
+      load(data.bytes,data.scan.name);
+    }finally{
+      loadingScan=false;
+      buttons();
+    }
+  }else if(id){
     if(!/^[a-f0-9]{32}$/.test(id))throw Error("Invalid source revision.");
     const file=kind==="cad"?"recovered.stl":kind==="field"?"field.stl":"preview.stl";
     const r=await fetch("/geometry/"+id+"/"+file);

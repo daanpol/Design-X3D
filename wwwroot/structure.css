@@ -1,4 +1,13 @@
 .intro{margin:23px 0}
+#scanSource:not([hidden]){display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:14px 28px;background:#f0faf8;border:1px solid #a8d7ce;border-radius:12px;padding:17px 20px;margin:0 0 18px}
+#scanSource strong,#scanSource small{display:block;overflow-wrap:anywhere}
+#scanSource span,#scanSource a{color:var(--teal);font-size:13px;font-weight:600}
+#scanSource strong{margin:5px 0;font-size:16px}
+#scanSource small,#reviewScan p{font-size:12px;line-height:1.55}
+#reviewScan{padding:10px 12px;border-radius:8px;background:#e6f5f2;margin:14px 0}
+#reviewScan p{margin:0 0 7px}
+#reviewScan input{width:auto;margin:0 5px 0 0}
+@media(max-width:780px){#scanSource:not([hidden]){grid-template-columns:1fr 1fr}#scanSource>div:last-child{grid-column:1/-1}}
 .intro h1{font-size:clamp(34px,3.8vw,43px)}
 .actions{gap:14px;font-size:14px;flex-wrap:wrap}
 #workspace{color:#fff;background:var(--teal);border-color:var(--teal)}

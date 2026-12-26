@@ -1,5 +1,6 @@
 import * as T from '../vendor/three/three.module.min.js';
 import { createWorkshop, operationHistory } from './component-tools.mjs';
+import { componentBytes } from './structural-source.mjs';
 import { bounds } from '../surface/geometry.mjs';
 
 const $ = id=>document.getElementById(id);
@@ -298,13 +299,14 @@ export function assemblyPanel(model,viewer,render,params,build) {
     focus();
   };
   $('allParts').onclick=()=>select(0);
+  $('studyPart').onclick=()=>{
+    if (parts[selected-1]) location.assign('../structure.html?scan='+model.id+'&part='+selected);
+  };
   $('partDownload').onclick=()=>{
     const part=parts[selected-1];
     if (!part) return;
     // Keep the scanner frame. Scene transforms and exploded offsets are display-only.
-    const bytes=new Uint8Array(84+50*part.count);
-    new DataView(bytes.buffer).setUint32(80,part.count,true);
-    bytes.set(new Uint8Array(model.cadBytes,84+50*part.start,50*part.count),84);
+    const bytes=componentBytes(model.cadBytes,part);
     const link=document.createElement('a');
     link.href=URL.createObjectURL(new Blob([bytes],{type:'model/stl'}));
     link.download=part.file+'.stl';

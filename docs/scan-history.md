@@ -1,4 +1,4 @@
-# Scan to CAD · v0.54
+# Scan to CAD · v0.55
 
 [Open Scan to CAD](http://127.0.0.1:5230/scan/) · [Surface Lab](http://127.0.0.1:5230/surface/)
 
@@ -71,6 +71,16 @@ Use `&view=parts&part=1&edit=split` on a component case URL to open the editor d
 
 A bore only modifies the selected part. The wall check samples nine rings at 24 points each. A small side opening between samples can be missed. The tool cannot infer unseen flow paths, guarantee wall thickness or establish a connected passage through the whole assembly.
 
+## Redesign a reconstructed part
+
+1. On a checked single solid choose **Redesign this solid**. Save pending dimension changes first. In an assembly pick a component and choose **Redesign this component**. Explode, rotation, isolation and colour settings have no effect on the input bytes.
+2. Check the revision link, scanner XYZ dimensions and STEP volume in Structural studio. The second set of dimensions is the discretised voxel grid. Restrict each job to one solid. An assembly URL requires a one-based component number. The form is `/structure.html?scan=REVISION&part=2`. Omit `part` for a single-body reconstruction outside the component workshop.
+3. Review the interface list. A manual bore protects a cylindrical region. A split face protects its coplanar grid layer. Internal faces of rejoined halves are removed from the list. An inherited bore across a join cannot automatically cut through the newly joined body. Review the joined area manually. Inferred candidates can be toggled. Arbitrary CAD details such as an edited fillet do not yet map to exact structural locks.
+4. Fixed and loaded faces both start on **Brush only**. Paint patches with **Fix** and **Load**, or select appropriate end faces. Enter the actual material, direction and load. Confirm the settings. Missing or overlapping supports and loads disable generation and workspace transfer. A changed input requires a new review.
+5. **Open in workspace** saves the checked input, source metadata, marks and features to the local browser project. Choose **Open scan** to inspect the exact parent and **Input STL** to retrieve the geometry. The project report includes local identifiers and design data. Keep it private.
+
+The handoff keeps the original scanner coordinates. It does not certify the physical load case, interface accuracy after smoothing, or final assembly fit. See the [v0.60 goals](scan-redesign.md).
+
 ## Inspect a hollow tee
 
 [Open the synthetic tee](http://127.0.0.1:5230/scan/?sample=tee) and choose **Reconstruct hollow tee**. The input is a rotated STL with a 52 mm barrel, 31 mm branch and R3.6 saddle. The app reads the same STL as a dropped file. Its dimensions come from the triangles.
@@ -117,6 +127,8 @@ Use the [local setup](surface.md#optional-local-conversion-on-windows-x64) for t
 .work/fea/Scripts/python.exe tools/surface/test_components.py -v
 .work/fea/Scripts/python.exe tools/surface/test_component_edit.py -v
 node tools/test_component_edit.cjs 5230
+node --test tools/test_scan_source.mjs
+node tools/test_scan_handoff.cjs 5230
 node tools/test_scan.cjs 5230
 node tools/test_sections.cjs 5230
 node tools/test_review.cjs 5230
