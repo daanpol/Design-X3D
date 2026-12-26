@@ -1,4 +1,6 @@
-# Design X3D · v0.58
+# Design X3D · v0.59
+
+[Inspect a replacement in the recovered assembly](docs/scan-redesign.md#reassemble-and-inspect-a-verified-replacement). Check the fit and download both the assembly and the individual replacement, with native FreeCAD history, verified STEP and STL files, SolidCraft imports and the simulation record.
 
 [Verify finished designs with WebGPU and NGSolve](docs/scan-redesign.md#two-solver-verification). The synthetic support met the supplemental 30% mass and 5% motion targets in simulation. The original boom missed its motion target. Inspect the cases, refinements and stress differences before drawing conclusions about the part.
 

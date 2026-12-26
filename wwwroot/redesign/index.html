@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><a class="brand" href="/">D<span>×</span>3D</a><a href="/scan/" id="back">← Scan to CAD</a><b>Solid search</b><span id="revision"></span><small>LOCAL · 0.58</small></header>
+<header><a class="brand" href="/">D<span>×</span>3D</a><a href="/scan/" id="back">← Scan to CAD</a><b>Solid search</b><span id="revision"></span><small>LOCAL · 0.59</small></header>
 <main>
 <aside>
 <form id="brief">
@@ -39,12 +39,13 @@
 <section>
 <div class="panel stage">
 <div class="between top"><div><div class="eyebrow" id="counter">Recovered solid</div><h1 id="title">Opening checked CAD…</h1></div>
-<div class="buttons"><button id="locks" aria-pressed="true">Locks</button><button id="cut" aria-pressed="false">Section</button><button id="fit">Fit</button></div></div>
+<div class="buttons"><button id="together" hidden>Assembly</button><button id="locks" aria-pressed="true">Locks</button><button id="cut" aria-pressed="false">Section</button><button id="fit">Fit</button></div></div>
 <canvas id="model" aria-label="Interactive CAD comparison"></canvas>
 <div class="bottom between"><div class="key"><i></i>Fixed <i></i>Loaded</div><div id="size"></div><div class="buttons" id="exports"></div></div>
 </div>
+<div id="inspection" class="panel compare" hidden></div>
 <div id="status" role="status">Reading the registered source…</div>
-<div class="panel compare"><div class="between"><h2>Generation replay</h2><div class="buttons"><button id="verify" disabled>Verify with both solvers</button><button id="play" disabled>▶ Replay</button><button id="report" disabled>Report ↓</button></div></div>
+<div class="panel compare"><div class="between"><h2>Generation replay</h2><div class="buttons"><button id="assemble" hidden>Check assembly</button><button id="verify" disabled>Verify with both solvers</button><button id="play" disabled>▶ Replay</button><button id="report" disabled>Report ↓</button></div></div>
 <div class="scroll"><table><thead><tr><th>Solid</th><th>Mass · g</th><th>Saved</th><th>Motion · mm</th><th>Worst rise</th><th>P99 · MPa</th><th>Screen</th></tr></thead><tbody id="rows"></tbody></table></div>
 <div id="detail"></div>
 </div>

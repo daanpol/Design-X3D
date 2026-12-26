@@ -2,7 +2,7 @@
 
 **Drop in a scan. Select a part. Give the workbench a design brief. Inspect a lighter replacement in place, trace every change and test the predictions on a bench.**
 
-v0.58 checks finished candidates on two grids in WebGPU and two curved meshes in NGSolve. The original boom missed its target. The supplemental B30 support met the numerical limits. Reassembly, process checks and physical validation remain open.
+v0.59 reassembles the numerically verified B30 support, checks the interfaces against the held-out reference and delivers the replacement and assembly. The original boom remains rejected. Physical validation remains open.
 
 ## What counts as a successful demonstration
 
@@ -129,6 +129,22 @@ Choose a candidate and **Verify with both solvers**. The first table keeps the i
 **A remains rejected.** The 30.06% lighter hollow spar exceeded the motion limit for both cases and solvers. B with clipped corners met the numerical limits at 15.03% saving. The first B30 taper missed the 5% motion limit on both solvers. A stepped cut was worse. After inspecting the strain energy near the supported ends, a search over tapered profiles retained a wider shoulder next to the fixed bores. Six variants at equal mass were screened with NGSolve. Their worst increases were 4.55%, 4.44%, 4.42%, 4.20%, 4.10% and 4.19%. The last browser run used a dimensionless profile scaled from the fitted stock and requested volume. Reproduce it from the support part with 30% saving, 5% rise and the original B cases and limits, Guided, generation 02, **Swept shoulders**.
 
 **B30 numerical result.** The swept design reduced mass from 175.525 to 122.815 g (30.03%). The finest grids contained 520,492 / 363,804 WebGPU elements and 8,699 / 5,868 tetrahedra for baseline / replacement. No protected ring volume loss was measured on STEP readback. The largest displacement and P99 disagreements across both solids were 3.29% and 4.14%. The highest design stresses were 4.289 MPa on WebGPU and 2.831 MPa on NGSolve, near the same fixed bore. These point samples differ substantially and require review. The percentile check alone cannot determine local safety, fatigue or strength. This is a supplemental benchmark on a known fixture, separate from the original A target.
+
+## Reassemble and inspect a verified replacement
+
+From a recovered plate assembly, select a numerically successful row and choose **Check assembly**. The first implementation covers full-depth prismatic profiles and the powder process. It withholds ambiguous head geometry, blind cuts, contact, insufficient spacing and failed verification. The local URL gains an assembly ID. The Assembly toggle switches the selected part between isolated and installed views at a common scale. The neighbours are the original recovered STEP solids. They remain fixed references in the new FreeCAD document. The selected component retains the editable cut history.
+
+The assembly worker checks the source, candidate and solver records, reopens the native document, exports the installed assembly and matches the reimported parts by mass properties and position. It checks every pair for overlap and minimum separation, compares each placed solid against its registered source and remeasures both mouth circles of every through bore. Oblique shaft sections have inscribed and circumscribed radius bounds. The measured shank centre offset and the tilt of each head are included. A separate section audit requires constant thickness, vertical walls, through openings and spacing between non-adjacent boundary edges at or above the brief. The fitted base lies on the proposed build plane. Review residual stress, underside support removal, finish allowances and machining before committing to metal powder printing.
+
+The **Full kit** ZIP includes assembly and replacement STEP, STL and FreeCAD documents, individual STEP/STL parts, the SolidCraft imports when available and comparison and inspection JSON. Both checked SolidCraft files in the B30 run reopened as imported bodies without native feature history. Use the FreeCAD history for changes and repeat verification after editing.
+
+After completing the replacement, compare the export to the held-out reference. Use the local ID from the assembly query parameter.
+
+```powershell
+& $py tools/score_replacement.py "$caseRoot/held-out/bolted.json" ".work/surface/$fitId"
+```
+
+B30 measured **0.00248 mm** maximum combined bore centre and radius error at the six mouths and **0.01084 mm** maximum envelope error. The two radial clearance intervals together covered 0.2228–0.2787 mm. Under-head clearance bounds were 0.2789–0.3251 mm. All three body pairs cleared. The smallest solid-to-solid distance was 0.2228 mm. The minimum section spacing was 2.352 mm. These values apply to the reconstructed geometry before printing, with no fastener preload, wear, surface finish, thermal distortion or physical deflection in the contact calculation.
 
 ## Milestones
 

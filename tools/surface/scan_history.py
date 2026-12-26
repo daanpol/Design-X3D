@@ -55,6 +55,14 @@ def history(folder,src,mode):
     assemble = False
     if edits:
         payload = read(folder/'edits.json')
+        if isinstance(payload,dict) and set(payload)=={'redesignFit'}:
+            from redesign_fit import rebuild,Unsupported
+            try:
+                result=rebuild(folder,payload['redesignFit'])
+            except Unsupported as exc:
+                result=dict(mode='redesign',status='unmatched',reason=str(exc))
+            save(folder/'report.json',result)
+            return
         if isinstance(payload,dict) and set(payload)=={'redesignCheck'}:
             from redesign_check import check,Unsupported
             try:

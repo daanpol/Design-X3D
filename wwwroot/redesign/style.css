@@ -62,7 +62,10 @@ td:last-child{font-weight:550}
 #detail p{margin:4px 0;font-variant-numeric:tabular-nums}
 .good{color:var(--a)}
 #verify:enabled{color:var(--a);border-color:#367c76}
-#check{margin-top:12px}
+#check,#inspection{margin-top:12px}
+#inspection .between{flex-wrap:wrap}
+#inspection p{font-size:13px}
+#assemble{background:var(--a);color:#08231e;font-weight:650}
 #check tr{cursor:auto}
 #check .warn{color:var(--orange)}
 #check .good{color:var(--a)}

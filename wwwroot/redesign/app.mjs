@@ -1,3 +1,4 @@
+import {inspect,placed,evidence} from './assembly.mjs';
 import {details,loadCheck,verify} from './check.mjs';
 import {structuralSource} from '../scan/structural-source.mjs';
 import {read} from '../projects.mjs';
@@ -18,6 +19,7 @@ const params=new URLSearchParams(location.search);
 const view=viewport($('model'));
 let scan,bytes,project,rows=[],stock,spec,selected=0,busy=false,timer,studies=[],token=0;
 const cache=new Map();
+let showAssembly=true;
 const key=()=>['dx3d-57',scan.revision,scan.part,project?.id,project?.version].join('/');
 const info=(s,error=false)=>{put('status',s);$('status').classList.toggle('warn',error);};
 const locked=()=>{if(project?.settings.lock)$('lock').disabled=true;};
@@ -96,6 +98,11 @@ async function preview(i){
   const r=rows[i];
   $('verify').disabled=busy||!i||!r?.fea;
   details($('check'),r?.comparison,spec);
+  evidence($('inspection'),r?.fit);
+  $('together').hidden=!r?.fit?.id;
+  $('together').setAttribute('aria-pressed',showAssembly);
+  $('assemble').hidden=!scan.part||!r?.comparison?.structural||!!r.fit?.id||!!decision(r,rows[0],spec).issues.length;
+  $('assemble').disabled=busy;
   if(!busy&&rows.length){
     if(r?.comparison)summary(r);
     else finish();
@@ -125,7 +132,13 @@ async function preview(i){
   try{
     if(i&&!cache.has(r.id))cache.set(r.id,await candidate(r));
     if(version!==token)return;
-    view.show(i?cache.get(r.id):bytes,stock,spec);
+    if(r?.fit?.id&&showAssembly){
+      if(!cache.has(r.fit.id))cache.set(r.fit.id,await placed(r.fit));
+      if(version!==token)return;
+      const {body,others}=cache.get(r.fit.id);
+      view.show(body,stock,spec,others);
+      put('counter','Assembly   /   '+fmt(r.saving)+'% lighter component');
+    }else view.show(i?cache.get(r.id):bytes,stock,spec);
     $('model').style.visibility='visible';
     links(r);
   }catch(e){if(version===token)info(e.message,true);}
@@ -213,9 +226,38 @@ async function run(){
     if(!project&&studies.every(s=>s.replay))loc.searchParams.set('replay',studies.map(s=>s.replay).join(','));
     else loc.searchParams.delete('replay');
     loc.searchParams.delete('checks');
+    loc.searchParams.delete('assembly');
     history.replaceState(null,'',loc);
   }finally{busy=false;$('fields').disabled=false;render();$('verify').disabled=!selected||!rows[selected]?.fea;}
 }
+async function assemble(){
+  const index=selected,r=rows[index];
+  if(busy||!r?.comparison?.structural||decision(r,rows[0],spec).issues.length)return;
+  stop();
+  busy=true;
+  $('fields').disabled=$('verify').disabled=$('assemble').disabled=true;
+  render();
+  info('Restoring neighbours, checking interference, measuring clearances and reopening SolidCraft…');
+  try{
+    r.fit=await inspect(scan,r);
+    const loc=new URL(location.href);
+    if(loc.searchParams.has('checks')){
+      const checks=rows.filter(row=>row!==r&&row.comparison?.id).map(row=>row.comparison.id);
+      loc.searchParams.set('checks',[...checks,r.comparison.id].join(','));
+      loc.searchParams.set('assembly',r.fit.id);
+      history.replaceState(null,'',loc);
+    }
+    showAssembly=true;
+  }catch(e){r.fit={error:e.message};}
+  finally{
+    busy=false;
+    $('fields').disabled=false;
+    render();
+    await preview(index);
+    save();
+  }
+}
+
 async function verifySelected(){
   const index=selected,r=rows[index];
   if(busy||!r?.fea||!index)return;
@@ -224,6 +266,7 @@ async function verifySelected(){
   $('fields').disabled=$('verify').disabled=true;
   render();
   try{
+    delete r.fit;
     await verify({scan,stock,rows,spec,studies,bytes,index,progress:info});
   }catch(e){r.comparison={error:e.message};}
   finally{
@@ -232,6 +275,7 @@ async function verifySelected(){
     render();
     await preview(index);
     const loc=new URL(location.href);
+    loc.searchParams.delete('assembly');
     if(loc.searchParams.has('replay')){
       const ids=rows.filter(row=>row!==r&&row.comparison?.id).map(row=>row.comparison.id);
       if(r.comparison?.id)ids.push(r.comparison.id);
@@ -247,7 +291,9 @@ async function verifySelected(){
 
 function summary(r){
   const c=r.comparison;
-  if(c?.structural&&decision(r,rows[0],spec).issues.length)info('The refined analysis met its numerical limits. The earlier screen still has unresolved issues.',true);
+  if(r.fit?.id)info('Reopened assembly checked. Review the build orientation and bench protocol before printing.');
+  else if(r.fit?.error)info(r.fit.error,true);
+  else if(c?.structural&&decision(r,rows[0],spec).issues.length)info('The refined analysis met its numerical limits. The earlier screen still has unresolved issues.',true);
   else if(c?.structural)info('Both solvers met the numerical limits. Review assembly fit and process access before considering a build.');
   else info('Independent check rejected. '+(c?.error||c?.issues?.join(' · ')||'Incomplete data.'),true);
 }
@@ -301,6 +347,9 @@ async function start(){
       if(ids.length>rows.length-1)throw Error('Too many comparison records.');
       for(const id of ids)selected=await loadCheck(id,scan,rows,studies);
     }
+    if(params.has('assembly')&&params.has('checks')&&!project){
+      rows[selected].fit=await inspect(scan,rows[selected],params.get('assembly'));
+    }
     render();finish();
     if(rows[selected]?.comparison)summary(rows[selected]);
   }else{
@@ -315,6 +364,8 @@ async function start(){
   $('add').onclick=()=>{addCase();change();};
   $('fit').onclick=view.fit;
   $('verify').onclick=verifySelected;
+  $('assemble').onclick=assemble;
+  $('together').onclick=()=>{showAssembly=!showAssembly;preview(selected);};
   for(const name of ['locks','cut'])$(name).onclick=()=>{
     const active=$(name).getAttribute('aria-pressed')!=='true';
     $(name).setAttribute('aria-pressed',active);

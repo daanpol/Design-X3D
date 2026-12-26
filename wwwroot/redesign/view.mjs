@@ -35,10 +35,10 @@ export function viewport(canvas){
     orbit.update();
     resize();
   }
-  function show(bytes,stock,spec){
+  function show(bytes,stock,spec,others=[]){
     const first=!box;
     box=stock;
-    model={bytes,stock,spec};
+    model={bytes,stock,spec,others};
     for(const obj of [...layer.children]){
       layer.remove(obj);
       obj.geometry.dispose();
@@ -98,9 +98,21 @@ export function viewport(canvas){
           ...xy,i===spec.role,-H/2-.025);
       }
     }
+    for(const bytes of others){
+      const other=localMesh(bytes,stock);
+      const shell=new T.BufferGeometry();
+      shell.setAttribute('position',new T.BufferAttribute(other.positions,3));
+      shell.setIndex(new T.BufferAttribute(other.indices,1));
+      // Keep cap and shank normals separate at the sharp rim.
+      const bolt=new T.Mesh(shell,new T.MeshStandardMaterial({color:0x9caab5,flatShading:true,metalness:.34,
+        roughness:.36,side:T.DoubleSide,clippingPlanes:planes}));
+      layer.add(bolt);
+      layer.add(new T.LineSegments(new T.EdgesGeometry(shell,22),new T.LineBasicMaterial({
+        color:0x273b4d,transparent:true,opacity:.85,clippingPlanes:planes})));
+    }
     if(first)fit();else resize();
   }
-  const refresh=()=>{if(model)show(model.bytes,model.stock,model.spec);};
+  const refresh=()=>{if(model)show(model.bytes,model.stock,model.spec,model.others);};
   new ResizeObserver(resize).observe(canvas);
   orbit.addEventListener('change',draw);
   return {show,fit,cut(v){slice=v;refresh();},locks(v){locks=v;refresh();}};
