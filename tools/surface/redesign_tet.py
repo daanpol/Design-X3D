@@ -100,7 +100,7 @@ def evaluate(step,stock,brief,maxh,volume):
         peak=float(stress.max())
         at=ng.CF((ng.x,ng.y,ng.z))(ip)[stress.argmax()]
         require(np.all(np.isfinite([p99,move,peak])) and move>0 and p99>0,'Invalid independent result.')
-        cases.append(dict(maxMove=move,peak=peak,peakAt=at.tolist(),p99=float(p99),reaction=reaction.tolist(),
+        cases.append(dict(loadMove=float(ng.InnerProduct(f.vec,sol.vec)/force),maxMove=move,peak=peak,peakAt=at.tolist(),p99=float(p99),reaction=reaction.tolist(),
                           imbalance=imbalance,relative=relative))
     return dict(solver='NGSolve '+ng.__version__,element='P2 tet',maxh=maxh,cells=mesh.ne,dofs=V.ndof,
                 volume=float(weights.sum()),areas=area,cases=cases)

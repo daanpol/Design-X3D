@@ -6,13 +6,14 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><a class="brand" href="/">D<span>×</span>3D</a><a href="/scan/" id="back">← Scan to CAD</a><b>Solid search</b><span id="revision"></span><small>LOCAL · 0.59</small></header>
+<header><a class="brand" href="/">D<span>×</span>3D</a><a href="/scan/" id="back">← Scan to CAD</a><b>Solid search</b><span id="revision"></span><small>LOCAL · 0.60</small></header>
 <main>
 <aside>
 <form id="brief">
 <fieldset id="fields" disabled>
 <div class="between"><h2>Design brief</h2><span id="from"></span></div>
 <p id="source"></p>
+<details id="trace"><summary>Source &amp; assumptions</summary><p id="identity"></p><p id="limits"></p></details>
 <div class="row"><label>Material<select id="material"><option value="al">Aluminium</option><option value="ti">Titanium</option><option value="steel">Steel</option><option value="pla">PLA</option></select></label>
 <label>Machine<select id="machine"><option value="powder">Metal powder</option><option value="h2d">H2D</option><option value="creatbot">Creatbot</option><option value="mill">3-axis mill</option></select></label></div>
 <p id="properties"></p>

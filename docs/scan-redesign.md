@@ -1,8 +1,8 @@
-# Design X3D v0.60 target
+# Design X3D v0.60 scan-to-redesign study
 
 **Drop in a scan. Select a part. Give the workbench a design brief. Inspect a lighter replacement in place, trace every change and test the predictions on a bench.**
 
-v0.59 reassembles the numerically verified B30 support, checks the interfaces against the held-out reference and delivers the replacement and assembly. The original boom remains rejected. Physical validation remains open.
+The fresh support trial saved 30.53% against the fitted baseline. The largest displacement increase was 4.30%. The original boom remains rejected. [Run the whole workflow](#reproduce-the-v060-demonstration) and review the [laboratory plan](bench-protocol.md). No physical tests have run.
 
 ## What counts as a successful demonstration
 
@@ -146,6 +146,47 @@ After completing the replacement, compare the export to the held-out reference. 
 
 B30 measured **0.00248 mm** maximum combined bore centre and radius error at the six mouths and **0.01084 mm** maximum envelope error. The two radial clearance intervals together covered 0.2228–0.2787 mm. Under-head clearance bounds were 0.2789–0.3251 mm. All three body pairs cleared. The smallest solid-to-solid distance was 0.2228 mm. The minimum section spacing was 2.352 mm. These values apply to the reconstructed geometry before printing, with no fastener preload, wear, surface finish, thermal distortion or physical deflection in the contact calculation.
 
+## Reproduce the v0.60 demonstration
+
+With the loopback host running and Playwright available, use the commands under **Frozen tests and current evidence** to generate the inputs in a new directory. No CAD project or saved shape is required. The end-to-end runner below disables library reuse, chooses the fitted plate from the new three-body scan, requests 30.5% saving, retains the 5% motion gate, screens six profiles and checks the swept design. It downloads the comparison and kit and verifies that the local replay opens in a clean browser context.
+
+```powershell
+$dest = Join-Path $caseRoot ('demo-' + [guid]::NewGuid().ToString('N'))
+node tools/test_redesign_flow.cjs $port "$caseRoot/inputs" $dest 30.5
+$trial = Get-Content -Raw (Join-Path $dest 'comparison.json') | ConvertFrom-Json
+$fitId = $trial.rows[-1].fit.id
+& $py tools/score_replacement.py "$caseRoot/held-out/bolted.json" ".work/surface/$fitId"
+& $py tools/surface/test_redesign_check.py -v
+```
+
+Open the URL from `replay.txt` while that local server and its job files are available. For manual operation use Scan to CAD, turn off **Reuse saved CAD**, drop the STL, select the rectangular support, choose **Compare lighter solids** and review the locks and force rows. Use Guided generation 02 with the targets above, then **Verify with both solvers** followed by **Check assembly**. The report distinguishes the initial screen, solver result and geometric fit. The full kit contains the paired print files, prediction table, blank readings and [bench protocol](bench-protocol.md). No printer command is produced.
+
+![Recovered synthetic support](redesign-before.png)
+
+![Checked replacement in place, same camera and scale](redesign-installed.png)
+
+### Results with extra mass margin
+
+The first B30 geometry saved 30.03% relative to the recovered reference and 29.99% relative to the exact nominal blank. To check robustness against this distinction, a stricter 30.5% mass target was also run with the same forces, constraints and material. A second run from a fresh scan reproduced the result. The part weighs **121.938 g** versus **175.525 g recovered** and **175.425 g nominal**. Reductions are **30.53%** and **30.49%**, respectively. Fasteners are excluded from both. The swept version was the only one of six to survive. The channel failed the wall check and four others exceeded the motion limit.
+
+| Solver | Force | Maximum motion, mm | Rise vs own baseline | P99, MPa | Peak, MPa |
+| --- | --- | ---: | ---: | ---: | ---: |
+| WebGPU | 250 N −Z | 0.001114 | 4.30% | 1.611 | 4.295 |
+| WebGPU | 150 N +Y | 0.000415 | 3.59% | 0.640 | 1.588 |
+| NGSolve | 250 N −Z | 0.001079 | 4.26% | 1.535 | 2.928 |
+| NGSolve | 150 N +Y | 0.000406 | 3.56% | 0.620 | 1.123 |
+
+The maximum fine-grid disagreements were below 3.29% on motion and 4.98% on P99. The largest mesh changes were below 1.00% and 3.31% respectively. The held-out geometry checks above were repeated on the updated shape. The bore, assembly gap, profile spacing and envelope bounds were unchanged.
+
+For the boom, Auto also ran all nine depth and family combinations. Two light-cut exports initially missed the STEP volume gate by about 0.003 mm³ around a tapered vent. A straight landing included in the cut volume budget resolved both failures without relaxing the check. All nine geometries passed readback. None passed the performance brief. A is still rejected.
+
+### Test pieces
+
+Both full-size STLs are rotated and translated into a common print convention. For each file verify the hash, positive signed volume, closed edges, minimum Z and inverse registration. The observed maximum transformation error was below 0.000004 mm. In `bench/predictions.md` the solver observable is the signed displacement component averaged over the loaded sleeve, computed as applied load work divided by resultant magnitude. For 250 N the predicted increase was about 0.041 µm and for 150 N about 0.011 µm. Test resolution and fixture matching matter. No physical measurement was performed.
+
+### Remaining limitations
+
+This release supports synthetic rectangular beams and plates with a row of through bores. Only a constant-section powder-process plate in a supported assembly can reach the assembled kit action. Manual edits outside the representable locks block this route. Generation uses parameterised solid families, and the shoulder proportions were chosen in a separate strain-energy-guided study. The browser does not automatically infer physical loads, model contact or solve general freeform inverse design. The mesh checks are engineering screens. No production, service life or physical validation claim follows.
 ## Milestones
 
 | Version | Evidence |

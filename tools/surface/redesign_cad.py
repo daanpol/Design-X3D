@@ -52,6 +52,10 @@ def sections(L,W,H,margin,wall,family,amount):
             w=min(W*math.sqrt(a),W-(wall if family=='flange' else 2*wall+web))
             h=min(H*math.sqrt(a),H-2*wall)
             rows.append((x,w,h))
+        # Carry the last two stations at constant height across the vent.
+        # Integrate the straight landing in the volume budget.
+        if family!='flange' and rows[-2][2]<rows[-1][2]:
+            rows[-1]=(rows[-1][0],*rows[-2][1:])
         v=sum((b-x)*(2*w*h+w*d+c*h+2*c*d)/6 for (x,w,h),(b,c,d) in zip(rows,rows[1:]))
         return v,rows
     lo,hi=0,100.

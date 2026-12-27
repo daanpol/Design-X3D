@@ -91,7 +91,7 @@ export async function screen({bytes,stock,brief,res}){
     for(const c of p.scenarios){
       p.choose(c);
       const u=await gpu.solve(sys);
-      const {stress,maxMove,peak,relative}=p.measure(u,sys);
+      const {stress,maxMove,peak,relative,work}=p.measure(u,sys);
       const internal=new Float64Array(u.length);
       p.apply(u,sys.weight,internal);
       const reaction=[0,0,0];
@@ -104,7 +104,7 @@ export async function screen({bytes,stock,brief,res}){
       const p99=stress.sort()[Math.ceil(stress.length*.99)-1];
       if(![maxMove,peak,p99,relative,imbalance].every(Number.isFinite)||!(maxMove>0&&p99>0))
         throw Error('Inconclusive WebGPU solution.');
-      cases.push({maxMove,peak,p99,relative,imbalance,peakAt:scanner(at,stock.center),reaction:net});
+      cases.push({loadMove:work/c.force,maxMove,peak,p99,relative,imbalance,peakAt:scanner(at,stock.center),reaction:net});
     }
     return {solver:gpu.label,res,corrected,depth,h:g.h,cells:p.n,dims:g.dims,areas:patches.areas,
       fixedFaces:patches.supports.length,loadFaces:patches.loads.length,cases};

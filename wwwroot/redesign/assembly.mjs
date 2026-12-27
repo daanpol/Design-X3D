@@ -53,5 +53,16 @@ export function evidence(el,fit){
   }
   add('p','FreeCAD retains replacement cuts. SolidCraft assembly '+fit.solidcraft+
     ', replacement '+fit.partSolidcraft+'. Imported bodies have no feature history. The kit includes both models and reports.');
+  if(fit.bench){
+    const detail=add('details','');
+    add('summary','Bench kit · paired STLs, predictions and blank test log',detail);
+    for(const a of fit.bench.articles)add('p',a.name+' · '+a.dimensions.map(x=>x.toFixed(3)).join(' × ')+' mm · bed aligned',detail);
+    for(const t of fit.bench.targets){
+      const f=v=>v==null?'repeat check':v.toFixed(4)+' µm';
+      add('p',t.part+' · case '+t.case+' · sleeve motion along force · WebGPU '+f(t.projectedUm.webgpu)+
+          ' · NGSolve '+f(t.projectedUm.ngsolve),detail);
+    }
+    add('p','Use the bench folder in the full kit. Print geometry is rotated to the fitted base. Predictions assume the simulated material and exact fixture.',detail);
+  }
   add('p',fit.process.build+' No print or physical test recorded.',el,'warn');
 }

@@ -1,4 +1,8 @@
-# Design X3D · v0.59
+# Design X3D · v0.60
+
+**Scan → editable CAD → lighter solid → two solvers → installed assembly → printable test pair.** [Reproduce the browser workflow](docs/scan-redesign.md#reproduce-the-v060-demonstration). A synthetic support lost 30.53% of its mass with 4.30% worst predicted motion increase. The boom failed its stiffness limit. The [bench protocol](docs/bench-protocol.md) remains unperformed.
+
+![Reassembled swept support with original recovered fasteners](docs/redesign-installed.png)
 
 [Inspect a replacement in the recovered assembly](docs/scan-redesign.md#reassemble-and-inspect-a-verified-replacement). Check the fit and download both the assembly and the individual replacement, with native FreeCAD history, verified STEP and STL files, SolidCraft imports and the simulation record.
 

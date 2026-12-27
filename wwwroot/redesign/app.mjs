@@ -143,6 +143,15 @@ async function preview(i){
     links(r);
   }catch(e){if(version===token)info(e.message,true);}
 }
+function resultFor(r){
+  const first=decision(r,rows[0],spec);
+  const c=r.comparison;
+  if(!c)return {...first,screenStatus:first.status};
+  const issues=[...first.issues,...(c.error?[c.error]:c.issues||[])];
+  if(r.fit?.error)issues.push(r.fit.error);
+  const status=issues.length||!c.structural?'Rejected':r.fit?.id?'Fit checked':'FEA limits met';
+  return {...first,screenStatus:first.status,status,issues};
+}
 function render(){
   $('rows').replaceChildren();
   $('play').disabled=busy||rows.length<2;
@@ -157,17 +166,16 @@ function render(){
       r.fea?fmt(Math.max(...r.fea.cases.map(c=>c.maxMove)),6):'—',
       i&&d.rise?fmt(Math.max(...d.rise))+'%':'—',r.fea?fmt(Math.max(...r.fea.cases.map(c=>c.p99)),3):'—'])
       tr.append(tag('td',val));
-    const failed=r.comparison&&!r.comparison.structural;
-    tr.append(tag('td',failed?'Rejected':r.comparison?.structural&&!d.issues.length?'FEA limits met':d.status,
-      failed||d.issues.length?'warn':i&&r.fea?'good':''));
+    const result=resultFor(r);
+    tr.append(tag('td',result.status,result.issues.length?'warn':i&&r.fea?'good':''));
     tr.onclick=()=>{stop();preview(i);};
     $('rows').append(tr);
   }
 }
 function report(){
-  return {version:'0.58',state:'Simulation only',scan,stock,project:project&&{id:project.id,version:project.version},
+  return {version:'0.60',state:'Simulation only',scan,stock,project:project&&{id:project.id,version:project.version},
     studies,spec,material:materials[spec.material],machine:machines[spec.machine],selected,
-    rows:rows.map(r=>({...r,...decision(r,rows[0],spec)}))};
+    rows:rows.map(r=>({...r,...resultFor(r)}))};
 }
 function save(){
   try{localStorage.setItem(key(),JSON.stringify(report()));}
@@ -175,7 +183,7 @@ function save(){
 }
 function finish(){
   const count=rows.slice(1).filter(r=>decision(r,rows[0],spec).status==='Needs verification').length;
-  info(count?count+' of '+(rows.length-1)+' cleared the first screen. All candidates still require independent verification.':
+  info(count?count+' of '+(rows.length-1)+' cleared the first screen. Select a row for verification details.':
     'No candidate cleared the screen. Select a row to inspect the limiting case.',!count);
 }
 async function run(){
@@ -315,6 +323,9 @@ async function start(){
   const plate=!!stock.holes.length;
   put('source',scan.name+' · '+(scan.part?'part '+scan.part+' of '+scan.parts:'one solid')+
     '. Measured scan → fitted '+(plate?'plate and bores':'rectangular stock')+'.');
+  put('identity','Observed · scan '+scan.sourceHash.slice(0,12)+' in scanner mm. Recovered · '+scan.triangles.toLocaleString('en-US')+
+    ' CAD triangles. STEP '+scan.stepHash.slice(0,12)+'. Revision '+scan.revision+'.');
+  put('limits','Inferred · fitted outlines, thickness, hidden closure and possible contacts. User inputs · protected widths, loads, material, process and limits. New cuts are design proposals.');
   put('from',project?'Studio':'Scan to CAD');
   put('revision','REV '+scan.revision.slice(0,8));
   put('size',stock.size.map(s=>fmt(s)).join(' × ')+' mm');

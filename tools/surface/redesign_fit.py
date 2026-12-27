@@ -10,6 +10,7 @@ from component_model import require,Unsupported
 from history_sc import export
 from redesign_check import read_job
 from redesign import plan
+from specimens import specimens,report
 
 
 def rebuild(folder,key):
@@ -74,7 +75,12 @@ def rebuild(folder,key):
         summary['scHash']=digest(folder/'model.sc')
     if part_sc=='imported':
         summary['partScHash']=digest(pack/'model.sc')
+    summary['bench']=specimens(folder,src,child,job['stock'],parts[idx],result,check)
+    report(folder,summary,check)
     with ZipFile(folder/'parts.zip','w',ZIP_DEFLATED) as z:
+        z.write(Path(__file__).resolve().parents[2]/'docs'/'bench-protocol.md','bench/protocol.md')
+        for f in (folder/'bench').iterdir():
+            z.write(f,'bench/'+f.name)
         for directory,prefix in [(folder,'assembly'),(pack,'replacement')]:
             for filename in ['model.step','model.FCStd','cad.stl','model.sc']:
                 if (directory/filename).is_file():

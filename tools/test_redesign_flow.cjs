@@ -1,0 +1,84 @@
+// Fresh, local scan -> families -> two solvers -> installed kit. No reference CAD is read.
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const fs=require('node:fs/promises');
+const [port,input,out,saving='30.5']=process.argv.slice(2);
+const host='http://127.0.0.1:'+Number(port);
+(async()=>{
+  assert.ok(input&&out&&Number(saving)>=30,'Use PORT INPUTS EMPTY_OUTPUT [SAVING]');
+  await fs.mkdir(out,{recursive:true});
+  assert.equal((await fs.readdir(out)).length,0,'Choose a new output directory.');
+  const browser=await chromium.launch({channel:'chrome'});
+  try{
+    const p=await browser.newPage({viewport:{width:1540,height:1200}});
+    const errors=[];
+    p.on('pageerror',e=>errors.push(String(e)));
+    const shot=async label=>{
+      await p.waitForTimeout(500);
+      await p.screenshot({path:path.join(out,label+'.png'),fullPage:true});
+    };
+    const download=async(selector,name)=>{
+      const pending=p.waitForEvent('download');
+      await p.click(selector);
+      await (await pending).saveAs(path.join(out,name));
+    };
+    const ready=()=>p.waitForSelector('#busy',{state:'hidden',timeout:330000});
+    await p.goto(host+'/scan/');
+    await ready();
+    await p.uncheck('#library');
+    await p.setInputFiles('#file',path.join(input,'bolted.stl'));
+    await ready();
+    assert.equal(await p.innerText('#alert'),'');
+    const revision=new URL(p.url()).searchParams.get('case');
+    const report=await (await p.request.get(host+'/surface-api/'+revision+'/report.json')).json();
+    assert.equal(report.requestedMode,'fresh');
+    assert.equal(report.audit.solids,3);
+    const plate=report.audit.parts.findIndex(r=>r.stock?.holes.length===3)+1;
+    assert.ok(plate);
+    await p.click('[data-component="'+plate+'"]');
+    await shot('01-recovered');
+    await p.click('#explorePart');
+    await p.waitForSelector('#fields:enabled');
+    await p.fill('#saving',saving);
+    await p.fill('#rise','5');
+    await p.check('#confirmed');
+    await shot('02-brief');
+    await p.click('#run');
+    await p.waitForSelector('#fields:enabled',{timeout:720000});
+    assert.equal(await p.locator('#rows tr').count(),7);
+    await p.locator('#rows tr').last().click();
+    await p.waitForSelector('#exports a');
+    assert.equal(await p.innerText('#title'),'Swept shoulders');
+    await shot('03-screen');
+    await p.click('#verify');
+    await p.waitForSelector('#check',{timeout:720000});
+    await shot('04-verification');
+    assert.ok(await p.isVisible('#assemble'),await p.innerText('#check'));
+    await p.click('#assemble');
+    await p.waitForSelector('#inspection',{timeout:360000});
+    assert.ok(await p.isVisible('#together'),await p.innerText('#inspection'));
+    await p.waitForSelector('#exports a');
+    await p.click('#locks');
+    await shot('05-installed');
+    await download('#report','comparison.json');
+    await download('#inspection a:last-child','design-kit.zip');
+    const result=JSON.parse(await fs.readFile(path.join(out,'comparison.json'),'utf8'));
+    const row=result.rows.at(-1),fit=row.fit;
+    assert.equal(result.scan.revision,revision);
+    assert.ok(row.saving>=Number(saving)&&row.comparison.structural&&fit.pairs.length===3);
+    assert.equal(fit.partSolidcraft,'imported');
+    assert.equal(fit.solidcraft,'imported');
+    assert.ok(fit.bench.articles.length===2&&fit.bench.targets.length===4&&
+      fit.bench.targets.every(t=>t.projectedUm.webgpu>0&&t.projectedUm.ngsolve>0));
+    const view=await browser.newPage();
+    await view.goto(p.url());
+    await view.waitForSelector('#together');
+    await view.waitForSelector('#exports a');
+    assert.equal(await view.innerText('#title'),'Swept shoulders');
+    assert.match(await view.innerText('#inspection'),/3 clear pairs/);
+    await fs.writeFile(path.join(out,'replay.txt'),p.url()+'\n');
+    console.log('Scan',revision,'assembly',fit.id,'saving',row.saving,'%',p.url());
+    assert.deepEqual(errors,[]);
+  }finally{await browser.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});
